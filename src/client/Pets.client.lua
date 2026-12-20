@@ -169,6 +169,91 @@ Remotes.OpenEgg.OnClientEvent:Connect(function(eggName)
 	eggWindow.Visible = true
 end)
 
+-- Pet shop menu (Rancher Roy): every egg and capsule in one list ----------
+local shopWindow = make("Frame", {
+	Size = UDim2.fromOffset(420, 500),
+	Position = UDim2.new(0.5, -210, 0.5, -250),
+	BackgroundColor3 = Color3.fromRGB(60, 42, 28),
+	Visible = false,
+	Parent = gui,
+}, { corner(16) })
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Rancher Roy's Pets", TextXAlignment = Enum.TextXAlignment.Left, Parent = shopWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = shopWindow }, function()
+	shopWindow.Visible = false
+end)
+local shopList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 1, -64),
+	Position = UDim2.fromOffset(12, 54),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = shopWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+local function shortCost(n)
+	if n >= 1e6 then
+		return ("%gM"):format(n / 1e6)
+	elseif n >= 1e3 then
+		return ("%gK"):format(n / 1e3)
+	end
+	return tostring(n)
+end
+
+local function shopRow(order, item, isCapsule)
+	local row = make("TextButton", {
+		Size = UDim2.new(1, -8, 0, 62),
+		LayoutOrder = order,
+		BackgroundColor3 = Color3.fromRGB(90, 64, 42),
+		Text = "",
+		AutoButtonColor = true,
+		Parent = shopList,
+	}, { corner(10) })
+	-- Egg-shaped (or pill-shaped for capsules) picture in the item's colour.
+	make("Frame", {
+		Size = isCapsule and UDim2.fromOffset(46, 30) or UDim2.fromOffset(38, 48),
+		Position = isCapsule and UDim2.fromOffset(9, 16) or UDim2.fromOffset(13, 7),
+		BackgroundColor3 = item.color,
+		Parent = row,
+	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	text({ Size = UDim2.new(1, -190, 0, 28), Position = UDim2.fromOffset(66, 6), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	text({
+		Size = UDim2.new(1, -190, 0, 20),
+		Position = UDim2.fromOffset(66, 36),
+		Text = isCapsule and "Gives your pet a Power" or "Hatches a pet",
+		TextColor3 = Color3.fromRGB(230, 210, 180),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = row,
+	})
+	local coins = item.currency == "Coins"
+	text({
+		Size = UDim2.fromOffset(112, 40),
+		Position = UDim2.new(1, -120, 0, 11),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = coins and Color3.fromRGB(70, 150, 70) or Color3.fromRGB(150, 70, 170),
+		Text = shortCost(item.cost) .. (coins and " Coins" or " Shells"),
+		Parent = row,
+	}).ZIndex = 2
+	row.Activated:Connect(function()
+		shopWindow.Visible = false
+		currentEgg = item.name
+		renderEgg()
+		eggWindow.Visible = true
+	end)
+end
+for i, egg in Pets.Eggs do
+	shopRow(i, egg, false)
+end
+for i, capsule in Powers.Capsules do
+	shopRow(100 + i, capsule, true)
+end
+
+Remotes:WaitForChild("OpenPetShop").OnClientEvent:Connect(function()
+	eggWindow.Visible = false
+	shopWindow.Visible = true
+end)
+
 -- Pets window -----------------------------------------------------------
 petsWindow = make("Frame", {
 	Size = UDim2.fromOffset(500, 480),

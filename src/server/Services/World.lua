@@ -69,7 +69,7 @@ end
 
 -- A real Roblox humanoid shopkeeper. Falls back to the block figure if
 -- Roblox can't build the character.
-local function humanoidVendor(model, position, shirt, hatColor, vendorName)
+local function humanoidVendor(model, position, shirt, hatColor, vendorName, onReady)
 	task.spawn(function()
 		local ok, rig = pcall(function()
 			local description = Instance.new("HumanoidDescription")
@@ -102,6 +102,9 @@ local function humanoidVendor(model, position, shirt, hatColor, vendorName)
 		-- Face the open front of the stall (+Z).
 		rig:PivotTo(CFrame.new(position + Vector3.new(0, 3, 0)) * CFrame.Angles(0, math.pi, 0))
 		rig.Parent = model
+		if onReady then
+			onReady(rig)
+		end
 	end)
 end
 
@@ -179,6 +182,73 @@ local function stand(name, position, color, title, actionText, vendorName, goods
 	return prompt
 end
 
+-- Rancher Roy: stands in the open on the plaza behind a hay-bale counter and
+-- sells every egg and capsule from one menu. Faces +Z (toward the spawn).
+local function rancher(position)
+	local model = Instance.new("Model")
+	model.Name = "PetRancher"
+	local straw = Color3.fromRGB(232, 200, 105)
+	local hay = Color3.fromRGB(214, 180, 80)
+	local wood = Color3.fromRGB(120, 80, 40)
+
+	local counter = part({ Name = "Counter", Size = Vector3.new(10, 2.6, 3), Position = position + Vector3.new(0, 1.3, 3), Color = hay, Material = Enum.Material.Fabric })
+	counter.Parent = model
+	for _, x in { -3.4, 0, 3.4 } do -- rope bands so it reads as hay bales
+		part({ Size = Vector3.new(0.25, 2.7, 3.1), Position = position + Vector3.new(x, 1.3, 3), Color = Color3.fromRGB(150, 110, 50) }).Parent = model
+	end
+	-- Three display eggs in little nests on the counter.
+	for i, color in { Color3.fromRGB(140, 220, 120), Color3.fromRGB(120, 200, 255), Color3.fromRGB(255, 200, 60) } do
+		local x = -3.2 + (i - 1) * 3.2
+		part({ Name = "Nest", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 2.4, 2.4), Color = Color3.fromRGB(150, 110, 50), CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(x, 2.85, 3)) * CFrame.Angles(0, 0, math.pi / 2) }).Parent = model
+		part({ Name = "DisplayEgg", Shape = Enum.PartType.Ball, Size = Vector3.new(1.7, 2.2, 1.7), Position = position + Vector3.new(x, 4, 3), Color = color, CanCollide = false }).Parent = model
+	end
+	-- Sign on two posts behind him.
+	for _, x in { -5, 5 } do
+		part({ Size = Vector3.new(0.8, 11, 0.8), Position = position + Vector3.new(x, 5.5, -3), Color = wood, Material = Enum.Material.Wood }).Parent = model
+	end
+	local sign = part({ Name = "Sign", Size = Vector3.new(10.8, 3, 0.5), Position = position + Vector3.new(0, 10, -3), Color = Color3.fromRGB(70, 45, 25), Material = Enum.Material.Wood })
+	sign.Parent = model
+	for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
+		local surface = Instance.new("SurfaceGui")
+		surface.Face = face
+		surface.CanvasSize = Vector2.new(430, 120)
+		local signText = Instance.new("TextLabel")
+		signText.Size = UDim2.fromScale(1, 1)
+		signText.BackgroundTransparency = 1
+		signText.Font = Enum.Font.FredokaOne
+		signText.TextScaled = true
+		signText.TextColor3 = Color3.fromRGB(255, 235, 170)
+		signText.Text = "Pets"
+		signText.Parent = surface
+		surface.Parent = sign
+	end
+
+	-- Red shirt, blue jeans, and a straw hat placed on his head once he loads.
+	humanoidVendor(model, position + Vector3.new(0, 0.1, 0), Color3.fromRGB(200, 60, 50), straw, "Rancher Roy", function(rig)
+		local head = rig:FindFirstChild("Head")
+		if not head then
+			return
+		end
+		local top = head.Position + Vector3.new(0, head.Size.Y / 2, 0)
+		local flat = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X by default
+		part({ Name = "HatBrim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 3.6, 3.6), Color = straw, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.05, 0)) * flat }).Parent = model
+		part({ Name = "HatBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.95, 1.95), Color = Color3.fromRGB(170, 50, 40), CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.3, 0)) * flat }).Parent = model
+		part({ Name = "HatCrown", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 1.8, 1.8), Color = straw, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.65, 0)) * flat }).Parent = model
+	end)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Buy pets"
+	prompt.ObjectText = "Rancher Roy"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	model.PrimaryPart = counter
+	model.Parent = workspace
+	return prompt
+end
+
 function World.build()
 	if not workspace:FindFirstChild("FarmGround") then
 		part({
@@ -193,80 +263,28 @@ function World.build()
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(8, 1, 8)
-		spawn.Position = Vector3.new(0, 0.5, 58)
+		spawn.Position = Vector3.new(0, 0.5, 22)
 		spawn.Transparency = 0.5
 		spawn.Neutral = true
 		spawn.Parent = workspace
 	end
 
 	-- Town plaza in the middle of the map.
-	part({ Name = "Plaza", Size = Vector3.new(80, 0.2, 64), Position = Vector3.new(0, 0.1, 22), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
+	part({ Name = "Plaza", Size = Vector3.new(80, 0.2, 44), Position = Vector3.new(0, 0.1, 8), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
 	local rgb = Color3.fromRGB
 	local shopPrompt = stand("SeedShop", Vector3.new(-25, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
 		{ rgb(255, 140, 0), rgb(120, 220, 90), rgb(250, 220, 70), rgb(230, 50, 40), rgb(255, 120, 20) })
 	local marketPrompt = stand("Market", Vector3.new(25, 0, 0), rgb(220, 160, 60), "Market", "Sell all crops", "Trader Tilly",
 		{ rgb(255, 215, 0), rgb(255, 215, 0), rgb(200, 200, 210), rgb(255, 215, 0), rgb(205, 127, 50) })
 
-	-- The Pet Shop sits in the middle, between the Seed Shop and the Market.
-	local petPrompt = stand("PetShop", Vector3.new(0, 0, 0), rgb(170, 90, 220), "Pet Shop", "Hatch a pet", "Keeper Pip",
-		{ rgb(140, 220, 120), rgb(120, 200, 255), rgb(255, 200, 60) })
-
-	-- Eggs and capsules line both sides of the aisle leading up to the Pet Shop.
-	local Shared = game:GetService("ReplicatedStorage").Shared
-	local Pets = require(Shared.Pets)
-	local Powers = require(Shared.Powers)
-	local eggPrompts = {}
-	local eggsModel = Instance.new("Model")
-	eggsModel.Name = "Eggs"
-	local openables = {}
-	for _, egg in Pets.Eggs do
-		table.insert(openables, { item = egg })
-	end
-	for _, c in Powers.Capsules do
-		table.insert(openables, { item = c, capsule = true })
-	end
-	for i, o in openables do
-		local egg = o.item
-		-- Cheapest eggs are nearest the shop counter; odd ones left, even ones right.
-		local x = (i % 2 == 1) and -9 or 9
-		local z = 13 + ((i - 1) // 2) * 7
-		o.z = z
-		local pedestal = part({
-			Name = egg.name,
-			Size = Vector3.new(5, 3, 5),
-			Position = Vector3.new(x, 1.5, o.z),
-			Color = Color3.fromRGB(230, 225, 210),
-			Material = Enum.Material.Marble,
-		})
-		pedestal.Parent = eggsModel
-		local eggPart = part({
-			Name = "Egg",
-			Shape = o.capsule and Enum.PartType.Cylinder or Enum.PartType.Ball,
-			Size = o.capsule and Vector3.new(4, 3, 3) or Vector3.new(4, 5, 4),
-			Position = Vector3.new(x, 5.5, o.z),
-			Color = egg.color,
-			Material = o.capsule and Enum.Material.Neon or Enum.Material.SmoothPlastic,
-			CanCollide = false,
-		})
-		eggPart.Parent = eggsModel
-		local cost = egg.currency == "Coins" and (egg.cost .. " Coins") or (egg.cost .. " Bug Shells")
-		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.2, 6.5, 2, 32)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = o.capsule and "See odds and open" or "See odds and hatch"
-		prompt.ObjectText = egg.name
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 12
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = pedestal
-		eggPrompts[egg.name] = prompt
-	end
-	eggsModel.Parent = workspace
+	-- One rancher in the middle of the plaza sells every pet egg and capsule.
+	local petPrompt = rancher(Vector3.new(0, 0, 0))
 
 	local plots = Instance.new("Folder")
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, plotsFolder = plots, eggPrompts = eggPrompts }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, plotsFolder = plots }
 end
 
 return World

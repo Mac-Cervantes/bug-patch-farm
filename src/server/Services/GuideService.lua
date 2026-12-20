@@ -11,11 +11,8 @@ local function standPosition(name)
 	return counter and (counter.Position + Vector3.new(0, 0, 5))
 end
 
-local function eggPosition(name)
-	local eggs = workspace:FindFirstChild("Eggs")
-	local pedestal = eggs and eggs:FindFirstChild(name)
-	-- Stand in the aisle beside the pedestal (the aisle runs along x = 0).
-	return pedestal and Vector3.new(pedestal.Position.X * 0.45, pedestal.Position.Y, pedestal.Position.Z)
+local function eggPosition()
+	return standPosition("PetRancher")
 end
 
 local function seedCount(data)
@@ -56,7 +53,7 @@ local function nextStep(player, data)
 	elseif bag > 0 and not tiles.growing then
 		return { text = "Follow the arrow to the Market and tap Sell to get Coins.", target = market }
 	elseif pets == 0 and data.coins >= 1000 then
-		return { text = "You can afford a pet! Follow the arrow to the Garden Egg.", target = eggPosition("Garden Egg") }
+		return { text = "You can afford a pet! Follow the arrow to Rancher Roy.", target = eggPosition("Garden Egg") }
 	elseif seeds == 0 and tiles.empty and data.coins >= 10 then
 		return { text = "Out of seeds. Follow the arrow to the Seed Shop and buy more.", target = shop }
 	elseif bag > 0 then
@@ -65,7 +62,7 @@ local function nextStep(player, data)
 		-- Nothing to tap yet, so no arrow: it only ever points at something you can use.
 		return { text = "Your plants are growing. Wait for the sparkles, then harvest!" }
 	elseif pets > 0 and data.coins >= 10000 and next(data.powerIndex or {}) == nil then
-		return { text = "Give your pet a Power! Follow the arrow to the Power Capsule.", target = eggPosition("Power Capsule") }
+		return { text = "Give your pet a Power! Follow the arrow to Rancher Roy.", target = eggPosition("Power Capsule") }
 	end
 	return { text = "Buy seeds at the Seed Shop and keep growing!", target = shop }
 end

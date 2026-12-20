@@ -33,6 +33,7 @@ local OpenShop = remote("RemoteEvent", "OpenShop") -- server -> client
 local SelectSeed = remote("RemoteEvent", "SelectSeed") -- client -> server
 local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
+local OpenPetShop = remote("RemoteEvent", "OpenPetShop") -- server -> client
 local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
 local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
@@ -160,11 +161,6 @@ ClaimQuest.OnServerInvoke = function(player, index)
 	return DailyService.claimQuest(player, index)
 end
 
-for eggName, prompt in world.eggPrompts do
-	prompt.Triggered:Connect(function(player)
-		OpenEgg:FireClient(player, eggName)
-	end)
-end
 
 local lastHatch = {}
 HatchEgg.OnServerInvoke = function(player, eggName)
@@ -184,9 +180,9 @@ SetPower.OnServerEvent:Connect(function(player, petId, powerName)
 	PetService.setPower(player, petId, powerName)
 end)
 
--- The Pet Shop counter opens the starter egg, so new players have one obvious place to go.
+-- Rancher Roy opens the pet shop menu (every egg and capsule).
 world.petPrompt.Triggered:Connect(function(player)
-	OpenEgg:FireClient(player, require(ReplicatedStorage.Shared.Pets).Eggs[1].name)
+	OpenPetShop:FireClient(player)
 end)
 
 world.shopPrompt.Triggered:Connect(function(player)
