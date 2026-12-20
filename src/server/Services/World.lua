@@ -65,6 +65,44 @@ local function vendor(model, position, shirt, hatColor, vendorName)
 	label(head, vendorName, Color3.fromRGB(255, 240, 170), 2.4, 7, 1.3, 60)
 end
 
+-- A real Roblox humanoid shopkeeper. Falls back to the block figure if
+-- Roblox can't build the character.
+local function humanoidVendor(model, position, shirt, hatColor, vendorName)
+	task.spawn(function()
+		local ok, rig = pcall(function()
+			local description = Instance.new("HumanoidDescription")
+			local skin = Color3.fromRGB(255, 205, 150)
+			description.HeadColor = skin
+			description.LeftArmColor = skin
+			description.RightArmColor = skin
+			description.TorsoColor = shirt
+			description.LeftLegColor = Color3.fromRGB(60, 70, 120)
+			description.RightLegColor = Color3.fromRGB(60, 70, 120)
+			return game:GetService("Players"):CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+		end)
+		if not ok or not rig then
+			warn("[World] Humanoid shopkeeper failed, using block figure:", rig)
+			vendor(model, position, shirt, hatColor, vendorName)
+			return
+		end
+		rig.Name = vendorName
+		local humanoid = rig:FindFirstChildOfClass("Humanoid")
+		local root = rig:FindFirstChild("HumanoidRootPart")
+		if humanoid then
+			humanoid.DisplayName = vendorName
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+			humanoid.NameDisplayDistance = 80
+			humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		end
+		if root then
+			root.Anchored = true
+		end
+		-- Face the open front of the stall (+Z).
+		rig:PivotTo(CFrame.new(position + Vector3.new(0, 3, 0)) * CFrame.Angles(0, math.pi, 0))
+		rig.Parent = model
+	end)
+end
+
 -- A market stall: counter, back wall, striped awning, sign, crates and a vendor.
 -- The open front faces +Z (toward the spawn).
 local function stand(name, position, color, title, actionText, vendorName, goods)
@@ -125,7 +163,7 @@ local function stand(name, position, color, title, actionText, vendorName, goods
 			part({ Name = "Good", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.9, 0.9), Position = position + Vector3.new(x + dx * 0.7, 5.2, 2), Color = goodColor, CanCollide = false }).Parent = model
 		end
 	end
-	vendor(model, position + Vector3.new(4.5, 0.3, -1), color, Color3.fromRGB(230, 200, 120), vendorName)
+	humanoidVendor(model, position + Vector3.new(4.5, 0.3, -1), color, Color3.fromRGB(230, 200, 120), vendorName)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = actionText
