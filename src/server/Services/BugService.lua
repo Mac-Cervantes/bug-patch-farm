@@ -128,6 +128,11 @@ local function endWave(player, message)
 		bug.part:Destroy()
 	end
 	waves[player] = nil
+	if BugService.onHelp and not wave.tutorial then
+		for helper in wave.helpers do
+			task.spawn(BugService.onHelp, player, helper, "defended your garden")
+		end
+	end
 	if not wave.tutorial and wave.eaten == 0 and wave.shells > 0 then
 		local data = DataService.get(player)
 		if data then
@@ -721,6 +726,13 @@ local function donate(player)
 	guardian.donors[player] = (guardian.donors[player] or 0) + amount
 	notify(player, ("You gave %d Coins to the Guardian Robot. Thank you!"):format(amount), Color3.fromRGB(150, 230, 255))
 	if guardian.pot >= Bugs.GuardianGoal then
+		if BugService.onHelp then
+			for donor in guardian.donors do
+				for _, other in Players:GetPlayers() do
+					task.spawn(BugService.onHelp, other, donor, "paid for the Guardian Robot")
+				end
+			end
+		end
 		local names = {}
 		for donor in guardian.donors do
 			if donor.Parent then

@@ -377,6 +377,9 @@ local function tick(dt)
 				PetService.refreshSpeed(player)
 				notify(player, ("%s rescued you! Run home with your seeds!"):format(rescuer.DisplayName), Color3.fromRGB(120, 255, 140), true)
 				notify(rescuer, ("You rescued %s!"):format(player.DisplayName), Color3.fromRGB(120, 255, 140), true)
+				if WildsService.onHelp then
+					task.spawn(WildsService.onHelp, player, rescuer, "rescued you")
+				end
 			elseif left <= 0 then
 				defeat(player, run, data, humanoid)
 			elseif run.label then

@@ -144,6 +144,20 @@ local function finish(won)
 		announce(("The %s got away! It will be back."):format(info.name), Color3.fromRGB(255, 150, 90))
 	end
 
+	-- Everyone who helped can thank the player who did the most damage.
+	if won and BossService.onHelp then
+		local top, most = nil, 0
+		for player, dealt in fight.damage do
+			if player.Parent and dealt > most then
+				top, most = player, dealt
+			end
+		end
+		for player in fight.damage do
+			if top and player ~= top then
+				task.spawn(BossService.onHelp, player, top, "led the boss fight")
+			end
+		end
+	end
 	for player, dealt in fight.damage do
 		local data = player.Parent and dealt > 0 and DataService.get(player)
 		if not data then

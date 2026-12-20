@@ -28,6 +28,8 @@ local GnomeService = require(Services.GnomeService)
 local HolidayService = require(Services.HolidayService)
 local DecorService = require(Services.DecorService)
 local FireworksService = require(Services.FireworksService)
+local ThanksService = require(Services.ThanksService)
+local EmoteService = require(Services.EmoteService)
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
@@ -50,6 +52,9 @@ local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
 local OpenPetShop = remote("RemoteEvent", "OpenPetShop") -- server -> client
 local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
+local ShowEmoji = remote("RemoteEvent", "ShowEmoji") -- client -> server: emoji number
+local ThanksOffer = remote("RemoteEvent", "ThanksOffer") -- server -> client: offer id, helper name, helper user id, what they did
+local SendThanks = remote("RemoteEvent", "SendThanks") -- client -> server: offer id
 local LaunchFireworks = remote("RemoteEvent", "LaunchFireworks") -- client -> server
 local OpenBoutique = remote("RemoteEvent", "OpenBoutique") -- server -> client: the Boutique opens the Shop window
 local OpenDecor = remote("RemoteEvent", "OpenDecor") -- server -> client: Designer Dash's store
@@ -149,6 +154,7 @@ local function snapshot(player)
 		holiday = HolidayService.view(),
 		fence = FenceService.view(player),
 		decor = DecorService.view(player),
+		emotes = EmoteService.unlocked(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
@@ -258,6 +264,25 @@ BugService.meteorLook = CosmeticsService.meteorLook
 SeasonService.start(deps, PetService, BugService, CosmeticsService)
 StoreService.season = SeasonService
 StoreService.blaster = BlasterService
+EmoteService.start(deps)
+ShowEmoji.OnServerEvent:Connect(function(player, index)
+	EmoteService.show(player, index)
+end)
+ThanksService.start(deps, ThanksOffer)
+BugService.onHelp = ThanksService.offer
+BossService.onHelp = ThanksService.offer
+WildsService.onHelp = ThanksService.offer
+StoreService.onParty = function(buyer)
+	for _, other in Players:GetPlayers() do
+		ThanksService.offer(other, buyer, "started a Server Party")
+	end
+end
+SendThanks.OnServerEvent:Connect(function(player, id)
+	if tooFast(player, "SendThanks") then
+		return
+	end
+	ThanksService.send(player, id)
+end)
 FireworksService.start(deps)
 StoreService.fireworks = FireworksService
 LaunchFireworks.OnServerEvent:Connect(function(player)
@@ -578,6 +603,8 @@ Players.PlayerRemoving:Connect(function(player)
 	GnomeService.removePlayer(player)
 	DecorService.removePlayer(player)
 	FireworksService.removePlayer(player)
+	ThanksService.removePlayer(player)
+	EmoteService.removePlayer(player)
 	BlasterService.removePlayer(player)
 	CosmeticsService.removePlayer(player) -- before the garden is released, to put its plain look back
 	PlotService.release(player)
