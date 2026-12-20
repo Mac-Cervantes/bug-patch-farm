@@ -794,46 +794,71 @@ function Scenery.build(isWinter: boolean)
 			end
 		end
 
-		-- Mountains: two wedges back to back make a ridge, with a snow cap.
-		-- (A WedgePart is tallest at its +Z face and slopes down toward -Z.)
-		local function mountain(x, z, yaw)
-			local w = range(95, 135)
-			local h = range(58, 92)
-			local halfDepth = range(32, 40)
-			local frame = CFrame.new(x, -2, z) * CFrame.Angles(0, yaw + range(-0.18, 0.18), 0)
-			local rock = isWinter and shade(rgb(150, 164, 186), 0.06) or shade(rgb(112, 132, 128), 0.08)
-			local function ridge(width, height, depth, baseY, ridgeColor, material, name, shadow)
-				for _, dir in { -1, 1 } do
-					local cf = frame * CFrame.new(0, baseY + height / 2, dir * depth / 2)
-					if dir == 1 then
-						cf = cf * CFrame.Angles(0, math.pi, 0)
-					end
-					part(backdrop, {
-						Name = name,
-						Size = Vector3.new(width, height, depth),
-						CFrame = cf,
-						Color = ridgeColor,
-						Material = material,
-						CanCollide = true,
-						CastShadow = shadow,
-					}, "WedgePart")
+		-- Mountains: soft, rounded peaks. Each one is a tall egg shape (a part
+		-- with a sphere mesh, half sunk in the ground) with smaller shoulders
+		-- leaning on it and a snow cap hugging the top. A second, paler row
+		-- stands further back so the range looks deep instead of flat.
+		local function egg(name, centre, width, height, depth, eggColor)
+			local p = part(backdrop, {
+				Name = name,
+				Size = Vector3.new(width, height * 2, depth),
+				CFrame = CFrame.new(centre) * CFrame.Angles(0, range(0, math.pi), 0),
+				Color = eggColor,
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CastShadow = false,
+			})
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+			return p
+		end
+		local function peak(x, z, width, height, rock)
+			local depth = width * range(0.8, 1)
+			egg("Mountain", Vector3.new(x, -4, z), width, height, depth, rock)
+			-- Snow cap: sits near the top and is a touch wider than the rock there.
+			local capShare = isWinter and range(0.5, 0.6) or range(0.3, 0.4) -- how much of the height is snowy
+			local capHeight = height * capShare
+			local y = height - capHeight -- where the snow line is
+			local radiusShare = math.sqrt(math.max(0.05, 1 - (y / height) ^ 2))
+			egg("MountainSnow", Vector3.new(x, -4 + y, z), width * radiusShare * 1.12, capHeight * 1.04, depth * radiusShare * 1.12, snow)
+		end
+		local function mountain(x, z, far)
+			local rock = isWinter and rgb(150, 164, 186) or rgb(104, 124, 132)
+			if far then
+				rock = rock:Lerp(rgb(190, 210, 235), 0.45) -- distant peaks fade toward the sky
+			end
+			rock = shade(rock, 0.06)
+			local width = range(110, 150) * (far and 1.25 or 1)
+			local height = range(70, 105) * (far and 1.45 or 1)
+			peak(x, z, width, height, rock)
+			-- Shoulders: lower bumps on each side so no two mountains match.
+			for _, side in { -1, 1 } do
+				if range(0, 1) < 0.8 then
+					local angle = range(0, math.pi * 2)
+					local reach = width * range(0.3, 0.45)
+					peak(x + math.cos(angle) * reach, z + math.sin(angle) * reach * side, width * range(0.5, 0.7), height * range(0.45, 0.7), shade(rock, 0.05))
 				end
 			end
-			ridge(w, h, halfDepth, 0, rock, Enum.Material.Slate, "Mountain", true)
-			local capScale = isWinter and range(0.5, 0.62) or range(0.3, 0.4)
-			ridge(w + 0.8, h * capScale, halfDepth * capScale, h * (1 - capScale) + 0.5, snow, Enum.Material.Snow, "MountainSnow", false)
 		end
-		for _, along in { -135, 0, 135 } do
-			mountain(along + range(-12, 12), 236, 0)
-			mountain(along + range(-12, 12), -236, 0)
-			mountain(236, along + range(-12, 12), math.pi / 2)
-			mountain(-236, along + range(-12, 12), math.pi / 2)
+		for _, along in { -190, -95, 0, 95, 190 } do
+			mountain(along + range(-18, 18), 250 + range(-8, 8), false)
+			mountain(along + range(-18, 18), -250 + range(-8, 8), false)
+			mountain(250 + range(-8, 8), along + range(-18, 18), false)
+			mountain(-250 + range(-8, 8), along + range(-18, 18), false)
 		end
-		-- Corners: ridge runs across the corner (local X axis faces sideways).
-		mountain(232, 232, math.pi / 4)
-		mountain(-232, -232, math.pi / 4)
-		mountain(-232, 232, -math.pi / 4)
-		mountain(232, -232, -math.pi / 4)
+		for _, along in { -260, -130, 0, 130, 260 } do
+			mountain(along + range(-25, 25), 340, true)
+			mountain(along + range(-25, 25), -340, true)
+			mountain(340, along + range(-25, 25), true)
+			mountain(-340, along + range(-25, 25), true)
+		end
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				mountain(sx * 255, sz * 255, false)
+				mountain(sx * 335, sz * 335, true)
+			end
+		end
 	end
 
 	root.Parent = workspace
