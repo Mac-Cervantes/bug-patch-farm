@@ -14,6 +14,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
+local PetModels = require(ReplicatedStorage.Shared.PetModels)
 
 local PetService = {}
 
@@ -131,24 +132,22 @@ local function buildFollowers(player)
 	local equipped = PetService.equipped(player)
 	for i, pet in equipped do
 		local info = Pets.ByName[pet.name]
-		local part = Instance.new("Part")
-		part.Name = player.Name .. "_" .. pet.name
-		part.Shape = Enum.PartType.Ball
-		part.Size = Vector3.new(2, 2, 2)
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Color = info.color
-		part.Material = pet.shiny and Enum.Material.Neon or Enum.Material.SmoothPlastic
-		if pet.shiny then
-			local sparkles = Instance.new("Sparkles")
-			sparkles.SparkleColor = Color3.fromRGB(255, 255, 180)
-			sparkles.Parent = part
+		-- A little animal built from parts (see PetModels); falls back to a ball.
+		local built, part = pcall(PetModels.build, pet.name, pet.shiny)
+		if not built or typeof(part) ~= "Instance" then
+			part = Instance.new("Part")
+			part.Shape = Enum.PartType.Ball
+			part.Size = Vector3.new(2, 2, 2)
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Color = info.color
 		end
+		part.Name = player.Name .. "_" .. pet.name
 		local gui = Instance.new("BillboardGui")
 		gui.Size = UDim2.fromScale(6, 1.2)
-		gui.StudsOffset = Vector3.new(0, 1.8, 0)
+		gui.StudsOffset = Vector3.new(0, 2.6, 0)
 		gui.MaxDistance = 50
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
@@ -163,7 +162,7 @@ local function buildFollowers(player)
 		local power = pet.power and Powers.ByName[pet.power]
 		if power then
 			gui.Size = UDim2.fromScale(6, 2.2)
-			gui.StudsOffset = Vector3.new(0, 2.2, 0)
+			gui.StudsOffset = Vector3.new(0, 3, 0)
 			local light = Instance.new("PointLight")
 			light.Color = power.color
 			light.Brightness = 2

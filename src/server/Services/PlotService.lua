@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local CropModels = require(ReplicatedStorage.Shared.CropModels)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local World = require(script.Parent.World)
 
@@ -103,22 +104,33 @@ local function updateVisual(entry, tileData, now)
 
 	local plant = entry.part:FindFirstChild("Plant")
 	if not plant then
-		plant = World.part({
-			Name = "Plant",
-			Shape = Enum.PartType.Ball,
-			CanCollide = false,
-			Color = info.color,
-			Material = Enum.Material.SmoothPlastic,
-		})
-		local gui = World.label(plant, "", Color3.new(1, 1, 1), 3, 5, 1, 40)
+		-- A model shaped like the real crop (see CropModels).
+		local built, model = pcall(CropModels.build, tileData.seed)
+		if built and typeof(model) == "Instance" and model:FindFirstChild("Root") then
+			plant = model
+		else
+			plant = Instance.new("Model")
+			plant.Name = "Plant"
+			local root = World.part({ Name = "Root", Size = Vector3.new(1, 1, 1), Position = Vector3.new(0, 0.5, 0), Transparency = 1, CanCollide = false })
+			root.Parent = plant
+			local ball = World.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(5, 5, 5), Position = Vector3.new(0, 2.5, 0), Color = info.color, CanCollide = false })
+			ball.Parent = plant
+			plant.WorldPivot = CFrame.new(0, 0, 0)
+		end
+		local gui = World.label(plant.Root, "", Color3.new(1, 1, 1), 3, 5, 1, 40)
 		gui.Name = "Timer"
 		plant.Parent = entry.part
+		plant:PivotTo(CFrame.new(entry.part.Position + Vector3.new(0, entry.part.Size.Y / 2, 0)))
 	end
-	local size = 1 + progress * 4
-	plant.Size = Vector3.new(size, size, size)
-	plant.Position = entry.part.Position + Vector3.new(0, 0.5 + size / 2, 0)
+	-- Grows from a sprout to full size. Only rescale when it visibly changed.
+	local scale = math.floor((0.25 + progress * 0.75) * 40 + 0.5) / 40
+	if plant:GetAttribute("Scale") ~= scale then
+		plant:SetAttribute("Scale", scale)
+		plant:ScaleTo(scale)
+		plant.Root.Timer.StudsOffset = Vector3.new(0, 1.5 + 6.5 * scale, 0)
+	end
 
-	local timer = plant.Timer.Text
+	local timer = plant.Root.Timer.Text
 	if progress >= 1 then
 		if entry.prompt.ActionText ~= "Harvest" and entry.owner then
 			onChanged(entry.owner)
@@ -127,11 +139,11 @@ local function updateVisual(entry, tileData, now)
 		timer.TextColor3 = Color3.fromRGB(120, 255, 120)
 		entry.prompt.ActionText = "Harvest"
 		-- Ripe plants get sparkles, not a blinding glow.
-		if not plant:FindFirstChild("Ripe") then
+		if not plant.Root:FindFirstChild("Ripe") then
 			local sparkles = Instance.new("Sparkles")
 			sparkles.Name = "Ripe"
 			sparkles.SparkleColor = Color3.fromRGB(255, 255, 200)
-			sparkles.Parent = plant
+			sparkles.Parent = plant.Root
 		end
 	else
 		timer.Text = ("%s  %s"):format(tileData.seed, formatTime(growTime * (1 - progress)))

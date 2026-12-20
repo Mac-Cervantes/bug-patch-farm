@@ -140,7 +140,16 @@ end)
 BugService.start(deps, PlotService, PetService)
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
-require(Services.WinterService).start() -- December only
+local winterOn = require(Services.WinterService).start() -- December only
+-- Trees, fences, paths, lamps, hills and lighting. Never let scenery stop the game from starting.
+task.spawn(function()
+	local ok, err = pcall(function()
+		require(Services.Scenery).build(winterOn == true)
+	end)
+	if not ok then
+		warn("[Scenery] failed:", err)
+	end
+end)
 -- Pet boosts, with any paid boosts the player has running stacked on top.
 PlotService.getBoosts = function(player)
 	local boosts = PetService.getBoosts(player)

@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
 
 local Seeds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Seeds"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -28,15 +29,152 @@ local function corner(r)
 end
 
 local function stroke()
-	return make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(30, 30, 30), Transparency = 0.3 })
+	return make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(30, 30, 30), Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 end
 
+-- Dark outline colour shared by buttons, windows and big text.
+local OUTLINE = Color3.fromRGB(24, 20, 34)
+-- Outline bright text so it reads over the 3D world. Tiny or dark text is left alone.
+local function textOutline(label)
+	local c = label.TextColor3
+	if c.R * 0.3 + c.G * 0.59 + c.B * 0.11 < 0.45 then
+		return
+	end
+	local h = label.Size.Y.Offset
+	if h > 0 and h < 16 then
+		return
+	end
+	make("UIStroke", { Name = "TextStroke", Thickness = (h <= 0 or h < 30) and 1.5 or 2, Color = OUTLINE, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = label })
+end
 local function text(props)
 	props.BackgroundTransparency = props.BackgroundTransparency or 1
 	props.Font = props.Font or Enum.Font.FredokaOne
 	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
 	props.TextScaled = true
-	return make("TextLabel", props)
+	local label = make("TextLabel", props)
+	textOutline(label)
+	return label
+end
+
+-- Style kit: one look for every menu (the same block is in each HUD script).
+-- Top-lighter gradient for backgrounds and buttons.
+local function gradient(dark)
+	dark = dark or 0.72
+	return make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(dark, dark, dark)) })
+end
+-- Thick outline around a frame or button.
+local function outline(thickness, color)
+	return make("UIStroke", { Thickness = thickness or 2.5, Color = color or OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+-- Re-anchor to the middle (same place on screen) so scale animations grow
+-- from the centre. Skipped inside list layouts, which place things themselves.
+local function centre(obj)
+	if obj.AnchorPoint ~= Vector2.new(0, 0) then
+		return
+	end
+	local parent = obj.Parent
+	if parent and parent:FindFirstChildOfClass("UIListLayout") then
+		return
+	end
+	local s, p = obj.Size, obj.Position
+	obj.AnchorPoint = Vector2.new(0.5, 0.5)
+	obj.Position = UDim2.new(p.X.Scale + s.X.Scale / 2, p.X.Offset + math.floor(s.X.Offset / 2), p.Y.Scale + s.Y.Scale / 2, p.Y.Offset + math.floor(s.Y.Offset / 2))
+end
+-- Squish a little while pressed, bounce back on release. Never blocks input.
+local PRESS_DOWN = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PRESS_UP = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function press(b, amount)
+	local scale = make("UIScale", { Name = "PressScale", Parent = b })
+	local function up()
+		TweenService:Create(scale, PRESS_UP, { Scale = 1 }):Play()
+	end
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		TweenService:Create(scale, PRESS_DOWN, { Scale = amount or 0.92 }):Play()
+		-- A finger that slides off the button still lets it bounce back.
+		local conn
+		conn = input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+				conn:Disconnect()
+				up()
+			end
+		end)
+	end)
+	b.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			up()
+		end
+	end)
+	b.MouseLeave:Connect(up)
+end
+-- Gradient, dark outline, outlined text, padding and the press animation.
+-- A button whose text is "X" becomes the round red close button.
+local function styleButton(b)
+	local isClose = b.Text == "X"
+	local c = b:FindFirstChildOfClass("UICorner") or corner(10)
+	c.Parent = b
+	if isClose then
+		c.CornerRadius = UDim.new(1, 0)
+		b.BackgroundColor3 = Color3.fromRGB(235, 65, 65)
+	end
+	gradient().Parent = b
+	if not b:FindFirstChildOfClass("UIStroke") then
+		outline(2.5, isClose and Color3.new(1, 1, 1) or OUTLINE).Parent = b
+	end
+	make("UIStroke", { Name = "TextStroke", Thickness = 1.5, Color = OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = b })
+	local big = b.Size.Y.Offset >= 40 and (b.Size.X.Scale > 0 or b.Size.X.Offset >= 100)
+	local px, py = big and 8 or 4, big and 4 or 3
+	if isClose then
+		px, py = 6, 5
+	end
+	make("UIPadding", { PaddingLeft = UDim.new(0, px), PaddingRight = UDim.new(0, px), PaddingTop = UDim.new(0, py), PaddingBottom = UDim.new(0, py), Parent = b })
+	centre(b)
+	press(b)
+end
+-- Window look: gradient, outline, coloured title bar, drop shadow, pop-in.
+local POP = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function window(frame, barColor, barHeight)
+	centre(frame)
+	gradient(0.62).Parent = frame
+	if not frame:FindFirstChildOfClass("UIStroke") then
+		outline(3).Parent = frame
+	end
+	make("Frame", {
+		Name = "TitleBar",
+		Size = UDim2.new(1, -12, 0, barHeight or 44),
+		Position = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = barColor,
+		ZIndex = frame.ZIndex,
+		Parent = frame,
+	}, { corner(12), gradient(0.7) })
+	local shadow = make("Frame", {
+		Name = "Shadow",
+		AnchorPoint = frame.AnchorPoint,
+		Size = frame.Size,
+		Position = frame.Position + UDim2.fromOffset(5, 8),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.55,
+		ZIndex = frame.ZIndex - 1,
+		Visible = frame.Visible,
+		Parent = frame.Parent,
+	}, { corner(18) })
+	local scale = make("UIScale", { Name = "PopScale", Parent = frame })
+	local shadowScale = make("UIScale", { Parent = shadow })
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		shadow.Visible = frame.Visible
+		if frame.Visible then
+			scale.Scale = 0.85
+			shadowScale.Scale = 0.85
+			TweenService:Create(scale, POP, { Scale = 1 }):Play()
+			TweenService:Create(shadowScale, POP, { Scale = 1 }):Play()
+		end
+	end)
+end
+-- A little breathing room so card outlines are not cut off by the scroll edge.
+local function listPadding()
+	return make("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3) })
 end
 
 local function short(n)
@@ -58,9 +196,9 @@ local topBar = make("Frame", {
 	Size = UDim2.new(0, 230, 0, 34),
 	Position = UDim2.new(0.5, -115, 0, 6),
 	BackgroundColor3 = Color3.fromRGB(40, 40, 50),
-	BackgroundTransparency = 0.35,
+	BackgroundTransparency = 0.25,
 	Parent = gui,
-}, { corner(17) })
+}, { corner(17), gradient(), outline(2) })
 make("Frame", {
 	Size = UDim2.fromOffset(24, 24),
 	Position = UDim2.fromOffset(8, 5),
@@ -75,15 +213,16 @@ local coinsLabel = text({ Size = UDim2.new(0, 90, 1, -8), Position = UDim2.fromO
 local bagLabel = text({ Size = UDim2.new(0, 88, 1, -8), Position = UDim2.new(1, -96, 0, 4), Text = "🎒 0/50", TextXAlignment = Enum.TextXAlignment.Right, Parent = topBar })
 
 local homeButton = make("TextButton", {
-	Size = UDim2.fromOffset(110, 44),
+	Size = UDim2.fromOffset(150, 44),
 	Position = UDim2.new(0, 10, 0.5, -22),
-	BackgroundColor3 = Color3.fromRGB(80, 160, 80),
+	BackgroundColor3 = Color3.fromRGB(80, 175, 80),
 	Font = Enum.Font.FredokaOne,
-	Text = "My Garden",
+	Text = "🏡 My Garden",
 	TextScaled = true,
 	TextColor3 = Color3.new(1, 1, 1),
 	Parent = gui,
-}, { corner(), stroke() })
+}, { corner(10) })
+styleButton(homeButton)
 homeButton.Activated:Connect(function()
 	Remotes.GoHome:FireServer()
 end)
@@ -107,7 +246,8 @@ local goalLabel = text({
 	BackgroundTransparency = 0.25,
 	Parent = gui,
 })
-corner(10).Parent = goalLabel
+corner(12).Parent = goalLabel
+outline(2).Parent = goalLabel
 make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = goalLabel })
 
 local function nextGoal()
@@ -171,12 +311,16 @@ local function renderHotbar()
 				Text = "",
 				Parent = hotbar,
 			}, {
-				corner(10),
-				make("UIStroke", { Thickness = selected and 4 or 2, Color = Seeds.RarityColors[info.rarity] }),
-				make("Frame", { Size = UDim2.fromOffset(30, 30), Position = UDim2.new(0.5, -15, 0, 6), BackgroundColor3 = info.color }, { corner(15) }),
-				text({ Size = UDim2.new(1, -6, 0, 18), Position = UDim2.new(0, 3, 0, 38), Text = name, TextColor3 = selected and Color3.new(0, 0, 0) or Color3.new(1, 1, 1) }),
-				text({ Size = UDim2.new(1, -6, 0, 16), Position = UDim2.new(0, 3, 0, 56), Text = "x" .. count, TextColor3 = selected and Color3.new(0, 0, 0) or Color3.fromRGB(200, 200, 200) }),
+				corner(12),
+				gradient(),
+				make("UIStroke", { Thickness = selected and 4 or 3, Color = Seeds.RarityColors[info.rarity], ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+				make("Frame", { Size = UDim2.fromOffset(30, 30), Position = UDim2.new(0.5, -15, 0, 5), BackgroundColor3 = info.color }, { corner(15), gradient(0.8), outline(2) }),
+				text({ Size = UDim2.new(1, -6, 0, 20), Position = UDim2.new(0, 3, 0, 36), Text = name, TextColor3 = selected and Color3.new(0, 0, 0) or Color3.new(1, 1, 1) }),
+				text({ Size = UDim2.new(1, -6, 0, 18), Position = UDim2.new(0, 3, 0, 56), Text = "x" .. count, TextColor3 = selected and Color3.new(0, 0, 0) or Color3.fromRGB(225, 225, 225) }),
 			})
+			if not selected then
+				press(button) -- the selected seed already pulses with its own UIScale
+			end
 			if selected then
 				-- The seed that will be planted glows and pulses, so nobody has to read.
 				local stroke = button:FindFirstChildOfClass("UIStroke")
@@ -200,8 +344,9 @@ local shop = make("Frame", {
 	Visible = false,
 	Parent = gui,
 }, { corner(16), stroke() })
+window(shop, Color3.fromRGB(70, 165, 70))
 text({ Size = UDim2.new(1, -80, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Seed Shop", TextXAlignment = Enum.TextXAlignment.Left, Parent = shop })
-local restockLabel = text({ Size = UDim2.new(1, -32, 0, 22), Position = UDim2.fromOffset(16, 48), Text = "", TextColor3 = Color3.fromRGB(200, 230, 200), TextXAlignment = Enum.TextXAlignment.Left, Parent = shop })
+local restockLabel = text({ Size = UDim2.new(1, -32, 0, 22), Position = UDim2.fromOffset(16, 53), Text = "", TextColor3 = Color3.fromRGB(200, 230, 200), TextXAlignment = Enum.TextXAlignment.Left, Parent = shop })
 local closeButton = make("TextButton", {
 	Size = UDim2.fromOffset(40, 40),
 	Position = UDim2.new(1, -48, 0, 8),
@@ -212,6 +357,7 @@ local closeButton = make("TextButton", {
 	TextColor3 = Color3.new(1, 1, 1),
 	Parent = shop,
 }, { corner(8) })
+styleButton(closeButton)
 closeButton.Activated:Connect(function()
 	shop.Visible = false
 end)
@@ -223,7 +369,7 @@ local shopList = make("ScrollingFrame", {
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 	Parent = shop,
-}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), listPadding() })
 
 local toast -- forward declared
 
@@ -236,28 +382,30 @@ local function renderShop()
 	for order, item in state.shop.items do
 		local info = Seeds.ByName[item.name]
 		local row = make("Frame", {
-			Size = UDim2.new(1, -8, 0, 56),
+			Size = UDim2.new(1, -12, 0, 60),
 			LayoutOrder = order,
-			BackgroundColor3 = Color3.fromRGB(25, 40, 25),
+			BackgroundColor3 = Color3.fromRGB(38, 62, 38),
 			Parent = shopList,
 		}, {
-			corner(10),
-			make("UIStroke", { Thickness = 2, Color = Seeds.RarityColors[info.rarity] }),
-			make("Frame", { Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = info.color }, { corner(18) }),
-			text({ Size = UDim2.new(0, 200, 0, 26), Position = UDim2.fromOffset(56, 4), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left }),
-			text({ Size = UDim2.new(0, 200, 0, 20), Position = UDim2.fromOffset(56, 30), Text = ("%s  |  %d left"):format(info.rarity, item.left), TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Left }),
+			corner(12),
+			gradient(0.6),
+			make("UIStroke", { Thickness = 2.5, Color = Seeds.RarityColors[info.rarity] }),
+			make("Frame", { Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = info.color }, { corner(19), gradient(0.8), outline(2) }),
+			text({ Size = UDim2.new(0, 200, 0, 28), Position = UDim2.fromOffset(58, 4), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0, 200, 0, 22), Position = UDim2.fromOffset(58, 33), Text = ("%s  |  %d left"):format(info.rarity, item.left), TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Left }),
 		})
 		local canBuy = item.left > 0 and state.coins >= info.cost
 		local buy = make("TextButton", {
 			Size = UDim2.fromOffset(130, 40),
-			Position = UDim2.new(1, -140, 0, 8),
-			BackgroundColor3 = canBuy and Color3.fromRGB(80, 170, 80) or Color3.fromRGB(90, 90, 90),
+			Position = UDim2.new(1, -140, 0, 10),
+			BackgroundColor3 = canBuy and Color3.fromRGB(80, 185, 80) or Color3.fromRGB(105, 105, 110),
 			Font = Enum.Font.FredokaOne,
 			Text = item.left > 0 and (short(info.cost) .. " Coins") or "Sold out",
 			TextScaled = true,
 			TextColor3 = Color3.new(1, 1, 1),
 			Parent = row,
-		}, { corner(8) })
+		}, { corner(10) })
+		styleButton(buy)
 		buy.Activated:Connect(function()
 			local ok, message = Remotes.BuySeed:InvokeServer(item.name)
 			if not ok and message then
@@ -283,19 +431,54 @@ function toast(message, color, big)
 	end
 	showing[message] = true
 	toastCount += 1
-	local label = text({
-		Size = UDim2.new(1, 0, 0, big and 40 or 28),
+	-- A dark see-through pill behind the words, sized to the message.
+	local height = big and 46 or 34
+	local wide = TextService:GetTextSize(message, height - 10, Enum.Font.FredokaOne, Vector2.new(2000, 200)).X
+	local slot = make("Frame", {
+		Size = UDim2.new(1, 0, 0, height),
 		LayoutOrder = toastCount,
-		Text = message,
-		TextColor3 = color or Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.2,
+		BackgroundTransparency = 1,
 		Parent = toastHolder,
 	})
+	local pill = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -16),
+		Size = UDim2.fromOffset(math.clamp(wide + 48, 90, 420), height),
+		BackgroundColor3 = Color3.fromRGB(18, 18, 28),
+		BackgroundTransparency = 1,
+		Parent = slot,
+	}, {
+		corner(height / 2),
+		make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
+	})
+	local label = text({
+		Size = UDim2.fromScale(1, 1),
+		Text = message,
+		TextColor3 = color or Color3.new(1, 1, 1),
+		TextTransparency = 1,
+		Parent = pill,
+	})
+	local labelStroke = label:FindFirstChildOfClass("UIStroke")
+	if labelStroke then
+		labelStroke.Transparency = 1
+	end
+	-- Slide down and fade in.
+	local fadeIn = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(pill, fadeIn, { Position = UDim2.new(0.5, 0, 0, 0), BackgroundTransparency = 0.25 }):Play()
+	TweenService:Create(label, fadeIn, { TextTransparency = 0 }):Play()
+	if labelStroke then
+		TweenService:Create(labelStroke, fadeIn, { Transparency = 0.1 }):Play()
+	end
 	task.delay(big and 5 or 3, function()
-		TweenService:Create(label, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		local fadeOut = TweenInfo.new(0.5)
+		TweenService:Create(label, fadeOut, { TextTransparency = 1 }):Play()
+		TweenService:Create(pill, fadeOut, { BackgroundTransparency = 1 }):Play()
+		if labelStroke then
+			TweenService:Create(labelStroke, fadeOut, { Transparency = 1 }):Play()
+		end
 		task.wait(0.5)
 		showing[message] = nil
-		label:Destroy()
+		slot:Destroy()
 	end)
 end
 

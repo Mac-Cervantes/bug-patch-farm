@@ -30,18 +30,156 @@ end
 local function corner(r)
 	return make("UICorner", { CornerRadius = UDim.new(0, r or 12) })
 end
+-- Dark outline colour shared by buttons, windows and big text.
+local OUTLINE = Color3.fromRGB(24, 20, 34)
+-- Outline bright text so it reads over the 3D world. Tiny or dark text is left alone.
+local function textOutline(label)
+	local c = label.TextColor3
+	if c.R * 0.3 + c.G * 0.59 + c.B * 0.11 < 0.45 then
+		return
+	end
+	local h = label.Size.Y.Offset
+	if h > 0 and h < 16 then
+		return
+	end
+	make("UIStroke", { Name = "TextStroke", Thickness = (h <= 0 or h < 30) and 1.5 or 2, Color = OUTLINE, Transparency = 0.1, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = label })
+end
 local function text(props)
 	props.BackgroundTransparency = props.BackgroundTransparency or 1
 	props.Font = props.Font or Enum.Font.FredokaOne
 	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
 	props.TextScaled = true
-	return make("TextLabel", props)
+	local label = make("TextLabel", props)
+	textOutline(label)
+	return label
+end
+
+-- Style kit: one look for every menu (the same block is in each HUD script).
+-- Top-lighter gradient for backgrounds and buttons.
+local function gradient(dark)
+	dark = dark or 0.72
+	return make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(dark, dark, dark)) })
+end
+-- Thick outline around a frame or button.
+local function outline(thickness, color)
+	return make("UIStroke", { Thickness = thickness or 2.5, Color = color or OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+-- Re-anchor to the middle (same place on screen) so scale animations grow
+-- from the centre. Skipped inside list layouts, which place things themselves.
+local function centre(obj)
+	if obj.AnchorPoint ~= Vector2.new(0, 0) then
+		return
+	end
+	local parent = obj.Parent
+	if parent and parent:FindFirstChildOfClass("UIListLayout") then
+		return
+	end
+	local s, p = obj.Size, obj.Position
+	obj.AnchorPoint = Vector2.new(0.5, 0.5)
+	obj.Position = UDim2.new(p.X.Scale + s.X.Scale / 2, p.X.Offset + math.floor(s.X.Offset / 2), p.Y.Scale + s.Y.Scale / 2, p.Y.Offset + math.floor(s.Y.Offset / 2))
+end
+-- Squish a little while pressed, bounce back on release. Never blocks input.
+local PRESS_DOWN = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local PRESS_UP = TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function press(b, amount)
+	local scale = make("UIScale", { Name = "PressScale", Parent = b })
+	local function up()
+		TweenService:Create(scale, PRESS_UP, { Scale = 1 }):Play()
+	end
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		TweenService:Create(scale, PRESS_DOWN, { Scale = amount or 0.92 }):Play()
+		-- A finger that slides off the button still lets it bounce back.
+		local conn
+		conn = input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+				conn:Disconnect()
+				up()
+			end
+		end)
+	end)
+	b.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			up()
+		end
+	end)
+	b.MouseLeave:Connect(up)
+end
+-- Gradient, dark outline, outlined text, padding and the press animation.
+-- A button whose text is "X" becomes the round red close button.
+local function styleButton(b)
+	local isClose = b.Text == "X"
+	local c = b:FindFirstChildOfClass("UICorner") or corner(10)
+	c.Parent = b
+	if isClose then
+		c.CornerRadius = UDim.new(1, 0)
+		b.BackgroundColor3 = Color3.fromRGB(235, 65, 65)
+	end
+	gradient().Parent = b
+	if not b:FindFirstChildOfClass("UIStroke") then
+		outline(2.5, isClose and Color3.new(1, 1, 1) or OUTLINE).Parent = b
+	end
+	make("UIStroke", { Name = "TextStroke", Thickness = 1.5, Color = OUTLINE, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Parent = b })
+	local big = b.Size.Y.Offset >= 40 and (b.Size.X.Scale > 0 or b.Size.X.Offset >= 100)
+	local px, py = big and 8 or 4, big and 4 or 3
+	if isClose then
+		px, py = 6, 5
+	end
+	make("UIPadding", { PaddingLeft = UDim.new(0, px), PaddingRight = UDim.new(0, px), PaddingTop = UDim.new(0, py), PaddingBottom = UDim.new(0, py), Parent = b })
+	centre(b)
+	press(b)
+end
+-- Window look: gradient, outline, coloured title bar, drop shadow, pop-in.
+local POP = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local function window(frame, barColor, barHeight)
+	centre(frame)
+	gradient(0.62).Parent = frame
+	if not frame:FindFirstChildOfClass("UIStroke") then
+		outline(3).Parent = frame
+	end
+	make("Frame", {
+		Name = "TitleBar",
+		Size = UDim2.new(1, -12, 0, barHeight or 44),
+		Position = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = barColor,
+		ZIndex = frame.ZIndex,
+		Parent = frame,
+	}, { corner(12), gradient(0.7) })
+	local shadow = make("Frame", {
+		Name = "Shadow",
+		AnchorPoint = frame.AnchorPoint,
+		Size = frame.Size,
+		Position = frame.Position + UDim2.fromOffset(5, 8),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.55,
+		ZIndex = frame.ZIndex - 1,
+		Visible = frame.Visible,
+		Parent = frame.Parent,
+	}, { corner(18) })
+	local scale = make("UIScale", { Name = "PopScale", Parent = frame })
+	local shadowScale = make("UIScale", { Parent = shadow })
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		shadow.Visible = frame.Visible
+		if frame.Visible then
+			scale.Scale = 0.85
+			shadowScale.Scale = 0.85
+			TweenService:Create(scale, POP, { Scale = 1 }):Play()
+			TweenService:Create(shadowScale, POP, { Scale = 1 }):Play()
+		end
+	end)
+end
+-- A little breathing room so card outlines are not cut off by the scroll edge.
+local function listPadding()
+	return make("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3) })
 end
 local function button(props, onClick)
 	props.Font = Enum.Font.FredokaOne
 	props.TextScaled = true
 	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
-	local b = make("TextButton", props, { corner(8) })
+	local b = make("TextButton", props, { corner(10) })
+	styleButton(b)
 	b.Activated:Connect(onClick)
 	return b
 end
@@ -51,10 +189,10 @@ local gui = make("ScreenGui", { Name = "PetsHud", ResetOnSpawn = false })
 -- Pets button (left side, under My Garden) ----------------------------------
 local petsWindow
 button({
-	Size = UDim2.fromOffset(110, 44),
+	Size = UDim2.fromOffset(150, 44),
 	Position = UDim2.new(0, 10, 0.5, 30),
-	BackgroundColor3 = Color3.fromRGB(170, 90, 220),
-	Text = "Pets",
+	BackgroundColor3 = Color3.fromRGB(175, 95, 225),
+	Text = "🐾 Pets",
 	Parent = gui,
 }, function()
 	petsWindow.Visible = not petsWindow.Visible
@@ -68,20 +206,22 @@ local eggWindow = make("Frame", {
 	Visible = false,
 	Parent = gui,
 }, { corner(16) })
+window(eggWindow, Color3.fromRGB(145, 85, 210))
 local eggTitle = text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = eggWindow })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = eggWindow }, function()
 	eggWindow.Visible = false
 end)
-text({ Size = UDim2.new(1, -32, 0, 20), Position = UDim2.fromOffset(16, 50), Text = "What's inside (chance per hatch):", TextColor3 = Color3.fromRGB(210, 200, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
+text({ Size = UDim2.new(1, -32, 0, 20), Position = UDim2.fromOffset(16, 54), Text = "What's inside (chance per hatch):", TextColor3 = Color3.fromRGB(210, 200, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
 local oddsList = make("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -200), Position = UDim2.fromOffset(16, 76), BackgroundTransparency = 1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = eggWindow }, {
-	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	listPadding(),
 })
 local shinyNote = text({ Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 1, -112), Text = "", TextColor3 = Color3.fromRGB(255, 240, 150), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
 local hatchButton
 
 -- Hatch reveal ----------------------------------------------------------
 local reveal = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Visible = false, ZIndex = 10, Parent = gui })
-local revealEgg = make("Frame", { Size = UDim2.fromOffset(160, 200), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), ZIndex = 11, Parent = reveal }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+local revealEgg = make("Frame", { Size = UDim2.fromOffset(160, 200), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), ZIndex = 11, Parent = reveal }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), gradient(0.75), outline(4, Color3.new(1, 1, 1)) })
 local revealName = text({ Size = UDim2.fromOffset(500, 50), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.45, 120), ZIndex = 11, Text = "", Parent = reveal })
 local revealSub = text({ Size = UDim2.fromOffset(500, 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.45, 172), ZIndex = 11, Text = "", Parent = reveal })
 
@@ -128,12 +268,14 @@ local function renderEgg()
 		local entryName = isCapsule and entry.power or entry.pet
 		local info = isCapsule and Powers.ByName[entryName] or Pets.ByName[entryName]
 		local blurb = isCapsule and Powers.describe(entryName) or Pets.describe(entryName)
-		make("Frame", { Size = UDim2.new(1, -8, 0, 34), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(30, 22, 42), Parent = oddsList }, {
-			corner(8),
-			make("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = info.color }, { corner(11) }),
-			text({ Size = UDim2.new(0.45, 0, 0, 18), Position = UDim2.fromOffset(38, 2), Text = entryName, TextXAlignment = Enum.TextXAlignment.Left }),
-			text({ Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.fromOffset(38, 20), Text = blurb, TextColor3 = Color3.fromRGB(190, 190, 210), TextXAlignment = Enum.TextXAlignment.Left }),
-			text({ Size = UDim2.new(0.3, -10, 0, 24), Position = UDim2.new(0.7, 0, 0, 5), Text = entry.chance .. "%", TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Right }),
+		make("Frame", { Size = UDim2.new(1, -12, 0, 38), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(48, 36, 66), Parent = oddsList }, {
+			corner(10),
+			gradient(0.6),
+			outline(2, Seeds.RarityColors[info.rarity]),
+			make("Frame", { Size = UDim2.fromOffset(24, 24), Position = UDim2.fromOffset(8, 7), BackgroundColor3 = info.color }, { corner(12), gradient(0.8), outline(1.5) }),
+			text({ Size = UDim2.new(0.45, 0, 0, 20), Position = UDim2.fromOffset(40, 2), Text = entryName, TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0.6, 0, 0, 13), Position = UDim2.fromOffset(40, 23), Text = blurb, TextColor3 = Color3.fromRGB(190, 190, 210), TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0.3, -10, 0, 26), Position = UDim2.new(0.7, 0, 0, 6), Text = entry.chance .. "%", TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Right }),
 		})
 	end
 	shinyNote.Text = isCapsule and "Give Powers to your pets in the Pets menu." or ("Any hatch has a 1 in %d chance to be Shiny (double power)."):format(math.floor(1 / Pets.ShinyChance + 0.5))
@@ -178,6 +320,7 @@ local shopWindow = make("Frame", {
 	Visible = false,
 	Parent = gui,
 }, { corner(16) })
+window(shopWindow, Color3.fromRGB(205, 125, 50))
 local shopTitle = text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Rancher Roy's Pets", TextXAlignment = Enum.TextXAlignment.Left, Parent = shopWindow })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = shopWindow }, function()
 	shopWindow.Visible = false
@@ -191,7 +334,7 @@ local shopList = make("ScrollingFrame", {
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 	Parent = shopWindow,
-}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), listPadding() })
 
 local function shortCost(n)
 	if n >= 1e6 then
@@ -205,13 +348,16 @@ end
 local function shopRow(order, item, isCapsule, left)
 	local soldOut = left ~= nil and left <= 0
 	local row = make("TextButton", {
-		Size = UDim2.new(1, -8, 0, 62),
+		Size = UDim2.new(1, -12, 0, 62),
 		LayoutOrder = order,
-		BackgroundColor3 = soldOut and Color3.fromRGB(60, 52, 46) or Color3.fromRGB(90, 64, 42),
+		BackgroundColor3 = soldOut and Color3.fromRGB(70, 62, 56) or Color3.fromRGB(112, 80, 52),
 		Text = "",
 		AutoButtonColor = not soldOut,
 		Parent = shopList,
-	}, { corner(10) })
+	}, { corner(12), gradient(0.6) })
+	if not soldOut then
+		press(row, 0.97)
+	end
 	-- Egg-shaped (or pill-shaped for capsules) picture in the item's colour.
 	make("Frame", {
 		Size = isCapsule and UDim2.fromOffset(46, 30) or UDim2.fromOffset(38, 48),
@@ -219,14 +365,17 @@ local function shopRow(order, item, isCapsule, left)
 		BackgroundColor3 = item.color,
 		BackgroundTransparency = soldOut and 0.6 or 0,
 		Parent = row,
-	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), gradient(0.75), make("UIStroke", { Thickness = 2, Color = OUTLINE, Transparency = soldOut and 0.6 or 0 }) })
 	text({ Size = UDim2.new(1, -190, 0, 28), Position = UDim2.fromOffset(66, 6), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
 	-- Rarity tag in its colour, then stock.
 	local tier = not isCapsule and Pets.EggTier[item.name] or nil
 	local tierColor = tier and Seeds.RarityColors[tier] or Color3.fromRGB(230, 210, 180)
 	if tier then
-		make("UIStroke", { Thickness = 2, Color = tierColor, Transparency = soldOut and 0.5 or 0, Parent = row })
+		make("UIStroke", { Thickness = 2.5, Color = tierColor, Transparency = soldOut and 0.5 or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = row })
 		text({ Size = UDim2.fromOffset(92, 20), Position = UDim2.fromOffset(66, 36), Text = tier, TextColor3 = tierColor, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	end
+	if not tier then
+		outline(2.5, item.color).Parent = row
 	end
 	local sub = isCapsule and "Gives your pet a Power" or (soldOut and "SOLD OUT" or ("%d left"):format(left or 0))
 	if soldOut and item.weekendOnly and not (state and state.swarmWeekend) then
@@ -241,14 +390,18 @@ local function shopRow(order, item, isCapsule, left)
 		Parent = row,
 	})
 	local coins = item.currency == "Coins"
-	text({
+	local priceTag = text({
 		Size = UDim2.fromOffset(112, 40),
 		Position = UDim2.new(1, -120, 0, 11),
 		BackgroundTransparency = 0,
-		BackgroundColor3 = soldOut and Color3.fromRGB(90, 90, 90) or (coins and Color3.fromRGB(70, 150, 70) or Color3.fromRGB(150, 70, 170)),
+		BackgroundColor3 = soldOut and Color3.fromRGB(105, 105, 110) or (coins and Color3.fromRGB(80, 185, 80) or Color3.fromRGB(175, 90, 215)),
 		Text = shortCost(item.cost) .. (coins and " Coins" or " Shells"),
 		Parent = row,
 	})
+	corner(10).Parent = priceTag
+	gradient().Parent = priceTag
+	outline(2).Parent = priceTag
+	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = priceTag })
 	row.Activated:Connect(function()
 		if soldOut then
 			return
@@ -306,6 +459,7 @@ local gymWindow = make("Frame", {
 	Visible = false,
 	Parent = gui,
 }, { corner(16) })
+window(gymWindow, Color3.fromRGB(60, 115, 215))
 text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Coach Flex's Pet Gym", TextXAlignment = Enum.TextXAlignment.Left, Parent = gymWindow })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = gymWindow }, function()
 	gymWindow.Visible = false
@@ -317,7 +471,7 @@ for _, a in Abilities.List do
 end
 local gymInfo = text({
 	Size = UDim2.new(1, -32, 0, 36),
-	Position = UDim2.fromOffset(16, 50),
+	Position = UDim2.fromOffset(16, 54),
 	Text = ("Training gives a new random Ability.\nChances: small %d%%  |  big %d%%  |  huge %d%%"):format(chance[1], chance[2], chance[3]),
 	TextColor3 = Color3.fromRGB(200, 215, 245),
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -332,7 +486,7 @@ local gymList = make("ScrollingFrame", {
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 	Parent = gymWindow,
-}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), listPadding() })
 
 local training = false
 local function renderGym()
@@ -356,9 +510,11 @@ local function renderGym()
 	for order, pet in sorted do
 		local info = Pets.ByName[pet.name]
 		local ability = Abilities.ByName[pet.ability]
-		local row = make("Frame", { Size = UDim2.new(1, -8, 0, 62), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(20, 28, 52), Parent = gymList }, {
-			corner(10),
-			make("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 15), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(16) }),
+		local row = make("Frame", { Size = UDim2.new(1, -12, 0, 62), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(34, 48, 88), Parent = gymList }, {
+			corner(12),
+			gradient(0.6),
+			outline(2.5, ability and Abilities.TierColors[ability.tier] or OUTLINE),
+			make("Frame", { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(10, 14), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(17), gradient(0.8), outline(2) }),
 			text({ Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(52, 6), Text = (pet.shiny and "Shiny " or "") .. pet.name .. (pet.equipped and "  (equipped)" or ""), TextXAlignment = Enum.TextXAlignment.Left }),
 			text({
 				Size = UDim2.new(1, -200, 0, 20),
@@ -408,11 +564,12 @@ petsWindow = make("Frame", {
 	Visible = false,
 	Parent = gui,
 }, { corner(16) })
+window(petsWindow, Color3.fromRGB(150, 85, 215))
 text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "My Pets", TextXAlignment = Enum.TextXAlignment.Left, Parent = petsWindow })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = petsWindow }, function()
 	petsWindow.Visible = false
 end)
-local petsSummary = text({ Size = UDim2.new(1, -32, 0, 40), Position = UDim2.fromOffset(16, 50), Text = "", TextColor3 = Color3.fromRGB(220, 210, 240), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = petsWindow })
+local petsSummary = text({ Size = UDim2.new(1, -32, 0, 40), Position = UDim2.fromOffset(16, 54), Text = "", TextColor3 = Color3.fromRGB(220, 210, 240), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = petsWindow })
 local petsList = make("ScrollingFrame", {
 	Size = UDim2.new(1, -24, 1, -104),
 	Position = UDim2.fromOffset(12, 96),
@@ -421,7 +578,7 @@ local petsList = make("ScrollingFrame", {
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 	Parent = petsWindow,
-}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }), listPadding() })
 
 local rarityRank = {}
 for i, r in Seeds.Rarities do
@@ -437,12 +594,14 @@ local picker = make("Frame", {
 	ZIndex = 5,
 	Parent = gui,
 }, { corner(16) })
+window(picker, Color3.fromRGB(80, 100, 200))
 local pickerTitle = text({ Size = UDim2.new(1, -70, 0, 36), Position = UDim2.fromOffset(16, 8), Text = "", ZIndex = 5, TextXAlignment = Enum.TextXAlignment.Left, Parent = picker })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 5, Parent = picker }, function()
 	picker.Visible = false
 end)
 local pickerList = make("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -60), Position = UDim2.fromOffset(12, 52), BackgroundTransparency = 1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 5, Parent = picker }, {
-	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+	make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	listPadding(),
 })
 
 function openPicker(pet)
@@ -456,7 +615,7 @@ function openPicker(pet)
 	local order = 0
 	if pet.power then
 		order += 1
-		button({ Size = UDim2.new(1, -8, 0, 40), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(120, 60, 60), Text = "Take off " .. pet.power, ZIndex = 5, Parent = pickerList }, function()
+		button({ Size = UDim2.new(1, -12, 0, 40), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(170, 70, 70), Text = "Take off " .. pet.power, ZIndex = 5, Parent = pickerList }, function()
 			Remotes.SetPower:FireServer(pet.id, nil)
 			picker.Visible = false
 		end)
@@ -467,9 +626,9 @@ function openPicker(pet)
 		if count and count > 0 then
 			order += 1
 			button({
-				Size = UDim2.new(1, -8, 0, 48),
+				Size = UDim2.new(1, -12, 0, 52),
 				LayoutOrder = order,
-				BackgroundColor3 = Color3.fromRGB(45, 50, 80),
+				BackgroundColor3 = Color3.fromRGB(58, 64, 104),
 				TextColor3 = power.color,
 				Text = ("%s x%d  (%s)\n%s"):format(power.name, count, power.rarity, power.effect),
 				ZIndex = 5,
@@ -518,23 +677,24 @@ local function renderPets()
 	for order, pet in sorted do
 		local info = Pets.ByName[pet.name]
 		local rarityColor = Seeds.RarityColors[pet.rarity] or Color3.new(1, 1, 1)
-		local row = make("Frame", { Size = UDim2.new(1, -8, 0, 62), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(28, 20, 40), Parent = petsList }, {
-			corner(10),
-			make("UIStroke", { Thickness = pet.equipped and 3 or 1, Color = pet.equipped and Color3.fromRGB(255, 215, 0) or rarityColor }),
-			make("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(16) }),
-			text({ Size = UDim2.new(0, 190, 0, 22), Position = UDim2.fromOffset(52, 5), Text = (pet.shiny and "Shiny " or "") .. pet.name, TextColor3 = pet.shiny and Color3.fromRGB(255, 240, 120) or Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }),
+		local row = make("Frame", { Size = UDim2.new(1, -12, 0, 64), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(50, 38, 70), Parent = petsList }, {
+			corner(12),
+			gradient(0.6),
+			make("UIStroke", { Thickness = pet.equipped and 3.5 or 2, Color = pet.equipped and Color3.fromRGB(255, 215, 0) or rarityColor }),
+			make("Frame", { Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(17), gradient(0.8), outline(2) }),
+			text({ Size = UDim2.new(0, 190, 0, 24), Position = UDim2.fromOffset(52, 3), Text = (pet.shiny and "Shiny " or "") .. pet.name, TextColor3 = pet.shiny and Color3.fromRGB(255, 240, 120) or Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }),
 			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 28), Text = pet.rarity .. "  |  " .. pet.describe, TextColor3 = rarityColor, TextXAlignment = Enum.TextXAlignment.Left }),
 			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 44), Text = (Abilities.ByName[pet.ability] and Abilities.ByName[pet.ability].text or "No Ability") .. (pet.power and ("  |  " .. pet.power) or ""), TextColor3 = pet.power and Powers.ByName[pet.power].color or Color3.fromRGB(190, 230, 190), TextXAlignment = Enum.TextXAlignment.Left }),
 		})
-		button({ Size = UDim2.fromOffset(64, 36), Position = UDim2.new(1, -220, 0, 13), BackgroundColor3 = Color3.fromRGB(90, 110, 200), Text = "Power", Parent = row }, function()
+		button({ Size = UDim2.fromOffset(64, 36), Position = UDim2.new(1, -220, 0, 14), BackgroundColor3 = Color3.fromRGB(90, 120, 225), Text = "Power", Parent = row }, function()
 			openPicker(pet)
 		end)
-		button({ Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -150, 0, 13), BackgroundColor3 = pet.equipped and Color3.fromRGB(120, 120, 130) or Color3.fromRGB(80, 170, 80), Text = pet.equipped and "Unequip" or "Equip", Parent = row }, function()
+		button({ Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -150, 0, 14), BackgroundColor3 = pet.equipped and Color3.fromRGB(130, 130, 140) or Color3.fromRGB(80, 185, 80), Text = pet.equipped and "Unequip" or "Equip", Parent = row }, function()
 			Remotes.EquipPet:FireServer(pet.id)
 		end)
 		local confirmRelease = false
 		local releaseButton
-		releaseButton = button({ Size = UDim2.fromOffset(54, 36), Position = UDim2.new(1, -60, 0, 13), BackgroundColor3 = Color3.fromRGB(150, 60, 60), Text = "Free", Parent = row }, function()
+		releaseButton = button({ Size = UDim2.fromOffset(54, 36), Position = UDim2.new(1, -60, 0, 14), BackgroundColor3 = Color3.fromRGB(190, 70, 70), Text = "Free", Parent = row }, function()
 			if not confirmRelease then
 				confirmRelease = true
 				releaseButton.Text = "Sure?"

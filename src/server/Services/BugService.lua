@@ -17,6 +17,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local Products = require(ReplicatedStorage.Shared.Products)
+local AttackerModels = require(ReplicatedStorage.Shared.AttackerModels)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 
@@ -251,47 +252,27 @@ local function spawnBug(player, wave, kind)
 	local angle = rng:NextNumber() * math.pi * 2
 	local height = info.flying and 7 or 1.5
 	local size = info.size
-	local part = Instance.new("Part")
-	part.Name = look.name
-	part.Color = look.color
-	part.Material = Enum.Material.SmoothPlastic
-	part.Anchored = true
-	part.CanCollide = false
 	local start = center + Vector3.new(math.cos(angle) * 55, height, math.sin(angle) * 55)
-	if look.shape == "Block" then
-		part.Size = Vector3.new(size * 0.8, size * 1.2, size * 0.8)
-		part.Position = start
-	elseif look.shape == "Disc" then
-		part.Shape = Enum.PartType.Cylinder
-		part.Size = Vector3.new(size * 0.45, size * 1.5, size * 1.5)
-		part.CFrame = CFrame.new(start) * CFrame.Angles(0, 0, math.pi / 2) -- lie flat
-	else
+	-- A proper little model for each theme (see AttackerModels); a plain ball if that fails.
+	local built, part, faceOffset, faceSize = pcall(AttackerModels.build, (wave.theme or Bugs.Themes[1]).name, kind, look, size)
+	if not built or typeof(part) ~= "Instance" then
+		part = Instance.new("Part")
 		part.Shape = Enum.PartType.Ball
 		part.Size = Vector3.new(size, size, size)
-		part.Position = start
+		part.Color = look.color
+		part.Material = Enum.Material.SmoothPlastic
+		faceOffset, faceSize = nil, nil
 	end
-	local dark = Color3.new(look.color.R * 0.6, look.color.G * 0.6, look.color.B * 0.6)
-	if look.extra == "fin" then
-		decorate(part, Vector3.new(size * 0.15, size * 0.7, size * 0.6), Vector3.new(0, size * 0.75, 0), dark, "Wedge")
-	elseif look.extra == "ears" then
-		for _, x in { -0.4, 0.4 } do
-			decorate(part, Vector3.new(size * 0.4, size * 0.4, size * 0.4), Vector3.new(size * x, size * 0.5, 0), dark, "Ball")
-		end
-	elseif look.extra == "arms" then
-		for _, x in { -0.6, 0.6 } do
-			decorate(part, Vector3.new(size * 0.25, size * 0.25, size * 0.9), Vector3.new(size * x, size * 0.25, 0), look.color, "Block")
-		end
-	elseif look.extra == "dome" then
-		decorate(part, Vector3.new(size * 0.8, size * 0.8, size * 0.8), Vector3.new(0, size * 0.25, 0), Color3.fromRGB(140, 255, 220), "Ball", Enum.Material.Neon)
-	elseif look.extra == "hat" then
-		decorate(part, Vector3.new(size * 0.6, size * 0.5, size * 0.6), Vector3.new(0, size * 0.7, 0), Color3.fromRGB(30, 30, 35), "Block")
-	end
+	part.Name = look.name
+	part.Anchored = true
+	part.CanCollide = false
 	-- Angry face (always turned toward the camera).
 	local face = Instance.new("BillboardGui")
 	face.Name = "Face"
-	face.Size = UDim2.fromScale(size, size)
-	if look.shape == "Disc" then
-		face.StudsOffset = Vector3.new(0, size * 0.25, 0) -- on the dome, not the rim
+	local faceWidth = typeof(faceSize) == "number" and faceSize or size
+	face.Size = UDim2.fromScale(faceWidth, faceWidth)
+	if typeof(faceOffset) == "Vector3" then
+		face.StudsOffset = faceOffset -- on the head
 	end
 	face.AlwaysOnTop = false
 	face.MaxDistance = 150
@@ -326,9 +307,12 @@ local function spawnBug(player, wave, kind)
 	click.MaxActivationDistance = 48
 	click.Parent = part
 	part.Parent = folder
+	-- Placed after parenting so the welded pieces come along. Faces the garden.
+	part.CFrame = CFrame.lookAt(start, Vector3.new(center.X, start.Y, center.Z))
 
 	local bug = {
 		part = part,
+		material = part.Material,
 		info = info,
 		hp = info.hp * (wave.tutorial and 1 or Bugs.WaveHpScale),
 		height = height,
@@ -985,7 +969,7 @@ local function moveBugs(dt, now)
 				bug.part.Material = Enum.Material.Ice
 				continue
 			end
-			bug.part.Material = Enum.Material.SmoothPlastic
+			bug.part.Material = bug.material
 			local position = bug.part.Position
 			local goal = Vector3.new(bug.target.X, bug.height, bug.target.Z)
 			local offset = goal - position
