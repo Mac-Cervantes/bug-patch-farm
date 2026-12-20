@@ -321,7 +321,13 @@ local function shopRow(height, color, edge)
 	}, { corner(12), gradient(0.6), outline(2.5, edge) })
 end
 
+local function shopHeader(label)
+	order += 1
+	text({ Size = UDim2.new(1, -16, 0, 24), LayoutOrder = order, Text = label, TextColor3 = Color3.fromRGB(255, 225, 130), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = shopList })
+end
+
 -- Packs
+shopHeader("PACKS")
 local packRows = {} -- [key] = { button, pack, product }
 for _, pack in Products.Packs do
 	local product = Products[pack.key]
@@ -342,6 +348,7 @@ for _, pack in Products.Packs do
 end
 
 -- Boosts
+shopHeader("BOOSTS")
 local boostRows = {} -- [key] = { frame, status, product }
 for _, key in Products.BoostOrder do
 	local product = Products[key]
@@ -358,6 +365,7 @@ for _, key in Products.BoostOrder do
 end
 
 -- Pets note: Robux eggs and Pick a Pet live at Rancher Roy.
+shopHeader("PETS")
 do
 	local row = shopRow(44, Color3.fromRGB(70, 55, 95), Color3.fromRGB(190, 150, 255))
 	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "🥚 Eggs and pets: visit Rancher Roy in the plaza", TextColor3 = Color3.fromRGB(230, 215, 255), ZIndex = 6, Parent = row })
@@ -365,8 +373,8 @@ end
 
 -- Always on screen.
 local boostButton = button({
-	Size = UDim2.fromOffset(150, 44),
-	Position = UDim2.new(0, 10, 0.5, 186),
+	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 4
+	Position = UDim2.new(0, 10, 0.5, 0),
 	BackgroundColor3 = Color3.fromRGB(245, 180, 30),
 	Text = "🛒 Shop",
 	Visible = next(boostRows) ~= nil or next(packRows) ~= nil,
@@ -379,10 +387,10 @@ end)
 -- your team by the server.
 local SocialService = game:GetService("SocialService")
 button({
-	Size = UDim2.fromOffset(150, 44),
-	Position = UDim2.new(0, 10, 0.5, 238),
+	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 5
+	Position = UDim2.new(0, 10, 0.5, 48),
 	BackgroundColor3 = Color3.fromRGB(70, 160, 235),
-	Text = "👥 Invite team",
+	Text = "👥 Team",
 	Parent = gui,
 }, function()
 	task.spawn(function()

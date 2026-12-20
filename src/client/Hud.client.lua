@@ -213,11 +213,11 @@ local coinsLabel = text({ Size = UDim2.new(0, 90, 1, -8), Position = UDim2.fromO
 local bagLabel = text({ Size = UDim2.new(0, 88, 1, -8), Position = UDim2.new(1, -96, 0, 4), Text = "🎒 0/50", TextXAlignment = Enum.TextXAlignment.Right, Parent = topBar })
 
 local homeButton = make("TextButton", {
-	Size = UDim2.fromOffset(150, 44),
-	Position = UDim2.new(0, 10, 0.5, -22),
+	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 1 of 6 (see Menus.client.lua)
+	Position = UDim2.new(0, 10, 0.5, -144),
 	BackgroundColor3 = Color3.fromRGB(80, 175, 80),
 	Font = Enum.Font.FredokaOne,
-	Text = "🏡 My Garden",
+	Text = "🏡 Garden",
 	TextScaled = true,
 	TextColor3 = Color3.new(1, 1, 1),
 	Parent = gui,

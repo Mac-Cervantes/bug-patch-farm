@@ -219,20 +219,20 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "AudioHud"
 gui.ResetOnSpawn = false
 local toggle = Instance.new("TextButton")
-toggle.Size = UDim2.fromOffset(110, 36)
-toggle.Position = UDim2.new(0, 10, 0.5, -70)
+toggle.Size = UDim2.fromOffset(140, 34) -- left menu column, slot 6 (last)
+toggle.Position = UDim2.new(0, 10, 0.5, 96)
 toggle.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
 toggle.Font = Enum.Font.FredokaOne
 toggle.TextScaled = true
 toggle.TextColor3 = Color3.new(1, 1, 1)
-toggle.Text = "Music: On"
+toggle.Text = "🎵 Music On"
 local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 10)
 corner.Parent = toggle
 toggle.Parent = gui
 toggle.Activated:Connect(function()
 	muted = not muted
-	toggle.Text = muted and "Music: Off" or "Music: On"
+	toggle.Text = muted and "🔇 Music Off" or "🎵 Music On"
 	applyMusic()
 end)
 do

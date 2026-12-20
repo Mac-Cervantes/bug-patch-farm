@@ -199,8 +199,8 @@ local weatherSub = text({ Size = UDim2.new(1, -16, 0, 18), Position = UDim2.from
 -- Daily button with a "ready" dot ------------------------------------------
 local dailyWindow
 local dailyButton = button({
-	Size = UDim2.fromOffset(150, 44),
-	Position = UDim2.new(0, 10, 0.5, 82),
+	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 3
+	Position = UDim2.new(0, 10, 0.5, -48),
 	BackgroundColor3 = Color3.fromRGB(240, 165, 40),
 	Text = "📅 Daily",
 	Parent = gui,

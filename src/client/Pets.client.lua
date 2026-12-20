@@ -191,8 +191,8 @@ local gui = make("ScreenGui", { Name = "PetsHud", ResetOnSpawn = false })
 -- Pets button (left side, under My Garden) ----------------------------------
 local petsWindow
 button({
-	Size = UDim2.fromOffset(150, 44),
-	Position = UDim2.new(0, 10, 0.5, 30),
+	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 2
+	Position = UDim2.new(0, 10, 0.5, -96),
 	BackgroundColor3 = Color3.fromRGB(175, 95, 225),
 	Text = "🐾 Pets",
 	Parent = gui,
