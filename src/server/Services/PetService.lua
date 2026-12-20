@@ -430,6 +430,9 @@ function PetService.hatch(player, eggName, free, force)
 		announce(("%s hatched a %s%s %s!"):format(player.DisplayName, shiny and "SHINY " or "", info.rarity, petName), Seeds.RarityColors[info.rarity])
 	end
 	onChanged(player)
+	if PetService.onHatch then
+		task.spawn(PetService.onHatch, player, info.rarity)
+	end
 	local born = Abilities.ByName[pet.ability]
 	return true, {
 		kind = "pet",

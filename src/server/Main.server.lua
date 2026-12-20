@@ -29,6 +29,7 @@ local HolidayService = require(Services.HolidayService)
 local DecorService = require(Services.DecorService)
 local FireworksService = require(Services.FireworksService)
 local ThanksService = require(Services.ThanksService)
+local RatingService = require(Services.RatingService)
 local EmoteService = require(Services.EmoteService)
 local SnackService = require(Services.SnackService)
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
@@ -56,6 +57,7 @@ local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
 local OpenSnacks = remote("RemoteEvent", "OpenSnacks") -- server -> client: Chef Crumb's cart
 local BuySnack = remote("RemoteEvent", "BuySnack") -- client -> server: snack name
 local ShowEmoji = remote("RemoteEvent", "ShowEmoji") -- client -> server: emoji number
+local RatePrompt = remote("RemoteEvent", "RatePrompt") -- server -> client: show the "tap 👍" popup
 local ThanksOffer = remote("RemoteEvent", "ThanksOffer") -- server -> client: offer id, helper name, helper user id, what they did
 local SendThanks = remote("RemoteEvent", "SendThanks") -- client -> server: offer id
 local LaunchFireworks = remote("RemoteEvent", "LaunchFireworks") -- client -> server
@@ -283,6 +285,11 @@ ShowEmoji.OnServerEvent:Connect(function(player, index)
 	EmoteService.show(player, index)
 end)
 ThanksService.start(deps, ThanksOffer)
+RatingService.start(deps, RatePrompt, function(player)
+	return BugService.view(player).active
+end)
+BugService.onWin = RatingService.moment
+PetService.onHatch = RatingService.hatched
 BugService.onHelp = ThanksService.offer
 BossService.onHelp = ThanksService.offer
 WildsService.onHelp = ThanksService.offer
@@ -576,6 +583,7 @@ local function onPlayerAdded(player)
 	GnomeService.refresh(player)
 	HolidayService.addPlayer(player)
 	SnackService.addPlayer(player)
+	RatingService.addPlayer(player)
 	DecorService.refresh(player)
 	JarService.addPlayer(player)
 	CosmeticsService.applySkin(player)
@@ -619,6 +627,7 @@ Players.PlayerRemoving:Connect(function(player)
 	DecorService.removePlayer(player)
 	FireworksService.removePlayer(player)
 	ThanksService.removePlayer(player)
+	RatingService.removePlayer(player)
 	EmoteService.removePlayer(player)
 	SnackService.removePlayer(player)
 	BlasterService.removePlayer(player)

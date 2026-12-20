@@ -1,0 +1,101 @@
+local loaded = {}
+local function ref(kind, name, folder) return { _mod = true, kind = kind, name = name, folder = folder } end
+local sharedFolder = setmetatable({ _folder = "shared" }, { __index = function(t, k) if k == "WaitForChild" then return function(_, n) return t[n] end end if SOURCES.shared[k] then return ref("shared", k, t) end error("no shared module " .. tostring(k), 2) end })
+local servicesFolder
+servicesFolder = setmetatable({ _folder = "services" }, { __index = function(t, k) if k == "WaitForChild" then return function(_, n) return t[n] end end if SOURCES.services[k] then return ref("services", k, t) end error("no service module " .. tostring(k), 2) end })
+local RS = game:GetService("ReplicatedStorage")
+RS.Shared = sharedFolder
+require = function(x)
+	assert(type(x) == "table" and x._mod, "require of something that is not a module")
+	local key = x.kind .. "/" .. x.name
+	if loaded[key] == nil then
+		local fn, err = loadstring(SOURCES[x.kind][x.name], x.name)
+		if not fn then error("compile " .. x.name .. ": " .. tostring(err)) end
+		local before = script
+		script = { Parent = x.folder, Name = x.name }
+		local ok, result = xpcall(fn, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+		script = before
+		if not ok then error("LOAD " .. x.name .. ": " .. tostring(result), 0) end
+		loaded[key] = result
+	end
+	return loaded[key]
+end
+MAIN = coroutine.running()
+script = { Parent = { WaitForChild = function(_, n) assert(n == "Services") return servicesFolder end, Services = servicesFolder }, Name = "Main" }
+local fn, err = loadstring(MAINSRC, "Main")
+assert(fn, err)
+local ok, result = xpcall(fn, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+print(ok and "MAIN STARTED OK" or ("MAIN FAILED: " .. tostring(result)))
+if not ok then return end
+
+-- A player joins.
+local function makePlayer(id, name)
+	local p = Instance.new("Player")
+	p.Name = name p.DisplayName = name p.UserId = id
+	p.Parent = game:GetService("Players")
+	local ch = PLAYERS:CreateHumanoidModelFromDescription()
+	ch.Name = name
+	p.Character = ch
+	table.insert(PLAYERLIST, p)
+	return p
+end
+local p1 = makePlayer(101, "Tester")
+local co = coroutine.create(function() PLAYERS.PlayerAdded:Fire(p1) end)
+local ok2, err2 = coroutine.resume(co)
+print(ok2 and ("JOIN ran, status " .. coroutine.status(co)) or ("JOIN FAILED: " .. tostring(err2) .. "\n" .. debug.traceback(co)))
+-- Run queued delays, waiting threads and heartbeats.
+for round = 1, (ROUNDS or 60) do
+	local w = WAITERS WAITERS = {}
+	for _, item in w do if item.t <= 30 or round % 10 == 0 then RESUME(item.co) else table.insert(WAITERS, item) end end
+	local q = QUEUE QUEUE = {}
+	for _, item in q do 
+		local okd, errd = xpcall(function() item.fn(table.unpack(item.args)) end, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+		if not okd then print("DELAY ERROR", errd) end
+	end
+end
+for i = 1, (BEATS or 40) do
+	for _, h in HEARTBEAT.handlers do
+		local okh, errh = xpcall(function() h(0.5) end, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+		if not okh then print("HEARTBEAT ERROR", errh) break end
+	end
+end
+print("fired", FIRED, "remotes", COUNT.RemoteEvent, "prompts", COUNT.ProximityPrompt)
+do -- the rating popup: blocked in the first 5 minutes and during a swarm, then once a day
+	local Rating = require(servicesFolder.RatingService)
+	local Data = require(servicesFolder.DataService)
+	local function settle() for i = 1, 2 do local q = QUEUE QUEUE = {} for _, item in q do item.fn(table.unpack(item.args)) end end end
+	local function sent(fn) local before = FIRED fn() settle() return FIRED - before end
+	local swarm = true
+	Rating.start({ DataService = Data }, RS.Remotes.RatePrompt, function() return swarm end)
+	swarm = false
+	local early = sent(function() Rating.moment(p1) end)
+	local realOs = os
+	os = setmetatable({ clock = function() return realOs.clock() + 400 end }, { __index = realOs })
+	swarm = true
+	local during = sent(function() Rating.moment(p1) end)
+	swarm = false
+	local common = sent(function() Rating.hatched(p1, "Common") end)
+	local first = sent(function() Rating.hatched(p1, "Epic") end)
+	local again = sent(function() Rating.moment(p1) end)
+	os = realOs
+	print("rating popups: early", early, "during swarm", during, "common hatch", common, "epic hatch", first, "same day again", again, "(want 0 0 0 1 0)")
+end
+if FUZZ then
+	local Decor, Snacks, Emotes = require(sharedFolder.Decor), require(sharedFolder.Snacks), require(sharedFolder.Emotes)
+	local firstKey = function(t) for k, v in t do if type(k) == "string" then return k end end end
+	local argsets = { {}, { "x" }, { 1 }, { "buy" }, { firstKey(Decor.Pieces or Decor.Items or {}) or "Bench", "buy" }, { firstKey(Snacks.Items or Snacks.List or {}) or "Ice Cream" }, { "Carrot" }, { 101 }, { true } }
+	for _, r in RS:GetDescendants() do
+		if r.ClassName == "RemoteEvent" then
+			for _, args in argsets do
+				for _, h in r.OnServerEvent.handlers do
+					WAITS = 0
+					local co = coroutine.create(h)
+					local okf, errf = coroutine.resume(co, p1, table.unpack(args))
+					if not okf then print("REMOTE ERROR", r.Name, tostring(args[1]), errf, debug.traceback(co)) end
+					for i = 1, 3 do local hb = HEARTBEAT.handlers for _, hh in hb do pcall(hh, 0.3) end end
+				end
+			end
+		end
+	end
+end
+print("warnings", #WARNINGS, "task errors", TASKERRORS and #TASKERRORS or 0, "parts", COUNT.Part)

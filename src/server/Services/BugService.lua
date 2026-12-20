@@ -210,6 +210,9 @@ local function killBug(player, wave, bug, by)
 			finishTutorial(player, false)
 		else
 			endWave(player, ("%s defeated! You earned %d Bug Shells."):format(wave.theme.name, wave.shells))
+			if BugService.onWin then
+				task.spawn(BugService.onWin, player)
+			end
 		end
 	else
 		onChanged(player)
