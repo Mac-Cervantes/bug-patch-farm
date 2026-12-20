@@ -63,7 +63,7 @@ local function spawnPickup()
 		local angle = rng:NextNumber() * math.pi * 2
 		local distance = rng:NextNumber(W.Inner + 6, W.Outer - 4)
 		position = Vector3.new(math.cos(angle) * distance, 2, math.sin(angle) * distance)
-		if (position - Vector3.new(128, 2, 74)).Magnitude > 26 then -- keep out of the pond
+		if (position - Vector3.new(W.Pond.X, 2, W.Pond.Z)).Magnitude > 26 then -- keep out of the pond
 			break
 		end
 	end

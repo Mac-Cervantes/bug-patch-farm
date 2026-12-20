@@ -944,7 +944,7 @@ function PlotService.start(deps, plotsFolder)
 		end
 	end)
 
-	local radius = 75
+	local radius = GameConfig.PlotRadius
 	for i = 1, GameConfig.PlotCount do
 		local angle = (i - 1) / GameConfig.PlotCount * math.pi * 2
 		local center = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)

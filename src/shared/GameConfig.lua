@@ -5,6 +5,7 @@ local GameConfig = {
 	StartingCoins = 50,
 	StartingSeeds = { Carrot = 6 },
 
+	PlotRadius = 100, -- studs from the middle of the map to each garden (was 75)
 	TilesPerPlot = 12, -- 3 columns x 4 rows
 	PlotCount = 6, -- max players per server
 	BackpackSize = 50, -- crops carried before you must sell
@@ -34,9 +35,10 @@ local GameConfig = {
 
 	-- The Wilds: the forest ring outside the gardens (see WildsService).
 	Wilds = {
-		Inner = 112, -- studs from the middle of the map where the Wilds begin
-		Outer = 172, -- the hills start just beyond this
-		Seeds = 16, -- glowing seeds lying around at any time
+		Inner = 140, -- studs from the middle of the map where the Wilds begin
+		Outer = 196, -- the hills start just beyond this
+		Pond = Vector3.new(150, 0, 95), -- seeds never land in the pond (see Scenery.lua)
+		Seeds = 18, -- glowing seeds lying around at any time
 		SeedRespawn = 12, -- seconds until a picked-up seed is replaced
 		LevelEvery = 20, -- seconds out there per danger level
 		FirstWolf = 10, -- seconds before the first wolf

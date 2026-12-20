@@ -12,16 +12,20 @@ local Lighting = game:GetService("Lighting")
 
 local Scenery = {}
 
+local GameConfig = require(game:GetService("ReplicatedStorage").Shared.GameConfig)
+
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder on its end
 
 -- Map facts (see World.lua / PlotService.lua).
 local PLAZA = { x0 = -50, x1 = 50, z0 = -14, z1 = 40 }
-local PLOT_RADIUS = 75
+local PLOT_RADIUS = GameConfig.PlotRadius
+local PLOT_X = PLOT_RADIUS * math.cos(math.rad(60)) -- x of the four north / south gardens
+local PLOT_Z = PLOT_RADIUS * math.sin(math.rad(60)) -- z of the north gardens
 local PLOT_HALF_W = 18 -- plot slab is 36 x 47
 local PLOT_HALF_D = 23.5
 local FENCE_MARGIN = 1
 local GATE_HALF = 6 -- half width of the gap in the front (+Z) fence
-local POND = Vector3.new(128, 0, 74)
+local POND = Vector3.new(GameConfig.Wilds.Pond.X, 0, GameConfig.Wilds.Pond.Z)
 local POND_RADIUS = 18
 
 local function rgb(r, g, b)
@@ -320,19 +324,19 @@ function Scenery.build(isWinter: boolean)
 			end
 		end
 
-		-- North plots (z = +65): their gates face away from the plaza, so a
+		-- North plots (z = +PLOT_Z): their gates face away from the plaza, so a
 		-- trunk path runs between them and a cross path joins both gates.
-		local northGateZ = 65 + PLOT_HALF_D + FENCE_MARGIN -- fence line
+		local northGateZ = PLOT_Z + PLOT_HALF_D + FENCE_MARGIN -- fence line
 		path(-4, 4, PLAZA.z1, northGateZ + 0.5)
-		path(-37.5 - GATE_HALF, 37.5 + GATE_HALF, northGateZ + 0.5, northGateZ + 8.5)
+		path(-PLOT_X - GATE_HALF, PLOT_X + GATE_HALF, northGateZ + 0.5, northGateZ + 8.5)
 		-- East / west plots: short path along the front of each plot.
 		local sideZ = PLOT_HALF_D + FENCE_MARGIN + 0.5
-		path(PLAZA.x1, 75 + GATE_HALF, sideZ, sideZ + 8)
-		path(-75 - GATE_HALF, PLAZA.x0, sideZ, sideZ + 8)
-		-- South plots (z = -65): straight from the back of the plaza.
-		local southGateZ = -65 + PLOT_HALF_D + FENCE_MARGIN
-		path(37.5 - 4, 37.5 + 4, southGateZ + 0.5, PLAZA.z0)
-		path(-37.5 - 4, -37.5 + 4, southGateZ + 0.5, PLAZA.z0)
+		path(PLAZA.x1, PLOT_RADIUS + GATE_HALF, sideZ, sideZ + 8)
+		path(-PLOT_RADIUS - GATE_HALF, PLAZA.x0, sideZ, sideZ + 8)
+		-- South plots (z = -PLOT_Z): straight from the back of the plaza.
+		local southGateZ = -PLOT_Z + PLOT_HALF_D + FENCE_MARGIN
+		path(PLOT_X - 4, PLOT_X + 4, southGateZ + 0.5, PLAZA.z0)
+		path(-PLOT_X - 4, -PLOT_X + 4, southGateZ + 0.5, PLAZA.z0)
 	end
 
 	----------------------------------------------------------------------
@@ -519,7 +523,7 @@ function Scenery.build(isWinter: boolean)
 		end
 
 		local function tryTree(x, z)
-			if math.abs(x) > 172 or math.abs(z) > 172 or x * x + z * z < 142 * 142 then
+			if math.abs(x) > 197 or math.abs(z) > 197 or x * x + z * z < 167 * 167 then
 				return false
 			end
 			if nearPond(x, z, 12) or plotDistance(x, z) < 64 then
@@ -551,7 +555,7 @@ function Scenery.build(isWinter: boolean)
 		local wanted = isWinter and 22 or 28
 		while extra < wanted and tries < 600 do
 			tries += 1
-			if tryTree(range(-172, 172), range(-172, 172)) then
+			if tryTree(range(-197, 197), range(-197, 197)) then
 				extra += 1
 			end
 		end
@@ -706,8 +710,8 @@ function Scenery.build(isWinter: boolean)
 		end
 		for side = 1, 4 do
 			for i = 0, 6 do
-				local along = -180 + i * 60 + range(-10, 10)
-				local out = range(205, 214)
+				local along = -207 + i * 69 + range(-10, 10)
+				local out = range(232, 241)
 				if side == 1 then
 					hill(along, out)
 				elseif side == 2 then
@@ -767,22 +771,22 @@ function Scenery.build(isWinter: boolean)
 				end
 			end
 		end
-		for _, along in { -190, -95, 0, 95, 190 } do
-			mountain(along + range(-18, 18), 250 + range(-8, 8), false)
-			mountain(along + range(-18, 18), -250 + range(-8, 8), false)
-			mountain(250 + range(-8, 8), along + range(-18, 18), false)
-			mountain(-250 + range(-8, 8), along + range(-18, 18), false)
+		for _, along in { -215, -108, 0, 108, 215 } do
+			mountain(along + range(-18, 18), 280 + range(-8, 8), false)
+			mountain(along + range(-18, 18), -280 + range(-8, 8), false)
+			mountain(280 + range(-8, 8), along + range(-18, 18), false)
+			mountain(-280 + range(-8, 8), along + range(-18, 18), false)
 		end
-		for _, along in { -260, -130, 0, 130, 260 } do
-			mountain(along + range(-25, 25), 340, true)
-			mountain(along + range(-25, 25), -340, true)
-			mountain(340, along + range(-25, 25), true)
-			mountain(-340, along + range(-25, 25), true)
+		for _, along in { -290, -145, 0, 145, 290 } do
+			mountain(along + range(-25, 25), 372, true)
+			mountain(along + range(-25, 25), -372, true)
+			mountain(372, along + range(-25, 25), true)
+			mountain(-372, along + range(-25, 25), true)
 		end
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
-				mountain(sx * 255, sz * 255, false)
-				mountain(sx * 335, sz * 335, true)
+				mountain(sx * 285, sz * 285, false)
+				mountain(sx * 367, sz * 367, true)
 			end
 		end
 	end

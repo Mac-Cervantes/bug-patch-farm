@@ -321,7 +321,7 @@ function World.build()
 	if not workspace:FindFirstChild("FarmGround") then
 		part({
 			Name = "FarmGround",
-			Size = Vector3.new(400, 2, 400),
+			Size = Vector3.new(460, 2, 460),
 			Position = Vector3.new(0, -1, 0),
 			Color = Color3.fromRGB(100, 180, 80),
 			Material = Enum.Material.Grass,
