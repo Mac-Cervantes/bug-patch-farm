@@ -205,27 +205,28 @@ local function buildFollowers(player)
 			part.Color = info.color
 		end
 		part.Name = player.Name .. "_" .. pet.name
+		-- The owner's face floats over the pet, like the big badge over their
+		-- garden. It only shows from close up, so it never clutters the view.
 		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromScale(6, 1.2)
+		gui.Name = "OwnerFace"
+		gui.Size = UDim2.fromScale(1.7, 1.7)
 		gui.StudsOffset = Vector3.new(0, 2.6, 0)
-		gui.MaxDistance = 50
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.TextStrokeTransparency = 0.3
-		label.TextColor3 = Seeds.RarityColors[info.rarity] or Color3.new(1, 1, 1)
-		-- The owner knows their own pets, so the label is hidden from them.
-		-- Other players see whose pet it is.
-		label.Text = ("%s's %s%s"):format(player.DisplayName, pet.shiny and "Shiny " or "", pet.name) .. (pet.power and ("\n" .. pet.power) or "")
-		gui.PlayerToHideFrom = player
-		label.Parent = gui
+		gui.MaxDistance = 22
+		local face = Instance.new("ImageLabel")
+		face.Size = UDim2.fromScale(1, 1)
+		face.BackgroundColor3 = Color3.fromRGB(255, 240, 190)
+		face.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(player.UserId)
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = face
+		local ring = Instance.new("UIStroke")
+		ring.Thickness = 3
+		ring.Color = Seeds.RarityColors[info.rarity] or Color3.fromRGB(255, 215, 0) -- ring shows the pet's rarity
+		ring.Parent = face
+		face.Parent = gui
 		gui.Parent = part
 		local power = pet.power and Powers.ByName[pet.power]
 		if power then
-			gui.Size = UDim2.fromScale(6, 2.2)
-			gui.StudsOffset = Vector3.new(0, 3, 0)
 			local light = Instance.new("PointLight")
 			light.Color = power.color
 			light.Brightness = 2
