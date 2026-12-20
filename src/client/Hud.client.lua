@@ -122,14 +122,15 @@ local function updateSwarmTimer()
 		return
 	end
 	if swarm.active then
-		weekendBanner.Text = swarm.tutorial and "BUGS ARE INVADING!" or "SWARM! Defend your garden!"
+		weekendBanner.Text = swarm.tutorial and "BUGS ARE INVADING!" or ((swarm.label or "Bugs"):upper() .. "! Defend your garden!")
 		weekendBanner.TextColor3 = Color3.fromRGB(255, 70, 70)
 		return
 	end
 	local left = math.max(0, (swarm.nextWaveAt or 0) - (os.time() + clockOffset))
-	local what = state.swarmWeekend and "SWARM WEEKEND: next attack in" or "Next bug raid in"
+	local nextLabel = swarm.nextLabel or "Bugs"
+	local what = state.swarmWeekend and ("SWARM WEEKEND: %s attack in"):format(nextLabel) or ("%s raid in"):format(nextLabel)
 	if swarm.nextIsMega then
-		what = "MEGA SWARM on every garden in"
+		what = ("MEGA %s attack on every garden in"):format(nextLabel)
 	end
 	weekendBanner.Text = ("%s %d:%02d"):format(what, left // 60, left % 60)
 	weekendBanner.TextColor3 = left <= 30 and Color3.fromRGB(255, 70, 70)

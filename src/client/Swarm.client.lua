@@ -139,7 +139,7 @@ local function render()
 	end
 	local swarm = state.swarm
 	bugLabel.Visible = swarm.active
-	bugLabel.Text = ("Bugs in your garden: %d"):format(swarm.bugs)
+	bugLabel.Text = ("%s in your garden: %d"):format(swarm.label or "Bugs", swarm.bugs)
 
 	local canBuy = Products.MeteorShower.id ~= 0
 	meteorButton.Visible = swarm.meteors > 0 or (swarm.active and canBuy)

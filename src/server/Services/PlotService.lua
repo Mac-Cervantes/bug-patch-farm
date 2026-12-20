@@ -394,6 +394,10 @@ function PlotService.guideTiles(player)
 	return result
 end
 
+function PlotService.allPlots()
+	return plots
+end
+
 function PlotService.getPlot(player)
 	return plotOf[player]
 end

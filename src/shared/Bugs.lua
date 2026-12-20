@@ -10,6 +10,76 @@ Bugs.Types = {
 	Hornet = { hp = 4, speed = 8, size = 2.0, color = Color3.fromRGB(255, 200, 0), shells = 6, flying = true },
 }
 
+-- Attack themes. Every attack picks one. Each theme dresses up the same four
+-- attacker types (weak, tank, fast, flying), so balance stays the same and
+-- only the look and the names change.
+-- shape: "Ball" | "Block" | "Disc".  extra: "fin" | "ears" | "arms" | "dome" | "hat"
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+Bugs.Themes = {
+	{
+		name = "Bugs", one = "bug", title = "BUG SWARM",
+		looks = {
+			Aphid = { name = "Aphid", color = rgb(140, 220, 80), shape = "Ball" },
+			Beetle = { name = "Beetle", color = rgb(60, 40, 30), shape = "Ball" },
+			Locust = { name = "Locust", color = rgb(200, 170, 60), shape = "Ball" },
+			Hornet = { name = "Hornet", color = rgb(255, 200, 0), shape = "Ball" },
+		},
+	},
+	{
+		name = "Zombies", one = "zombie", title = "ZOMBIE HORDE",
+		looks = {
+			Aphid = { name = "Zombie Kid", color = rgb(120, 170, 110), shape = "Block", extra = "arms" },
+			Beetle = { name = "Big Zombie", color = rgb(70, 110, 80), shape = "Block", extra = "arms" },
+			Locust = { name = "Zombie Runner", color = rgb(150, 190, 120), shape = "Block", extra = "arms" },
+			Hornet = { name = "Zombie Bat", color = rgb(110, 70, 140), shape = "Ball", extra = "ears" },
+		},
+	},
+	{
+		name = "Sharks", one = "shark", title = "SHARK ATTACK",
+		looks = {
+			Aphid = { name = "Baby Shark", color = rgb(130, 170, 200), shape = "Ball", extra = "fin" },
+			Beetle = { name = "Hammerhead", color = rgb(80, 100, 125), shape = "Ball", extra = "fin" },
+			Locust = { name = "Speedy Shark", color = rgb(90, 150, 210), shape = "Ball", extra = "fin" },
+			Hornet = { name = "Flying Shark", color = rgb(200, 220, 235), shape = "Ball", extra = "fin" },
+		},
+	},
+	{
+		name = "Lions", one = "lion", title = "LION STAMPEDE",
+		looks = {
+			Aphid = { name = "Lion Cub", color = rgb(235, 190, 110), shape = "Ball", extra = "ears" },
+			Beetle = { name = "Big Lion", color = rgb(200, 130, 50), shape = "Ball", extra = "ears" },
+			Locust = { name = "Cheetah", color = rgb(245, 205, 90), shape = "Ball", extra = "ears" },
+			Hornet = { name = "Winged Lion", color = rgb(250, 230, 170), shape = "Ball", extra = "ears" },
+		},
+	},
+	{
+		name = "UFOs", one = "UFO", title = "UFO INVASION",
+		looks = {
+			Aphid = { name = "Mini Saucer", color = rgb(170, 180, 195), shape = "Disc", extra = "dome" },
+			Beetle = { name = "Mothership", color = rgb(95, 100, 120), shape = "Disc", extra = "dome" },
+			Locust = { name = "Scout Saucer", color = rgb(120, 230, 160), shape = "Disc", extra = "dome" },
+			Hornet = { name = "Alien Jet", color = rgb(190, 120, 255), shape = "Disc", extra = "dome" },
+		},
+	},
+	{
+		name = "Snowmen", one = "snowman", title = "ANGRY SNOWMEN",
+		looks = {
+			Aphid = { name = "Snowball", color = rgb(240, 245, 255), shape = "Ball" },
+			Beetle = { name = "Giant Snowman", color = rgb(225, 235, 250), shape = "Ball", extra = "hat" },
+			Locust = { name = "Sled Snowman", color = rgb(200, 225, 255), shape = "Ball", extra = "hat" },
+			Hornet = { name = "Snow Owl Bandit", color = rgb(250, 250, 250), shape = "Ball", extra = "ears" },
+		},
+	},
+}
+
+-- Robot defender: hired with Coins at the pad beside each garden. It shoots
+-- lasers at attackers so the player doesn't have to fight.
+Bugs.RobotCost = 2500
+Bugs.RobotSeconds = 15 * 60
+Bugs.RobotDamage = 5 -- per second, and it can hit flying attackers
+
 -- Weekend waves
 Bugs.WaveEvery = 10 * 60 -- seconds between full swarms on Swarm Weekends
 Bugs.RaidEvery = 20 * 60 -- seconds between small raids on weekdays

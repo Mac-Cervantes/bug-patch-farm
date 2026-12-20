@@ -29,6 +29,8 @@ local waves = {}
 local nextWaveAt = 0
 local attackCount = 0
 local lastAttacked = {} -- [Player] = os.clock() of their last wave, for taking turns
+local nextTheme = Bugs.Themes[1] -- what the next attack will be (shown on the countdown)
+local robots = {} -- [Player] = { model = Model, head = Part, label = TextLabel, untilTime = os.time() }
 
 local function plotCenter(player)
 	local plot = PlotService.getPlot(player)
@@ -174,7 +176,7 @@ local function killBug(player, wave, bug, by)
 		if wave.tutorial then
 			finishTutorial(player, false)
 		else
-			endWave(player, ("Swarm defeated! You earned %d Bug Shells."):format(wave.shells))
+			endWave(player, ("%s defeated! You earned %d Bug Shells."):format(wave.theme.name, wave.shells))
 		end
 	else
 		onChanged(player)
@@ -195,27 +197,80 @@ local function damage(player, wave, bug, amount, by)
 	end
 end
 
+-- Small unanchored decoration welded to an attacker, so it follows along.
+local function decorate(body, size, offset, color, shape, material)
+	local d = Instance.new(shape == "Wedge" and "WedgePart" or "Part")
+	if shape == "Ball" then
+		d.Shape = Enum.PartType.Ball
+	end
+	d.Size = size
+	d.Color = color
+	d.Material = material or Enum.Material.SmoothPlastic
+	d.CanCollide = false
+	d.CanQuery = false
+	d.CanTouch = false
+	d.Massless = true
+	d.CFrame = CFrame.new(body.Position + offset)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = body
+	weld.Part1 = d
+	weld.Parent = d
+	d.Parent = body
+	return d
+end
+
 local function spawnBug(player, wave, kind)
 	local info = Bugs.Types[kind]
+	local look = (wave.theme or Bugs.Themes[1]).looks[kind]
 	local center = plotCenter(player)
 	if not center then
 		return
 	end
 	local angle = rng:NextNumber() * math.pi * 2
 	local height = info.flying and 7 or 1.5
+	local size = info.size
 	local part = Instance.new("Part")
-	part.Name = kind
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.new(info.size, info.size, info.size)
-	part.Color = info.color
+	part.Name = look.name
+	part.Color = look.color
 	part.Material = Enum.Material.SmoothPlastic
 	part.Anchored = true
 	part.CanCollide = false
-	part.Position = center + Vector3.new(math.cos(angle) * 55, height, math.sin(angle) * 55)
+	local start = center + Vector3.new(math.cos(angle) * 55, height, math.sin(angle) * 55)
+	if look.shape == "Block" then
+		part.Size = Vector3.new(size * 0.8, size * 1.2, size * 0.8)
+		part.Position = start
+	elseif look.shape == "Disc" then
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(size * 0.45, size * 1.5, size * 1.5)
+		part.CFrame = CFrame.new(start) * CFrame.Angles(0, 0, math.pi / 2) -- lie flat
+	else
+		part.Shape = Enum.PartType.Ball
+		part.Size = Vector3.new(size, size, size)
+		part.Position = start
+	end
+	local dark = Color3.new(look.color.R * 0.6, look.color.G * 0.6, look.color.B * 0.6)
+	if look.extra == "fin" then
+		decorate(part, Vector3.new(size * 0.15, size * 0.7, size * 0.6), Vector3.new(0, size * 0.75, 0), dark, "Wedge")
+	elseif look.extra == "ears" then
+		for _, x in { -0.4, 0.4 } do
+			decorate(part, Vector3.new(size * 0.4, size * 0.4, size * 0.4), Vector3.new(size * x, size * 0.5, 0), dark, "Ball")
+		end
+	elseif look.extra == "arms" then
+		for _, x in { -0.6, 0.6 } do
+			decorate(part, Vector3.new(size * 0.25, size * 0.25, size * 0.9), Vector3.new(size * x, size * 0.25, 0), look.color, "Block")
+		end
+	elseif look.extra == "dome" then
+		decorate(part, Vector3.new(size * 0.8, size * 0.8, size * 0.8), Vector3.new(0, size * 0.25, 0), Color3.fromRGB(140, 255, 220), "Ball", Enum.Material.Neon)
+	elseif look.extra == "hat" then
+		decorate(part, Vector3.new(size * 0.6, size * 0.5, size * 0.6), Vector3.new(0, size * 0.7, 0), Color3.fromRGB(30, 30, 35), "Block")
+	end
 	-- Angry face (always turned toward the camera).
 	local face = Instance.new("BillboardGui")
 	face.Name = "Face"
-	face.Size = UDim2.fromScale(info.size, info.size)
+	face.Size = UDim2.fromScale(size, size)
+	if look.shape == "Disc" then
+		face.StudsOffset = Vector3.new(0, size * 0.25, 0) -- on the dome, not the rim
+	end
 	face.AlwaysOnTop = false
 	face.MaxDistance = 150
 	local function bit(size, position, color, rotation, round)
@@ -272,11 +327,11 @@ local function spawnBug(player, wave, kind)
 	end)
 end
 
-local function startWave(player, tutorial)
+local function startWave(player, tutorial, theme)
 	if waves[player] or not PlotService.getPlot(player) then
 		return nil
 	end
-	local wave = { bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {} }
+	local wave = { theme = theme or Bugs.Themes[1], bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {} }
 	wave.ring = makeRing(player)
 	PlotService.setAttacked(player, true)
 	waves[player] = wave
@@ -330,12 +385,12 @@ function BugService.startTutorial(player)
 end
 
 -- Weekend waves ------------------------------------------------------------
-local function startWeekendWave(player, scale, mega)
+local function startWeekendWave(player, scale, mega, theme)
 	local data = DataService.get(player)
 	if not data or not data.tutorialDone then
 		return
 	end
-	local wave = startWave(player, false)
+	local wave = startWave(player, false, theme)
 	if not wave then
 		return
 	end
@@ -345,11 +400,15 @@ local function startWeekendWave(player, scale, mega)
 		end
 	end
 	wave.mult = mega and Bugs.MegaShellMultiplier or 1
-	notify(player, (mega and "MEGA SWARM! Double Bug Shells! Bugs are" or scale and "A bug raid is" or "A bug SWARM is") .. " attacking your garden! Tap the bugs and let your pets fight!", Color3.fromRGB(255, 90, 90), true)
+	local title = wave.theme.title
+	notify(player, ((mega and "MEGA " or "") .. "%s! %s are attacking your garden! Tap them and let your pets fight!"):format(title, wave.theme.name), Color3.fromRGB(255, 90, 90), true)
+	if not robots[player] then
+		notify(player, ("Too busy to fight? Hire a robot at the pad beside your garden (%d Coins)."):format(Bugs.RobotCost), Color3.fromRGB(150, 220, 255))
+	end
 	onChanged(player)
 	task.delay(Bugs.WaveLength, function()
 		if waves[player] == wave then
-			endWave(player, ("The swarm left. You earned %d Bug Shells."):format(wave.shells))
+			endWave(player, ("The %s left. You earned %d Bug Shells."):format(wave.theme.name, wave.shells))
 		end
 	end)
 end
@@ -448,11 +507,15 @@ function BugService.view(player)
 		meteors = data and data.meteors or 0,
 		nextWaveAt = nextWaveAt,
 		nextIsMega = (attackCount + 1) % Bugs.MegaEvery == 0,
+		label = wave and wave.theme.name or "Bugs",
+		nextLabel = nextTheme.name,
+		robotUntil = robots[player] and robots[player].untilTime or 0,
 	}
 end
 
 function BugService.removePlayer(player)
 	lastAttacked[player] = nil
+	removeRobot(player)
 	local wave = waves[player]
 	if wave then
 		for _, bug in wave.bugs do
@@ -462,6 +525,119 @@ function BugService.removePlayer(player)
 			wave.ring:Destroy()
 		end
 		waves[player] = nil
+	end
+end
+
+-- Robot defender ------------------------------------------------------------
+local function padPosition(plot)
+	local base = plot.model.Base
+	return base.Position + Vector3.new(base.Size.X / 2 + 5, 0, base.Size.Z / 2 - 5)
+end
+
+local function removeRobot(player)
+	local robot = robots[player]
+	if robot then
+		robot.model:Destroy()
+		robots[player] = nil
+	end
+end
+
+local function buildRobot(player, plot)
+	local origin = padPosition(plot)
+	local model = Instance.new("Model")
+	model.Name = "RobotDefender"
+	local steel, darkSteel = Color3.fromRGB(170, 180, 195), Color3.fromRGB(80, 90, 105)
+	local function piece(size, offset, color, material, shape)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.Metal
+		if shape then
+			p.Shape = shape
+		end
+		p.Position = origin + offset
+		p.Parent = model
+		return p
+	end
+	piece(Vector3.new(1, 2.2, 1), Vector3.new(-0.8, 1.6, 0), darkSteel) -- legs
+	piece(Vector3.new(1, 2.2, 1), Vector3.new(0.8, 1.6, 0), darkSteel)
+	piece(Vector3.new(3.2, 3, 2), Vector3.new(0, 4.2, 0), steel) -- body
+	piece(Vector3.new(1.2, 1.2, 0.3), Vector3.new(0, 4.4, 1.05), Color3.fromRGB(60, 220, 255), Enum.Material.Neon) -- chest light
+	piece(Vector3.new(0.8, 2.6, 0.8), Vector3.new(-2.1, 4.3, 0), darkSteel) -- arms
+	piece(Vector3.new(0.8, 2.6, 0.8), Vector3.new(2.1, 4.3, 0), darkSteel)
+	local head = piece(Vector3.new(2.2, 1.8, 2), Vector3.new(0, 6.7, 0), steel)
+	piece(Vector3.new(1.6, 0.4, 0.3), Vector3.new(0, 6.9, 1.05), Color3.fromRGB(255, 40, 40), Enum.Material.Neon) -- laser visor
+	piece(Vector3.new(0.2, 1.2, 0.2), Vector3.new(0, 8.2, 0), darkSteel) -- antenna
+	piece(Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 9, 0), Color3.fromRGB(255, 40, 40), Enum.Material.Neon, Enum.PartType.Ball)
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(9, 1.6)
+	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.MaxDistance = 90
+	gui.DistanceLowerLimit = 18
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(150, 230, 255)
+	label.TextStrokeTransparency = 0.3
+	label.Parent = gui
+	gui.Parent = head
+	model.Parent = folder
+	return { model = model, head = head, label = label }
+end
+
+local function hireRobot(player, plot)
+	if plot.owner ~= player then
+		notify(player, "That's not your robot pad.")
+		return
+	end
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	if data.coins < Bugs.RobotCost then
+		notify(player, ("A robot costs %d Coins."):format(Bugs.RobotCost), Color3.fromRGB(255, 200, 120))
+		return
+	end
+	data.coins -= Bugs.RobotCost
+	local robot = robots[player]
+	if robot then
+		robot.untilTime += Bugs.RobotSeconds -- hiring again adds more time
+	else
+		robot = buildRobot(player, plot)
+		robot.untilTime = os.time() + Bugs.RobotSeconds
+		robots[player] = robot
+	end
+	notify(player, ("Robot hired for %d minutes! It will zap anything that attacks your garden."):format(Bugs.RobotSeconds // 60), Color3.fromRGB(150, 230, 255), true)
+	onChanged(player)
+end
+
+-- One metal pad beside every garden, with the Hire prompt.
+local function buildPads()
+	for _, plot in PlotService.allPlots() do
+		local pad = Instance.new("Part")
+		pad.Name = "RobotPad"
+		pad.Shape = Enum.PartType.Cylinder
+		pad.Size = Vector3.new(0.5, 7, 7)
+		pad.CFrame = CFrame.new(padPosition(plot) + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		pad.Anchored = true
+		pad.Color = Color3.fromRGB(90, 100, 115)
+		pad.Material = Enum.Material.DiamondPlate
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = ("Hire robot (%d Coins)"):format(Bugs.RobotCost)
+		prompt.ObjectText = "Robot Defender"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = pad
+		prompt.Triggered:Connect(function(player)
+			hireRobot(player, plot)
+		end)
+		pad.Parent = plot.model
 	end
 end
 
@@ -590,6 +766,16 @@ local function fightTick(now)
 				damage(player, wave, target, hit, fighter.by)
 			end
 		end
+		-- The hired robot zaps the nearest attacker, flying or not.
+		local robot = robots[player]
+		if robot and waves[player] == wave then
+			local from = robot.head.Position
+			local target = nearest(wave, from, true)
+			if target then
+				zap(from, target.part.Position, Color3.fromRGB(255, 40, 40))
+				damage(player, wave, target, Bugs.RobotDamage * FIGHT_TICK, player)
+			end
+		end
 	end
 end
 
@@ -609,7 +795,8 @@ local function moveBugs(dt, now)
 			local offset = goal - position
 			local speed = bug.info.speed * (now < bug.slowUntil and bug.slowFactor or 1)
 			if offset.Magnitude > 1.5 then
-				bug.part.Position = position + offset.Unit * math.min(offset.Magnitude, speed * dt)
+				-- Move by CFrame (not Position) so welded fins, ears and domes come along.
+				bug.part.CFrame = bug.part.CFrame.Rotation + (position + offset.Unit * math.min(offset.Magnitude, speed * dt))
 			elseif bug.targetTile then
 				bug.eating += dt
 				if bug.eating >= Bugs.EatSeconds then
@@ -617,7 +804,7 @@ local function moveBugs(dt, now)
 						local seed = PlotService.eatTile(player, bug.targetTile)
 						if seed then
 							wave.eaten += 1
-							notify(player, ("A bug ate your %s! (%d of %d max this wave)"):format(seed, wave.eaten, Bugs.MaxEatenPerWave), Color3.fromRGB(255, 120, 120))
+							notify(player, ("A %s ate your %s! (%d of %d max this wave)"):format(wave.theme.one, seed, wave.eaten, Bugs.MaxEatenPerWave), Color3.fromRGB(255, 120, 120))
 						end
 					end
 					pickTarget(player, wave, bug)
@@ -653,6 +840,27 @@ function BugService.start(deps, plotService, petService)
 		end
 	end)
 
+	buildPads()
+	-- Robot countdown labels; robots leave when their time is up.
+	task.spawn(function()
+		while true do
+			local now = os.time()
+			for player, robot in robots do
+				local left = robot.untilTime - now
+				if left <= 0 then
+					removeRobot(player)
+					if player.Parent then
+						notify(player, "Your robot's shift is over. Hire it again at the pad.", Color3.fromRGB(150, 230, 255))
+						onChanged(player)
+					end
+				else
+					robot.label.Text = ("Robot  %d:%02d"):format(left // 60, left % 60)
+				end
+			end
+			task.wait(1)
+		end
+	end)
+
 	nextWaveAt = os.time() + Bugs.FirstWaveDelay
 	task.spawn(function()
 		while true do
@@ -666,11 +874,17 @@ function BugService.start(deps, plotService, petService)
 			nextWaveAt = os.time() + math.max(Bugs.MinWaveGap, math.floor(gap))
 
 			attackCount += 1
+			-- This attack uses the theme the countdown promised; then pick a
+			-- different one for next time.
+			local theme = nextTheme
+			repeat
+				nextTheme = Bugs.Themes[rng:NextInteger(1, #Bugs.Themes)]
+			until nextTheme ~= theme
 			if attackCount % Bugs.MegaEvery == 0 then
 				-- MEGA SWARM: every garden at once, double Bug Shells.
-				announce("MEGA SWARM! Every garden is under attack! Double Bug Shells!", Color3.fromRGB(255, 60, 200))
+				announce(("MEGA %s! Every garden is under attack! Double Bug Shells!"):format(theme.title), Color3.fromRGB(255, 60, 200))
 				for _, player in everyone do
-					startWeekendWave(player, (not weekend) and Bugs.RaidScale or nil, true)
+					startWeekendWave(player, (not weekend) and Bugs.RaidScale or nil, true, theme)
 					onChanged(player)
 				end
 				continue
@@ -689,10 +903,10 @@ function BugService.start(deps, plotService, petService)
 			end
 			if target then
 				lastAttacked[target] = os.clock()
-				startWeekendWave(target, (not weekend) and Bugs.RaidScale or nil)
+				startWeekendWave(target, (not weekend) and Bugs.RaidScale or nil, false, theme)
 				for _, player in everyone do
 					if player ~= target then
-						notify(player, ("%s's garden is under attack! Look for the red ring and go help for Bug Shells."):format(target.DisplayName), Color3.fromRGB(255, 120, 90), true)
+						notify(player, ("%s! %s's garden is under attack! Look for the red ring and go help for Bug Shells."):format(theme.title, target.DisplayName), Color3.fromRGB(255, 120, 90), true)
 					end
 				end
 			end
