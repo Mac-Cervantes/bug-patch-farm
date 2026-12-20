@@ -42,7 +42,7 @@ local function buildPlot(index, center, folder)
 		Material = Enum.Material.Grass,
 	})
 	base.Parent = model
-	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 8)
+	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 9, 20, 3, 160)
 	sign.Name = "OwnerSign"
 
 	local plot = { model = model, owner = nil, tiles = {}, sign = sign }
@@ -109,9 +109,8 @@ local function updateVisual(entry, tileData, now)
 			Color = info.color,
 			Material = Enum.Material.SmoothPlastic,
 		})
-		local gui = World.label(plant, "", Color3.new(1, 1, 1), 3)
-		gui.Size = UDim2.fromOffset(140, 36)
-		gui.MaxDistance = 40
+		local gui = World.label(plant, "", Color3.new(1, 1, 1), 3, 7, 1.4, 45)
+		gui.AlwaysOnTop = true -- small, close-range, and must show through the plant
 		gui.Name = "Timer"
 		plant.Parent = entry.part
 	end
@@ -124,7 +123,13 @@ local function updateVisual(entry, tileData, now)
 		timer.Text = tileData.seed .. "  Ready!"
 		timer.TextColor3 = Color3.fromRGB(120, 255, 120)
 		entry.prompt.ActionText = "Harvest"
-		plant.Material = Enum.Material.Neon
+		-- Ripe plants get sparkles, not a blinding glow.
+		if not plant:FindFirstChild("Ripe") then
+			local sparkles = Instance.new("Sparkles")
+			sparkles.Name = "Ripe"
+			sparkles.SparkleColor = Color3.fromRGB(255, 255, 200)
+			sparkles.Parent = plant
+		end
 	else
 		timer.Text = ("%s  %s"):format(tileData.seed, formatTime(growTime * (1 - progress)))
 		timer.TextColor3 = Color3.new(1, 1, 1)

@@ -83,7 +83,7 @@ local function buildFollowers(player)
 			sparkles.Parent = part
 		end
 		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromOffset(120, 24)
+		gui.Size = UDim2.fromScale(6, 1.2)
 		gui.StudsOffset = Vector3.new(0, 1.8, 0)
 		gui.MaxDistance = 50
 		local label = Instance.new("TextLabel")
@@ -98,7 +98,7 @@ local function buildFollowers(player)
 		gui.Parent = part
 		local power = pet.power and Powers.ByName[pet.power]
 		if power then
-			gui.Size = UDim2.fromOffset(120, 40)
+			gui.Size = UDim2.fromScale(6, 2.2)
 			gui.StudsOffset = Vector3.new(0, 2.2, 0)
 			local light = Instance.new("PointLight")
 			light.Color = power.color

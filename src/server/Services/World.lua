@@ -15,12 +15,14 @@ local function part(props)
 	return p
 end
 
-local function label(parent, text, color, height)
+-- Signs are sized in studs (not pixels), so they shrink with distance and
+-- never pile up on screen. width/tall are studs; range is how far they show.
+local function label(parent, text, color, height, width, tall, range)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(240, 60)
+	gui.Size = UDim2.fromScale(width or 12, tall or 3)
 	gui.StudsOffset = Vector3.new(0, height or 6, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 120
+	gui.AlwaysOnTop = false
+	gui.MaxDistance = range or 150
 	local t = Instance.new("TextLabel")
 	t.Name = "Text"
 	t.Size = UDim2.fromScale(1, 1)
@@ -63,7 +65,7 @@ local function stand(name, position, color, title, actionText)
 			Material = Enum.Material.Wood,
 		}).Parent = model
 	end
-	label(roof, title, Color3.new(1, 1, 1), 3)
+	label(roof, title, Color3.new(1, 1, 1), 3, 14, 3.5, 200)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = actionText
 	prompt.ObjectText = title
@@ -141,7 +143,7 @@ function World.build()
 		})
 		eggPart.Parent = eggsModel
 		local cost = egg.currency == "Coins" and (egg.cost .. " Coins") or (egg.cost .. " Bug Shells")
-		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5)
+		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5, 10, 3, 70)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = o.capsule and "See odds and open" or "See odds and hatch"
 		prompt.ObjectText = egg.name

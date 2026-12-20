@@ -105,7 +105,7 @@ local function nextGoal()
 	elseif state.swarmWeekend and swarm and swarm.nextWaveAt and swarm.nextWaveAt - os.time() < 120 and swarm.nextWaveAt > os.time() then
 		return "A swarm is coming soon. Stand in a friend's garden to help defend it!"
 	elseif state.collected == 0 then
-		return "Goal: pick Carrot below, then press E on a soil tile to plant it"
+		return "Goal: walk onto a soil tile and tap Plant, then tap Harvest when it's ready"
 	elseif state.backpackCount > 0 and state.coins < 30 then
 		return "Goal: sell your crops at the Market in the middle of the map"
 	elseif pets and #pets.list == 0 then
