@@ -13,6 +13,7 @@ local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Abilities = require(ReplicatedStorage.Shared.Abilities)
 
 local PetService = {}
 
@@ -29,6 +30,11 @@ local function ensureData(data)
 	data.bugShells = data.bugShells or 0
 	data.powers = data.powers or {} -- [powerName] = count not on a pet
 	data.powerIndex = data.powerIndex or {} -- [powerName] = true
+	for _, pet in data.pets do -- pets from before Abilities existed get one now
+		if not pet.ability or not Abilities.ByName[pet.ability] then
+			pet.ability = Abilities.roll(rng)
+		end
+	end
 	return data
 end
 
@@ -49,8 +55,66 @@ function PetService.equipped(player)
 	return list
 end
 
+-- Pet roles + Powers + Abilities of everything equipped.
 function PetService.getBoosts(player)
-	return Powers.totalBoosts(PetService.equipped(player))
+	local equipped = PetService.equipped(player)
+	local boosts = Powers.totalBoosts(equipped)
+	local extra = Abilities.total(equipped)
+	boosts.growSpeed += extra.grow
+	if extra.luck > 0 then
+		boosts.luck.All = (boosts.luck.All or 1) * (1 + extra.luck)
+	end
+	boosts.sell = extra.sell
+	boosts.speed = extra.speed
+	return boosts
+end
+
+local BASE_WALK_SPEED = 16
+local function applySpeed(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = BASE_WALK_SPEED * (1 + PetService.getBoosts(player).speed)
+	end
+end
+
+-- Rancher Roy's rotating egg stock --------------------------------------
+local eggStock = {} -- [eggName] = eggs per player this restock
+local eggLeft = {} -- [Player] = { [eggName] = eggs left }
+local eggRestockAt = 0
+
+local function rollEggStock()
+	local stock = {}
+	local weekend = GameConfig.isSwarmWeekend(os.time())
+	for _, egg in Pets.Eggs do
+		local rule = Pets.Stock[egg.name]
+		if rule and (not egg.weekendOnly or weekend) and rng:NextNumber() < rule[1] then
+			stock[egg.name] = rng:NextInteger(rule[2], rule[3])
+		end
+	end
+	return stock
+end
+
+local function resetEggs(player)
+	eggLeft[player] = table.clone(eggStock)
+end
+
+local function restockEggs()
+	eggStock = rollEggStock()
+	eggRestockAt = os.time() + GameConfig.RestockSeconds
+	local rarest = nil
+	for name in eggStock do
+		local chance = Pets.Stock[name][1]
+		if chance <= 0.3 and (not rarest or chance < Pets.Stock[rarest][1]) then
+			rarest = name
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		resetEggs(player)
+		onChanged(player)
+		if rarest then
+			notify(player, ("Rancher Roy has a %s today!"):format(rarest), Pets.EggByName[rarest].color)
+		end
+	end
 end
 
 -- Followers ------------------------------------------------------------
@@ -118,6 +182,7 @@ local function buildFollowers(player)
 		table.insert(list, { part = part, angle = (i - 1) / math.max(1, #equipped) * math.pi * 2 })
 	end
 	followers[player] = list
+	applySpeed(player) -- equipped pets changed, so the walk-speed bonus may have too
 end
 
 -- Hatching ---------------------------------------------------------------
@@ -179,16 +244,21 @@ function PetService.hatch(player, eggName, free)
 		return false, "Your pet inventory is full. Release some pets first."
 	end
 	if not free then
+		local left = eggLeft[player] and eggLeft[player][eggName] or 0
+		if left <= 0 then
+			return false, "Sold out! Rancher Roy gets new eggs soon."
+		end
 		local paid, err = pay(data, egg)
 		if not paid then
 			return false, err
 		end
+		eggLeft[player][eggName] = left - 1
 		track(player, "hatch", 1)
 	end
 
 	local petName = Pets.rollEgg(egg, rng)
 	local shiny = rng:NextNumber() < Pets.ShinyChance
-	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = shiny, equipped = false }
+	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = shiny, equipped = false, ability = Abilities.roll(rng) }
 	table.insert(data.pets, pet)
 
 	-- Auto-equip into a free slot so new players feel the boost right away.
@@ -209,7 +279,15 @@ function PetService.hatch(player, eggName, free)
 		announce(("%s hatched a %s%s %s!"):format(player.DisplayName, shiny and "SHINY " or "", info.rarity, petName), Seeds.RarityColors[info.rarity])
 	end
 	onChanged(player)
-	return true, { kind = "pet", name = petName, shiny = shiny, rarity = info.rarity, isNew = isNew, describe = Pets.describe(petName, shiny) }
+	local born = Abilities.ByName[pet.ability]
+	return true, {
+		kind = "pet",
+		name = petName,
+		shiny = shiny,
+		rarity = info.rarity,
+		isNew = isNew,
+		describe = ("%s: %s"):format(born.name, born.text),
+	}
 end
 
 function PetService.toggleEquip(player, petId)
@@ -289,6 +367,35 @@ function PetService.setPower(player, petId, powerName)
 	end
 end
 
+-- Pet Gym: Coach Flex swaps a pet's Ability for a new random one, for Coins.
+function PetService.train(player, petId)
+	local data = DataService.get(player)
+	if not data or typeof(petId) ~= "string" then
+		return false, "Pick a pet."
+	end
+	for _, pet in ensureData(data).pets do
+		if pet.id == petId then
+			local info = Pets.ByName[pet.name]
+			local cost = Abilities.TrainCost[info and info.rarity or "Common"] or 250
+			if data.coins < cost then
+				return false, ("You need %d Coins."):format(cost)
+			end
+			data.coins -= cost
+			pet.ability = Abilities.roll(rng, pet.ability)
+			local ability = Abilities.ByName[pet.ability]
+			if ability.tier >= 3 then
+				announce(("%s's %s learned %s!"):format(player.DisplayName, pet.name, ability.name), Abilities.TierColors[3])
+			end
+			if pet.equipped then
+				applySpeed(player)
+			end
+			onChanged(player)
+			return true, { name = ability.name, text = ability.text, tier = ability.tier }
+		end
+	end
+	return false, "Pick a pet."
+end
+
 -- Equipped pets that can fight, with the floating part for each.
 function PetService.getFighters(player)
 	local list = {}
@@ -310,7 +417,7 @@ function PetService.grantPet(player, petName)
 		return
 	end
 	ensureData(data)
-	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = false, equipped = false }
+	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = false, equipped = false, ability = Abilities.roll(rng) }
 	table.insert(data.pets, pet)
 	data.petIndex[petName] = true
 	if #PetService.equipped(player) < PetService.slots(player) then
@@ -348,6 +455,8 @@ function PetService.view(player)
 			rarity = info and info.rarity or "Common",
 			describe = Pets.describe(pet.name, pet.shiny),
 			power = pet.power,
+			ability = pet.ability,
+			trainCost = Abilities.TrainCost[info and info.rarity or "Common"] or 250,
 		})
 	end
 	local powerIndexCount = 0
@@ -359,7 +468,14 @@ function PetService.view(player)
 		indexCount += 1
 	end
 	local boosts = PetService.getBoosts(player)
+	local shopItems = {}
+	for _, egg in Pets.Eggs do
+		if eggStock[egg.name] then
+			table.insert(shopItems, { name = egg.name, left = (eggLeft[player] and eggLeft[player][egg.name]) or 0 })
+		end
+	end
 	return {
+		shop = { items = shopItems, restockAt = eggRestockAt },
 		list = list,
 		slots = PetService.slots(player),
 		indexCount = indexCount,
@@ -378,6 +494,7 @@ function PetService.addPlayer(player)
 	if data then
 		ensureData(data)
 	end
+	resetEggs(player)
 	player.CharacterAdded:Connect(function()
 		task.wait(0.5)
 		buildFollowers(player)
@@ -387,6 +504,7 @@ end
 
 function PetService.removePlayer(player)
 	clearFollowers(player)
+	eggLeft[player] = nil
 end
 
 function PetService.start(deps)
@@ -399,6 +517,15 @@ function PetService.start(deps)
 	folder = Instance.new("Folder")
 	folder.Name = "Pets"
 	folder.Parent = workspace
+
+	eggStock = rollEggStock()
+	eggRestockAt = os.time() + GameConfig.RestockSeconds
+	task.spawn(function()
+		while true do
+			task.wait(math.max(1, eggRestockAt - os.time()))
+			restockEggs()
+		end
+	end)
 
 	local t = 0
 	RunService.Heartbeat:Connect(function(dt)

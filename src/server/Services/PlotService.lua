@@ -295,6 +295,9 @@ function PlotService.sellAll(player)
 	for _, crop in data.backpack do
 		total += crop.value
 	end
+	-- Pet Abilities like Coin Sniffer raise the sale price.
+	local bonus = PlotService.getBoosts(player).sell or 0
+	total = math.floor(total * (1 + bonus))
 	data.coins += total
 	data.stats.earned += total
 	table.clear(data.backpack)

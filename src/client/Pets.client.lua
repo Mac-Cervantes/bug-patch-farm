@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pets = require(Shared:WaitForChild("Pets"))
 local Powers = require(Shared:WaitForChild("Powers"))
 local Seeds = require(Shared:WaitForChild("Seeds"))
+local Abilities = require(Shared:WaitForChild("Abilities"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -177,7 +178,7 @@ local shopWindow = make("Frame", {
 	Visible = false,
 	Parent = gui,
 }, { corner(16) })
-text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Rancher Roy's Pets", TextXAlignment = Enum.TextXAlignment.Left, Parent = shopWindow })
+local shopTitle = text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Rancher Roy's Pets", TextXAlignment = Enum.TextXAlignment.Left, Parent = shopWindow })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = shopWindow }, function()
 	shopWindow.Visible = false
 end)
@@ -201,13 +202,14 @@ local function shortCost(n)
 	return tostring(n)
 end
 
-local function shopRow(order, item, isCapsule)
+local function shopRow(order, item, isCapsule, left)
+	local soldOut = left ~= nil and left <= 0
 	local row = make("TextButton", {
 		Size = UDim2.new(1, -8, 0, 62),
 		LayoutOrder = order,
-		BackgroundColor3 = Color3.fromRGB(90, 64, 42),
+		BackgroundColor3 = soldOut and Color3.fromRGB(60, 52, 46) or Color3.fromRGB(90, 64, 42),
 		Text = "",
-		AutoButtonColor = true,
+		AutoButtonColor = not soldOut,
 		Parent = shopList,
 	}, { corner(10) })
 	-- Egg-shaped (or pill-shaped for capsules) picture in the item's colour.
@@ -215,14 +217,16 @@ local function shopRow(order, item, isCapsule)
 		Size = isCapsule and UDim2.fromOffset(46, 30) or UDim2.fromOffset(38, 48),
 		Position = isCapsule and UDim2.fromOffset(9, 16) or UDim2.fromOffset(13, 7),
 		BackgroundColor3 = item.color,
+		BackgroundTransparency = soldOut and 0.6 or 0,
 		Parent = row,
 	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 	text({ Size = UDim2.new(1, -190, 0, 28), Position = UDim2.fromOffset(66, 6), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	local sub = isCapsule and "Gives your pet a Power" or (soldOut and "SOLD OUT" or ("%d left"):format(left or 0))
 	text({
 		Size = UDim2.new(1, -190, 0, 20),
 		Position = UDim2.fromOffset(66, 36),
-		Text = isCapsule and "Gives your pet a Power" or "Hatches a pet",
-		TextColor3 = Color3.fromRGB(230, 210, 180),
+		Text = sub,
+		TextColor3 = soldOut and Color3.fromRGB(255, 120, 120) or Color3.fromRGB(230, 210, 180),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = row,
 	})
@@ -231,27 +235,159 @@ local function shopRow(order, item, isCapsule)
 		Size = UDim2.fromOffset(112, 40),
 		Position = UDim2.new(1, -120, 0, 11),
 		BackgroundTransparency = 0,
-		BackgroundColor3 = coins and Color3.fromRGB(70, 150, 70) or Color3.fromRGB(150, 70, 170),
+		BackgroundColor3 = soldOut and Color3.fromRGB(90, 90, 90) or (coins and Color3.fromRGB(70, 150, 70) or Color3.fromRGB(150, 70, 170)),
 		Text = shortCost(item.cost) .. (coins and " Coins" or " Shells"),
 		Parent = row,
-	}).ZIndex = 2
+	})
 	row.Activated:Connect(function()
+		if soldOut then
+			return
+		end
 		shopWindow.Visible = false
 		currentEgg = item.name
 		renderEgg()
 		eggWindow.Visible = true
 	end)
 end
-for i, egg in Pets.Eggs do
-	shopRow(i, egg, false)
+
+-- Eggs rotate: only the ones Rancher Roy has right now are listed.
+local shopRestockAt = 0
+local clockOffset = 0
+local function renderShop()
+	for _, child in shopList:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	local shop = state and state.pets and state.pets.shop
+	for i, entry in (shop and shop.items) or {} do
+		local egg = Pets.EggByName[entry.name]
+		if egg then
+			shopRow(i, egg, false, entry.left)
+		end
+	end
+	for i, capsule in Powers.Capsules do
+		shopRow(100 + i, capsule, true, nil)
+	end
+	shopRestockAt = shop and shop.restockAt or 0
 end
-for i, capsule in Powers.Capsules do
-	shopRow(100 + i, capsule, true)
-end
+
+task.spawn(function()
+	while true do
+		if shopWindow.Visible then
+			local left = math.max(0, shopRestockAt - (os.time() + clockOffset))
+			shopTitle.Text = ("Rancher Roy  |  new eggs in %d:%02d"):format(left // 60, left % 60)
+		end
+		task.wait(1)
+	end
+end)
 
 Remotes:WaitForChild("OpenPetShop").OnClientEvent:Connect(function()
 	eggWindow.Visible = false
+	renderShop()
 	shopWindow.Visible = true
+end)
+
+-- Pet Gym (Coach Flex): retrain a pet's Ability for Coins -------------------
+local gymWindow = make("Frame", {
+	Size = UDim2.fromOffset(460, 500),
+	Position = UDim2.new(0.5, -230, 0.5, -250),
+	BackgroundColor3 = Color3.fromRGB(28, 40, 70),
+	Visible = false,
+	Parent = gui,
+}, { corner(16) })
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Coach Flex's Pet Gym", TextXAlignment = Enum.TextXAlignment.Left, Parent = gymWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = gymWindow }, function()
+	gymWindow.Visible = false
+end)
+-- The chances are always shown, so players know what a training can give.
+local chance = { 0, 0, 0 }
+for _, a in Abilities.List do
+	chance[a.tier] += a.chance
+end
+local gymInfo = text({
+	Size = UDim2.new(1, -32, 0, 36),
+	Position = UDim2.fromOffset(16, 50),
+	Text = ("Training gives a new random Ability.\nChances: small %d%%  |  big %d%%  |  huge %d%%"):format(chance[1], chance[2], chance[3]),
+	TextColor3 = Color3.fromRGB(200, 215, 245),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = gymWindow,
+})
+local gymList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 1, -104),
+	Position = UDim2.fromOffset(12, 94),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = gymWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+local training = false
+local function renderGym()
+	for _, child in gymList:GetChildren() do
+		if child:IsA("Frame") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	local list = (state and state.pets and state.pets.list) or {}
+	if #list == 0 then
+		text({ Size = UDim2.new(1, -8, 0, 60), Text = "You have no pets yet. Buy an egg from Rancher Roy first!", Parent = gymList })
+		return
+	end
+	local sorted = table.clone(list)
+	table.sort(sorted, function(a, b)
+		if a.equipped ~= b.equipped then
+			return a.equipped
+		end
+		return a.name < b.name
+	end)
+	for order, pet in sorted do
+		local info = Pets.ByName[pet.name]
+		local ability = Abilities.ByName[pet.ability]
+		local row = make("Frame", { Size = UDim2.new(1, -8, 0, 62), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(20, 28, 52), Parent = gymList }, {
+			corner(10),
+			make("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 15), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(16) }),
+			text({ Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(52, 6), Text = (pet.shiny and "Shiny " or "") .. pet.name .. (pet.equipped and "  (equipped)" or ""), TextXAlignment = Enum.TextXAlignment.Left }),
+			text({
+				Size = UDim2.new(1, -200, 0, 20),
+				Position = UDim2.fromOffset(52, 34),
+				Text = ability and (ability.name .. ": " .. ability.text) or "No Ability",
+				TextColor3 = ability and Abilities.TierColors[ability.tier] or Color3.fromRGB(150, 150, 160),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+		})
+		local trainButton
+		trainButton = button({
+			Size = UDim2.fromOffset(128, 42),
+			Position = UDim2.new(1, -138, 0, 10),
+			BackgroundColor3 = Color3.fromRGB(220, 60, 60),
+			Text = ("Train  %s"):format(shortCost(pet.trainCost or 0)),
+			Parent = row,
+		}, function()
+			if training then
+				return
+			end
+			training = true
+			trainButton.Text = "Training..."
+			local ok, result = Remotes.TrainPet:InvokeServer(pet.id)
+			training = false
+			if ok then
+				gymInfo.Text = ("%s learned %s!\n%s"):format(pet.name, result.name, result.text)
+				gymInfo.TextColor3 = Abilities.TierColors[result.tier]
+			else
+				gymInfo.Text = tostring(result)
+				gymInfo.TextColor3 = Color3.fromRGB(255, 130, 130)
+				trainButton.Text = ("Train  %s"):format(shortCost(pet.trainCost or 0))
+			end
+		end)
+	end
+end
+
+Remotes:WaitForChild("OpenGym").OnClientEvent:Connect(function()
+	renderGym()
+	gymWindow.Visible = true
 end)
 
 -- Pets window -----------------------------------------------------------
@@ -335,7 +471,7 @@ function openPicker(pet)
 		end
 	end
 	if order == 0 then
-		text({ Size = UDim2.new(1, -8, 0, 60), Text = "No Powers yet. Open a Power Capsule at the pedestals behind the eggs!", ZIndex = 5, Parent = pickerList })
+		text({ Size = UDim2.new(1, -8, 0, 60), Text = "No Powers yet. Buy a Power Capsule from Rancher Roy!", ZIndex = 5, Parent = pickerList })
 	end
 end
 
@@ -378,7 +514,7 @@ local function renderPets()
 			make("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(16) }),
 			text({ Size = UDim2.new(0, 190, 0, 22), Position = UDim2.fromOffset(52, 5), Text = (pet.shiny and "Shiny " or "") .. pet.name, TextColor3 = pet.shiny and Color3.fromRGB(255, 240, 120) or Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }),
 			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 28), Text = pet.rarity .. "  |  " .. pet.describe, TextColor3 = rarityColor, TextXAlignment = Enum.TextXAlignment.Left }),
-			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 44), Text = pet.power and ("Power: " .. pet.power) or "No Power", TextColor3 = pet.power and Powers.ByName[pet.power].color or Color3.fromRGB(150, 150, 160), TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 44), Text = (Abilities.ByName[pet.ability] and Abilities.ByName[pet.ability].text or "No Ability") .. (pet.power and ("  |  " .. pet.power) or ""), TextColor3 = pet.power and Powers.ByName[pet.power].color or Color3.fromRGB(190, 230, 190), TextXAlignment = Enum.TextXAlignment.Left }),
 		})
 		button({ Size = UDim2.fromOffset(64, 36), Position = UDim2.new(1, -220, 0, 13), BackgroundColor3 = Color3.fromRGB(90, 110, 200), Text = "Power", Parent = row }, function()
 			openPicker(pet)
@@ -401,7 +537,14 @@ end
 
 Remotes.StateChanged.OnClientEvent:Connect(function(newState)
 	state = newState
+	clockOffset = (state.now or os.time()) - os.time()
 	renderPets()
+	if shopWindow.Visible then
+		renderShop()
+	end
+	if gymWindow.Visible then
+		renderGym()
+	end
 end)
 
 -- Shrink the whole HUD on small screens (phones).

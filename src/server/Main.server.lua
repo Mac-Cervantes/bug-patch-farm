@@ -34,6 +34,8 @@ local SelectSeed = remote("RemoteEvent", "SelectSeed") -- client -> server
 local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
 local OpenPetShop = remote("RemoteEvent", "OpenPetShop") -- server -> client
+local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
+local TrainPet = remote("RemoteFunction", "TrainPet") -- client -> server: pet id
 local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
 local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
@@ -185,6 +187,19 @@ world.petPrompt.Triggered:Connect(function(player)
 	OpenPetShop:FireClient(player)
 end)
 
+world.gymPrompt.Triggered:Connect(function(player)
+	OpenGym:FireClient(player)
+end)
+
+local lastTrain = {}
+TrainPet.OnServerInvoke = function(player, petId)
+	if lastTrain[player] and os.clock() - lastTrain[player] < 0.5 then
+		return false, "Slow down!"
+	end
+	lastTrain[player] = os.clock()
+	return PetService.train(player, petId)
+end
+
 world.shopPrompt.Triggered:Connect(function(player)
 	OpenShop:FireClient(player)
 	onChanged(player)
@@ -273,6 +288,7 @@ Players.PlayerRemoving:Connect(function(player)
 	BugService.removePlayer(player)
 	watchingAd[player] = nil
 	lastHatch[player] = nil
+	lastTrain[player] = nil
 	DataService.release(player)
 	lastHome[player] = nil
 end)

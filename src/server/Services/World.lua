@@ -249,6 +249,74 @@ local function rancher(position)
 	return prompt
 end
 
+-- Coach Flex: the Pet Gym. A blue mat, a weight bench, dumbbells and a
+-- trainer in a headband. Faces +Z (toward the spawn).
+local function trainer(position)
+	local model = Instance.new("Model")
+	model.Name = "PetGym"
+	local steel = Color3.fromRGB(70, 75, 85)
+	local red = Color3.fromRGB(220, 50, 50)
+
+	part({ Name = "Mat", Size = Vector3.new(16, 0.3, 12), Position = position + Vector3.new(0, 0.15, 0), Color = Color3.fromRGB(50, 110, 200), Material = Enum.Material.Fabric }).Parent = model
+	-- The bench doubles as the counter players walk up to.
+	local counter = part({ Name = "Counter", Size = Vector3.new(7, 1.6, 2.4), Position = position + Vector3.new(0, 0.8, 3), Color = red, Material = Enum.Material.Fabric })
+	counter.Parent = model
+	local side = CFrame.Angles(0, 0, 0) -- cylinders lie along X, which is what a barbell needs
+	local function barbell(center, length, plate)
+		part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(length, 0.3, 0.3), Color = Color3.fromRGB(200, 200, 205), Material = Enum.Material.Metal, CanCollide = false, CFrame = CFrame.new(center) * side }).Parent = model
+		for _, dx in { -length / 2 + 0.3, length / 2 - 0.3 } do
+			part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, plate, plate), Color = steel, Material = Enum.Material.Metal, CanCollide = false, CFrame = CFrame.new(center + Vector3.new(dx, 0, 0)) * side }).Parent = model
+		end
+	end
+	barbell(position + Vector3.new(0, 2.5, 3), 7.5, 2.2) -- big barbell resting on the bench
+	barbell(position + Vector3.new(-5.5, 0.9, 2), 2, 1.2) -- dumbbells on the mat
+	barbell(position + Vector3.new(5.5, 0.9, 2), 2, 1.2)
+	-- Punching bag on a frame.
+	part({ Size = Vector3.new(0.6, 9, 0.6), Position = position + Vector3.new(6.5, 4.5, -3), Color = steel, Material = Enum.Material.Metal }).Parent = model
+	part({ Size = Vector3.new(3, 0.6, 0.6), Position = position + Vector3.new(5.3, 8.7, -3), Color = steel, Material = Enum.Material.Metal }).Parent = model
+	part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 1.8, 1.8), Color = red, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(position + Vector3.new(4.2, 6.2, -3)) * CFrame.Angles(0, 0, math.pi / 2) }).Parent = model
+	-- Sign on two posts.
+	local wood = Color3.fromRGB(120, 80, 40)
+	for _, x in { -6.5, -0.5 } do
+		part({ Size = Vector3.new(0.8, 11, 0.8), Position = position + Vector3.new(x, 5.5, -4), Color = wood, Material = Enum.Material.Wood }).Parent = model
+	end
+	local sign = part({ Name = "Sign", Size = Vector3.new(8, 3, 0.5), Position = position + Vector3.new(-3.5, 10, -4), Color = Color3.fromRGB(70, 45, 25), Material = Enum.Material.Wood })
+	sign.Parent = model
+	for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
+		local surface = Instance.new("SurfaceGui")
+		surface.Face = face
+		surface.CanvasSize = Vector2.new(320, 120)
+		local signText = Instance.new("TextLabel")
+		signText.Size = UDim2.fromScale(1, 1)
+		signText.BackgroundTransparency = 1
+		signText.Font = Enum.Font.FredokaOne
+		signText.TextScaled = true
+		signText.TextColor3 = Color3.fromRGB(255, 235, 170)
+		signText.Text = "Pet Gym"
+		signText.Parent = surface
+		surface.Parent = sign
+	end
+
+	humanoidVendor(model, position + Vector3.new(0, 0.3, -1), Color3.fromRGB(40, 40, 45), red, "Coach Flex", function(rig)
+		local head = rig:FindFirstChild("Head")
+		if head then -- red sweatband around the forehead
+			part({ Name = "Headband", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, head.Size.X + 0.25, head.Size.Z + 0.25), Color = red, Material = Enum.Material.Fabric, CanCollide = false,
+				CFrame = CFrame.new(head.Position + Vector3.new(0, head.Size.Y * 0.22, 0)) * CFrame.Angles(0, 0, math.pi / 2) }).Parent = model
+		end
+	end)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Train a pet"
+	prompt.ObjectText = "Coach Flex"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	model.PrimaryPart = counter
+	model.Parent = workspace
+	return prompt
+end
+
 function World.build()
 	if not workspace:FindFirstChild("FarmGround") then
 		part({
@@ -270,21 +338,23 @@ function World.build()
 	end
 
 	-- Town plaza in the middle of the map.
-	part({ Name = "Plaza", Size = Vector3.new(80, 0.2, 44), Position = Vector3.new(0, 0.1, 8), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
+	part({ Name = "Plaza", Size = Vector3.new(100, 0.2, 44), Position = Vector3.new(0, 0.1, 8), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
 	local rgb = Color3.fromRGB
-	local shopPrompt = stand("SeedShop", Vector3.new(-25, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
+	local shopPrompt = stand("SeedShop", Vector3.new(-38, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
 		{ rgb(255, 140, 0), rgb(120, 220, 90), rgb(250, 220, 70), rgb(230, 50, 40), rgb(255, 120, 20) })
-	local marketPrompt = stand("Market", Vector3.new(25, 0, 0), rgb(220, 160, 60), "Market", "Sell all crops", "Trader Tilly",
+	local marketPrompt = stand("Market", Vector3.new(38, 0, 0), rgb(220, 160, 60), "Market", "Sell all crops", "Trader Tilly",
 		{ rgb(255, 215, 0), rgb(255, 215, 0), rgb(200, 200, 210), rgb(255, 215, 0), rgb(205, 127, 50) })
 
 	-- One rancher in the middle of the plaza sells every pet egg and capsule.
-	local petPrompt = rancher(Vector3.new(0, 0, 0))
+	local petPrompt = rancher(Vector3.new(-13, 0, 0))
+	-- Next to him, the Pet Gym, where Coach Flex retrains a pet's Ability.
+	local gymPrompt = trainer(Vector3.new(13, 0, 0))
 
 	local plots = Instance.new("Folder")
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, plotsFolder = plots }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, plotsFolder = plots }
 end
 
 return World

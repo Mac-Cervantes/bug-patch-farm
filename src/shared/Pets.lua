@@ -158,6 +158,19 @@ Pets.Eggs = {
 	}, true),
 } :: { EggInfo }
 
+-- Rancher Roy's stock rotates like the Seed Shop. Per restock:
+-- { chance the egg shows up, fewest per player, most per player }.
+Pets.Stock = {
+	["Garden Egg"] = { 1, 3, 5 },
+	["Farm Egg"] = { 0.9, 2, 4 },
+	["Forest Egg"] = { 0.7, 2, 3 },
+	["Bug Hunter Egg"] = { 0.5, 1, 3 },
+	["Jungle Egg"] = { 0.45, 1, 2 },
+	["Arctic Egg"] = { 0.3, 1, 2 },
+	["Mythic Egg"] = { 0.12, 1, 1 },
+	["Queen's Egg"] = { 1, 2, 3 }, -- Swarm Weekends only
+} :: { [string]: { number } }
+
 Pets.EggByName = {} :: { [string]: EggInfo }
 for _, e in Pets.Eggs do
 	Pets.EggByName[e.name] = e
