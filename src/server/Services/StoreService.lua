@@ -42,6 +42,21 @@ grants[Products.StarterPack] = function(player, data)
 	notify(player, "Starter Pack unlocked! Check your Pets menu to give your Bee its Laser Eyes.", Color3.fromRGB(255, 215, 0), true)
 end
 
+grants[Products.DefenderPack] = function(player, data)
+	local pack = Products.DefenderPackContents
+	PetService.grantPet(player, pack.pet, pack.ability)
+	PetService.grantPower(player, pack.power)
+	BugService.grantMeteors(player, pack.meteors)
+	for _ = 1, pack.robotPasses do
+		BugService.grantRobotPass(player) -- 15 minutes each
+	end
+	if StoreService.fence then
+		StoreService.fence.raiseTo(player, pack.fenceTier)
+	end
+	data.defenderBought = true
+	notify(player, "Defender Pack unlocked! Give your Puppy its Freeze Beam in the Pets menu.", Color3.fromRGB(255, 215, 0), true)
+end
+
 -- Timed boosts. data.boosts[kind] is the os.time() it runs out, so a boost
 -- keeps counting (and is not lost) if the player leaves and comes back.
 for _, key in { "GrowBoost", "CoinBoost", "LuckBoost" } do
@@ -219,7 +234,7 @@ function StoreService.view(player)
 		-- The Luck boost is only offered once Roblox confirms it is allowed here.
 		luckAllowed = randomRestricted[player] == false,
 		pickTokens = data and data.pickTokens or {},
-		owned = { StarterPack = data and data.starterBought or false },
+		owned = { StarterPack = data and data.starterBought or false, DefenderPack = data and data.defenderBought or false },
 	}
 end
 

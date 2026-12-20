@@ -7,6 +7,7 @@
 local Products = {
 	MeteorShower = { id = 3748675433, price = 49, name = "Meteor Shower" },
 	StarterPack = { id = 3748675491, price = 99, name = "Starter Pack" },
+	DefenderPack = { id = 3748690836, price = 199, name = "Defender Pack" },
 	Robot = { id = 3748675505, price = 25, name = "Personal Robot" }, -- 15 minutes of the Personal Robot
 
 	-- Boosts: optional ways to speed the game up. Each has a fixed, stated effect.
@@ -53,8 +54,12 @@ Products.PickAbility = { grow = "Green Thumb", luck = "Lucky", guard = "Speedy" 
 -- `once` packs can be bought one time per player (ownedFlag is the saved field).
 Products.Packs = {
 	{ key = "StarterPack", once = true, ownedFlag = "starterBought", lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower" } },
+	{ key = "DefenderPack", once = true, ownedFlag = "defenderBought", lines = { "Puppy guard pet", "Freeze Beam Power (slows attackers)", "3 Meteor Showers", "1 hour of the Personal Robot", "Stone Fence for your garden" } },
 	{ key = "MeteorShower", lines = { "1 Meteor Shower. Wipes out a whole attack, or blasts a boss." } },
 }
+
+-- Fixed contents of the Defender Pack: nothing random.
+Products.DefenderPackContents = { pet = "Puppy", ability = "Speedy", power = "Freeze Beam", meteors = 3, robotPasses = 4, fenceTier = 2 }
 
 -- Order shown in the Shop menu, under the packs.
 Products.BoostOrder = { "GrowBoost", "CoinBoost", "LuckBoost", "InstantGrow" }

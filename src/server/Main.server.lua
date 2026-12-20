@@ -150,6 +150,7 @@ BossService.start(deps, PetService, BugService)
 BugService.bossMeteor = BossService.meteor
 FenceService.start(deps, PlotService)
 BugService.fence = FenceService
+StoreService.fence = FenceService
 JarService.start(deps, PlotService)
 BugService.onDefeat = JarService.onDefeat
 MerchantService.start(deps)

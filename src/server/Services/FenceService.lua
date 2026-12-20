@@ -244,6 +244,19 @@ function FenceService.chew(player, dt)
 	return info.laser and info.laser * dt or 0
 end
 
+-- Upgrades a player's fence to at least `tier`, fully repaired (Defender Pack).
+function FenceService.raiseTo(player, tier)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local fence = state(data)
+	fence.tier = math.clamp(math.max(fence.tier, tier), 1, #Bugs.Fences)
+	fence.hp = Bugs.Fences[fence.tier].hp
+	refreshLook(player)
+	onChanged(player)
+end
+
 function FenceService.start(deps, plotService)
 	DataService = deps.DataService
 	onChanged = deps.onChanged
