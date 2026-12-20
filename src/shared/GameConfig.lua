@@ -9,6 +9,11 @@ local GameConfig = {
 	PlotCount = 6, -- max players per server
 	BackpackSize = 50, -- crops carried before you must sell
 
+	-- Everyone starts with one soil tile. SoilCosts[n] is the Coin price of
+	-- tile number n, and it climbs steeply on purpose.
+	StartingSoil = 1,
+	SoilCosts = { 0, 100, 500, 2500, 10000, 40000, 150000, 500000, 1500000, 5000000, 15000000, 50000000 },
+
 	RestockSeconds = 300, -- Seed Shop restock interval
 	AutosaveSeconds = 60,
 

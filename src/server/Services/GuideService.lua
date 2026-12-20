@@ -52,6 +52,8 @@ local function nextStep(player, data)
 		return { text = "Follow the arrow to the empty soil and tap Plant.", target = tiles.empty }
 	elseif bag > 0 and not tiles.growing then
 		return { text = "Follow the arrow to the Market and tap Sell to get Coins.", target = market }
+	elseif tiles.buy and tiles.buyCost and data.coins >= tiles.buyCost and not tiles.empty then
+		return { text = "You can afford more soil! Follow the arrow to the gold tile and tap Buy.", target = tiles.buy }
 	elseif pets == 0 and data.coins >= 1000 then
 		return { text = "You can afford a pet! Follow the arrow to Rancher Roy.", target = eggPosition("Garden Egg") }
 	elseif seeds == 0 and tiles.empty and data.coins >= 10 then

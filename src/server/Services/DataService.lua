@@ -35,6 +35,7 @@ local function defaultData()
 		seeds = seeds, -- [seedName] = count
 		backpack = {}, -- list of { seed, size, mutations, value }
 		tiles = {}, -- [tileIndex as string] = { seed, plantedAt }
+		soil = GameConfig.StartingSoil, -- how many soil tiles are unlocked
 		collection = {}, -- ["Carrot"] = true, ["Carrot:Golden"] = true
 		stats = { harvested = 0, earned = 0 },
 	}

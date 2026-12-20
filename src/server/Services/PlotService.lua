@@ -140,12 +140,47 @@ local function updateVisual(entry, tileData, now)
 	entry.prompt.ObjectText = tileData.seed
 end
 
+local LOCKED_COLOR = Color3.fromRGB(70, 70, 78)
+local NEXT_COLOR = Color3.fromRGB(190, 160, 60)
+
+local function coinText(n)
+	if n >= 1e6 then
+		return ("%gM"):format(n / 1e6)
+	elseif n >= 1e3 then
+		return ("%gK"):format(n / 1e3)
+	end
+	return tostring(n)
+end
+
+-- Locked tiles are grey stone. The next one for sale is gold and has a Buy
+-- prompt; the ones after it can't be used yet.
+local function applyLock(entry, soil)
+	local part, prompt = entry.part, entry.prompt
+	if entry.index <= soil then
+		part.Color = EMPTY_COLOR
+		part.Material = Enum.Material.Ground
+		prompt.Enabled = true
+	elseif entry.index == soil + 1 then
+		part.Color = NEXT_COLOR
+		part.Material = Enum.Material.Sand
+		prompt.Enabled = true
+		prompt.ActionText = ("Buy for %s Coins"):format(coinText(GameConfig.SoilCosts[entry.index] or 0))
+		prompt.ObjectText = "More soil"
+	else
+		part.Color = LOCKED_COLOR
+		part.Material = Enum.Material.Slate
+		prompt.Enabled = false
+	end
+end
+
 function PlotService.refreshPlot(plot)
 	local data = plot.owner and DataService.get(plot.owner)
 	local now = os.time()
+	local soil = data and data.soil or #plot.tiles
 	for _, entry in plot.tiles do
 		entry.owner = plot.owner
 		updateVisual(entry, data and data.tiles[tostring(entry.index)], now)
+		applyLock(entry, soil)
 	end
 end
 
@@ -262,6 +297,24 @@ function PlotService.onTile(player, plot, entry)
 	local tileData = data.tiles[tostring(entry.index)]
 	if tileData then
 		harvest(player, data, entry, tileData)
+	elseif entry.index > data.soil then
+		-- Locked soil: only the next tile can be bought.
+		if entry.index ~= data.soil + 1 then
+			return
+		end
+		local cost = GameConfig.SoilCosts[entry.index]
+		if not cost then
+			return
+		end
+		if data.coins < cost then
+			notify(player, ("You need %s Coins for more soil."):format(coinText(cost)), Color3.fromRGB(255, 200, 120))
+			return
+		end
+		data.coins -= cost
+		data.soil += 1
+		PlotService.refreshPlot(plot)
+		notify(player, ("New soil unlocked! You have %d of %d."):format(data.soil, #plot.tiles), Color3.fromRGB(120, 255, 120), true)
+		onChanged(player)
 	else
 		plant(player, data, entry)
 	end
@@ -319,7 +372,12 @@ function PlotService.guideTiles(player)
 	local soonest = math.huge
 	for _, entry in plot.tiles do
 		local tileData = data.tiles[tostring(entry.index)]
-		if not tileData then
+		if entry.index > data.soil and not tileData then
+			if entry.index == data.soil + 1 then
+				result.buy = entry.part.Position
+				result.buyCost = GameConfig.SoilCosts[entry.index]
+			end
+		elseif not tileData then
 			result.empty = result.empty or entry.part.Position
 		else
 			local info = Seeds.get(tileData.seed)
@@ -375,6 +433,14 @@ function PlotService.assign(player)
 		if not plot.owner then
 			plot.owner = player
 			plotOf[player] = plot
+			-- Saves from before soil was sold keep every tile they had planted.
+			local data = DataService.get(player)
+			if data then
+				data.soil = math.clamp(data.soil or GameConfig.StartingSoil, 1, #plot.tiles)
+				for key in data.tiles do
+					data.soil = math.max(data.soil, math.min(tonumber(key) or 0, #plot.tiles))
+				end
+			end
 			plot.sign.Text.Text = player.DisplayName .. "'s Garden"
 			-- The owner's giant face floats over their garden, visible map-wide.
 			local face = Instance.new("BillboardGui")
@@ -416,6 +482,7 @@ function PlotService.release(player)
 	end
 	for _, entry in plot.tiles do
 		clearVisual(entry)
+		applyLock(entry, #plot.tiles) -- unowned gardens show plain soil
 	end
 end
 
