@@ -890,6 +890,32 @@ function BugService.blast(player, from, range, amount)
 	return position
 end
 
+-- Confetti Blaster: hurts up to `max` attackers within `range` of `from`, in
+-- anyone's garden. Returns the places that were hit (empty if none).
+function BugService.blastMany(player, from, range, amount, max)
+	local found = {}
+	for owner, wave in waves do
+		for _, bug in wave.bugs do
+			local d = (bug.part.Position - from).Magnitude
+			if d <= range then
+				table.insert(found, { owner = owner, wave = wave, bug = bug, d = d })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.d < b.d
+	end)
+	local hits = {}
+	for i = 1, math.min(max, #found) do
+		local f = found[i]
+		table.insert(hits, f.bug.part.Position)
+		if waves[f.owner] == f.wave then -- the wave may have ended on an earlier hit
+			damage(f.owner, f.wave, f.bug, amount, player)
+		end
+	end
+	return hits
+end
+
 -- Garden gnomes: hurts the attacker in `owner`'s garden nearest to `from`.
 -- Returns where it was hit, or nil when that garden is not under attack.
 function BugService.gnomeStrike(owner, from, amount)

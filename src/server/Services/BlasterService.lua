@@ -37,6 +37,13 @@ local function piece(model, size, offset, color, material, shape)
 	return p
 end
 
+local function usingConfetti(player)
+	local data = DataService.get(player)
+	return data ~= nil and data.confetti == true and data.weapon == "confetti"
+end
+
+local PARTY = { Color3.fromRGB(255, 70, 90), Color3.fromRGB(255, 200, 40), Color3.fromRGB(70, 210, 110), Color3.fromRGB(70, 150, 255), Color3.fromRGB(200, 90, 255) }
+
 -- Builds the blaster and welds it into the character's right hand.
 local function equip(player)
 	local character = player.Character
@@ -59,11 +66,23 @@ local function equip(player)
 	-- The character faces -Z; the barrel points forward from the hand.
 	local below = hand.Name == "Right Arm" and -1 or -0.2
 	local base = CFrame.new(0, below, -0.5)
-	local body = piece(model, Vector3.new(0.5, 0.7, 1.6) * grow, base, info.color)
+	local body
+	if usingConfetti(player) then
+		-- A chunky toy party cannon: fat striped tube that widens at the front.
+		local along = CFrame.Angles(0, math.pi / 2, 0) -- lays a cylinder along the barrel
+		body = piece(model, Vector3.new(1.3, 1.0, 1.0), base * along, PARTY[1], nil, Enum.PartType.Cylinder)
+		piece(model, Vector3.new(0.35, 1.15, 1.15), base * CFrame.new(0, 0, -0.75) * along, PARTY[2], nil, Enum.PartType.Cylinder)
+		piece(model, Vector3.new(0.35, 1.35, 1.35), base * CFrame.new(0, 0, -1.1) * along, PARTY[4], nil, Enum.PartType.Cylinder)
+		piece(model, Vector3.new(0.3, 1.6, 1.6), base * CFrame.new(0, 0, -1.42) * along, PARTY[3], nil, Enum.PartType.Cylinder).Name = "Barrel"
+		piece(model, Vector3.new(0.6, 0.6, 0.6), base * CFrame.new(0, 0, 0.85), PARTY[5], nil, Enum.PartType.Ball)
+		piece(model, Vector3.new(0.3, 0.6, 0.35), base * CFrame.new(0, -0.7, 0.2), PARTY[2]).Name = "Grip"
+	else
+		body = piece(model, Vector3.new(0.5, 0.7, 1.6) * grow, base, info.color)
+		piece(model, Vector3.new(0.3, 0.3, 1.0) * grow, base * CFrame.new(0, 0.1 * grow, -1.2 * grow), Color3.fromRGB(245, 245, 245)).Name = "Barrel"
+		piece(model, Vector3.new(0.75, 0.75, 0.75) * grow, base * CFrame.new(0, 0.6 * grow, 0.3 * grow), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, Enum.PartType.Ball).Name = "Tank"
+		piece(model, Vector3.new(0.3, 0.6, 0.35) * grow, base * CFrame.new(0, -0.55 * grow, 0.4 * grow), Color3.fromRGB(255, 220, 60)).Name = "Grip"
+	end
 	body.Name = "Body"
-	piece(model, Vector3.new(0.3, 0.3, 1.0) * grow, base * CFrame.new(0, 0.1 * grow, -1.2 * grow), Color3.fromRGB(245, 245, 245)).Name = "Barrel"
-	piece(model, Vector3.new(0.75, 0.75, 0.75) * grow, base * CFrame.new(0, 0.6 * grow, 0.3 * grow), Color3.fromRGB(120, 210, 255), Enum.Material.Glass, Enum.PartType.Ball).Name = "Tank"
-	piece(model, Vector3.new(0.3, 0.6, 0.35) * grow, base * CFrame.new(0, -0.55 * grow, 0.4 * grow), Color3.fromRGB(255, 220, 60)).Name = "Grip"
 	for _, p in model:GetChildren() do
 		p.CFrame = hand.CFrame * p:GetAttribute("Offset")
 		local weld = Instance.new("WeldConstraint")
@@ -101,11 +120,70 @@ local function stream(from, to, color)
 	Debris:AddItem(splash, 0.2)
 end
 
+-- A big burst of confetti from `from` towards `to`, with a pop.
+local function burst(from, to)
+	local muzzle = Instance.new("Part")
+	muzzle.Anchored = true
+	muzzle.CanCollide = false
+	muzzle.CanQuery = false
+	muzzle.Transparency = 1
+	muzzle.Size = Vector3.new(1, 1, 1)
+	muzzle.CFrame = CFrame.lookAt(from, to)
+	muzzle.Parent = folder
+	for _, color in PARTY do
+		local e = Instance.new("ParticleEmitter")
+		e.Enabled = false
+		e.Color = ColorSequence.new(color)
+		e.Size = NumberSequence.new(0.45)
+		e.Lifetime = NumberRange.new(0.5, 0.9)
+		e.Speed = NumberRange.new(22, 38)
+		e.SpreadAngle = Vector2.new(38, 38)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-360, 360)
+		e.Acceleration = Vector3.new(0, -30, 0)
+		e.Drag = 2
+		e.LightEmission = 0.3
+		e.EmissionDirection = Enum.NormalId.Front
+		e.Parent = muzzle
+		e:Emit(14)
+	end
+	local pop = Instance.new("Sound")
+	pop.SoundId = "rbxassetid://15675055424" -- Roblox_UI_Cute_Pop (Roblox), checked for the Audio script
+	pop.Volume = 1.5
+	pop.PlaybackSpeed = 0.7
+	pop.RollOffMaxDistance = 120
+	pop.Parent = muzzle
+	pop:Play()
+	Debris:AddItem(muzzle, 1.5)
+end
+
+local lastBurst = {} -- [Player] = os.clock() of the last confetti shot
+
 local function fire(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not root or not humanoid or humanoid.Health <= 0 or not DataService.get(player) then
+		return
+	end
+	if usingConfetti(player) then
+		local c = Bugs.Confetti
+		if os.clock() - (lastBurst[player] or 0) < c.reload then
+			return
+		end
+		local hits = BugService.blastMany(player, root.Position, c.range, c.damage, c.targets)
+		if #hits == 0 and BossService then
+			local bossHit = BossService.blast(player, root.Position, c.range, c.damage * 2)
+			if bossHit then
+				table.insert(hits, bossHit)
+			end
+		end
+		if #hits > 0 then
+			lastBurst[player] = os.clock()
+			local blaster = character:FindFirstChild("WaterBlaster")
+			local barrel = blaster and blaster:FindFirstChild("Barrel")
+			burst(barrel and barrel.Position or root.Position, hits[1])
+		end
 		return
 	end
 	local info = Bugs.Blasters[tierOf(player)]
@@ -140,11 +218,41 @@ function BlasterService.upgrade(player)
 	onChanged(player)
 end
 
+-- The Shop's Confetti Blaster button: buys it once with Coins, and after
+-- that switches between it and the water blaster.
+function BlasterService.confetti(player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	if not data.confetti then
+		local c = Bugs.Confetti
+		if data.coins < c.cost then
+			notify(player, ("The %s costs %d Coins."):format(c.name, c.cost), Color3.fromRGB(255, 120, 120))
+			return
+		end
+		data.coins -= c.cost
+		data.confetti = true
+		data.weapon = "confetti"
+		notify(player, "Confetti Blaster unlocked! Get close to attackers and POP!", Color3.fromRGB(255, 200, 40), true)
+	else
+		data.weapon = data.weapon == "confetti" and "water" or "confetti"
+	end
+	equip(player)
+	onChanged(player)
+end
+
+function BlasterService.removePlayer(player)
+	lastBurst[player] = nil
+end
+
 function BlasterService.view(player)
 	local tier = tierOf(player)
 	local info, nextInfo = Bugs.Blasters[tier], Bugs.Blasters[tier + 1]
 	return {
 		tier = tier,
+		confettiOwned = DataService.get(player) ~= nil and DataService.get(player).confetti == true,
+		confettiOn = usingConfetti(player),
 		name = info.name,
 		damage = info.damage,
 		nextName = nextInfo and nextInfo.name or nil,

@@ -394,10 +394,23 @@ local blasterNote = text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fr
 local blasterButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "UPGRADE", ZIndex = 6, Parent = blasterRow }, function()
 	Remotes:WaitForChild("UpgradeBlaster"):FireServer()
 end)
+local confettiRow = shopRow(64, Color3.fromRGB(120, 50, 110), Color3.fromRGB(255, 200, 40))
+text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🎉 Confetti Blaster", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = confettiRow })
+text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Get close: one POP hits 5 attackers.", TextColor3 = Color3.fromRGB(255, 225, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = confettiRow })
+local confettiButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 10,000", ZIndex = 6, Parent = confettiRow }, function()
+	Remotes:WaitForChild("UpgradeBlaster"):FireServer("confetti")
+end)
 local function renderBlaster()
 	local b = state and state.blaster
 	if not b then
 		return
+	end
+	if b.confettiOwned then
+		confettiButton.Text = b.confettiOn and "ON (tap: water)" or "USE"
+		confettiButton.BackgroundColor3 = b.confettiOn and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+	else
+		confettiButton.Text = "🪙 10,000"
+		confettiButton.BackgroundColor3 = (state.coins or 0) >= 10000 and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 	end
 	blasterTitle.Text = ("🔫 %s  (power %d)"):format(b.name, b.damage)
 	if b.nextName then

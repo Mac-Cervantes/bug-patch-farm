@@ -67,6 +67,42 @@ local WatchAd = remote("RemoteFunction", "WatchAd") -- client -> server
 local OfferStarter = remote("RemoteEvent", "OfferStarter") -- server -> client
 remotes.Parent = ReplicatedStorage
 
+-- Fair play ---------------------------------------------------------------
+-- Every remote is rate limited per player, so a script that spams one
+-- cannot flood the server. Everything a remote asks for is still checked by
+-- the service that handles it (ownership, Coins, stock).
+local lastCall = {} -- [Player] = { [remote name] = os.clock() }
+local function tooFast(player, name)
+	local calls = lastCall[player]
+	if not calls then
+		calls = {}
+		lastCall[player] = calls
+	end
+	local now = os.clock()
+	if calls[name] and now - calls[name] < 0.12 then
+		return true
+	end
+	calls[name] = now
+	return false
+end
+
+-- Players pass through each other, so nobody can block a vendor, a garden
+-- or a dig spot by standing in the way (or push anyone around).
+local PhysicsService = game:GetService("PhysicsService")
+PhysicsService:RegisterCollisionGroup("Players")
+PhysicsService:CollisionGroupSetCollidable("Players", "Players", false)
+local function ghost(character)
+	local function set(part)
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "Players"
+		end
+	end
+	for _, part in character:GetDescendants() do
+		set(part)
+	end
+	character.DescendantAdded:Connect(set)
+end
+
 -- State sync ------------------------------------------------------------
 local function snapshot(player)
 	local data = DataService.get(player)
@@ -166,8 +202,15 @@ end)
 BugService.start(deps, PlotService, PetService)
 BossService.start(deps, PetService, BugService)
 BlasterService.start(deps, BugService, BossService)
-UpgradeBlaster.OnServerEvent:Connect(function(player)
-	BlasterService.upgrade(player)
+UpgradeBlaster.OnServerEvent:Connect(function(player, which)
+	if tooFast(player, "UpgradeBlaster") then
+		return
+	end
+	if which == "confetti" then
+		BlasterService.confetti(player)
+	else
+		BlasterService.upgrade(player)
+	end
 end)
 BugService.bossMeteor = BossService.meteor
 FenceService.start(deps, PlotService)
@@ -180,6 +223,9 @@ BugService.onDefeat = function(player, ...)
 	GnomeService.onDefeat(player)
 end
 BuyGnome.OnServerEvent:Connect(function(player)
+	if tooFast(player, "BuyGnome") then
+		return
+	end
 	GnomeService.buyCrate(player)
 end)
 MerchantService.start(deps)
@@ -202,9 +248,15 @@ BossService.onWin = function(player)
 	CosmeticsService.grantWear(player, "Viking Helmet") -- free outfit piece
 end
 SetSkin.OnServerEvent:Connect(function(player, name)
+	if tooFast(player, "SetSkin") then
+		return
+	end
 	CosmeticsService.setSkin(player, name)
 end)
 ToggleWear.OnServerEvent:Connect(function(player, name)
+	if tooFast(player, "ToggleWear") then
+		return
+	end
 	CosmeticsService.toggleWear(player, name)
 end)
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
@@ -237,10 +289,16 @@ end
 PlotService.weatherBoost = WeatherService.mutationBoost
 
 UseMeteor.OnServerInvoke = function(player)
+	if tooFast(player, "UseMeteor") then
+		return false, "Slow down."
+	end
 	return BugService.useMeteor(player)
 end
 local watchingAd = {}
 WatchAd.OnServerInvoke = function(player)
+	if tooFast(player, "WatchAd") then
+		return false, "Slow down."
+	end
 	if watchingAd[player] then
 		return false
 	end
@@ -250,15 +308,24 @@ WatchAd.OnServerInvoke = function(player)
 	return ok
 end
 ClaimDaily.OnServerInvoke = function(player)
+	if tooFast(player, "ClaimDaily") then
+		return false, "Slow down."
+	end
 	return DailyService.claimLogin(player)
 end
 ClaimQuest.OnServerInvoke = function(player, index)
+	if tooFast(player, "ClaimQuest") then
+		return false, "Slow down."
+	end
 	return DailyService.claimQuest(player, index)
 end
 
 
 local lastHatch = {}
 HatchEgg.OnServerInvoke = function(player, eggName)
+	if tooFast(player, "HatchEgg") then
+		return false, "Slow down."
+	end
 	if lastHatch[player] and os.clock() - lastHatch[player] < 0.5 then
 		return false, "Slow down!"
 	end
@@ -267,15 +334,27 @@ HatchEgg.OnServerInvoke = function(player, eggName)
 end
 StoreService.setPickRemote(PetPicked)
 PickPet.OnServerInvoke = function(player, petName)
+	if tooFast(player, "PickPet") then
+		return false, "Slow down."
+	end
 	return StoreService.pickPet(player, petName)
 end
 EquipPet.OnServerEvent:Connect(function(player, petId)
+	if tooFast(player, "EquipPet") then
+		return
+	end
 	PetService.toggleEquip(player, petId)
 end)
 ReleasePet.OnServerEvent:Connect(function(player, petId)
+	if tooFast(player, "ReleasePet") then
+		return
+	end
 	PetService.release(player, petId)
 end)
 SetPower.OnServerEvent:Connect(function(player, petId, powerName)
+	if tooFast(player, "SetPower") then
+		return
+	end
 	PetService.setPower(player, petId, powerName)
 end)
 
@@ -290,6 +369,9 @@ end)
 
 local lastTrain = {}
 TrainPet.OnServerInvoke = function(player, petId)
+	if tooFast(player, "TrainPet") then
+		return false, "Slow down."
+	end
 	if lastTrain[player] and os.clock() - lastTrain[player] < 0.5 then
 		return false, "Slow down!"
 	end
@@ -306,10 +388,16 @@ world.marketPrompt.Triggered:Connect(function(player)
 end)
 
 BuySeed.OnServerInvoke = function(player, seedName)
+	if tooFast(player, "BuySeed") then
+		return false, "Slow down."
+	end
 	return ShopService.buy(player, seedName)
 end
 
 SelectSeed.OnServerEvent:Connect(function(player, seedName)
+	if tooFast(player, "SelectSeed") then
+		return
+	end
 	if seedName ~= nil and (typeof(seedName) ~= "string" or not Seeds.get(seedName)) then
 		return
 	end
@@ -319,6 +407,9 @@ end)
 
 local lastHome = {}
 GoHome.OnServerEvent:Connect(function(player)
+	if tooFast(player, "GoHome") then
+		return
+	end
 	if lastHome[player] and os.clock() - lastHome[player] < 2 then
 		return
 	end
@@ -399,6 +490,10 @@ local function onPlayerAdded(player)
 		end
 	end
 
+	player.CharacterAdded:Connect(ghost)
+	if player.Character then
+		ghost(player.Character)
+	end
 	player.CharacterAdded:Connect(function()
 		task.wait(0.2)
 		PlotService.teleportHome(player)
@@ -422,6 +517,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	GnomeService.removePlayer(player)
+	BlasterService.removePlayer(player)
 	CosmeticsService.removePlayer(player) -- before the garden is released, to put its plain look back
 	PlotService.release(player)
 	ShopService.removePlayer(player)
@@ -436,4 +532,5 @@ Players.PlayerRemoving:Connect(function(player)
 	lastTrain[player] = nil
 	DataService.release(player)
 	lastHome[player] = nil
+	lastCall[player] = nil
 end)

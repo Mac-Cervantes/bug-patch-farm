@@ -106,6 +106,73 @@ local function spawnPickup()
 	table.insert(pickups, { part = part, seed = seedName, position = position })
 end
 
+-- Buried treasure ------------------------------------------------------------
+local treasures = {} -- { part, position }
+
+local function spawnTreasure()
+	local position
+	for _ = 1, 20 do
+		local angle = rng:NextNumber() * math.pi * 2
+		local distance = rng:NextNumber(W.Inner + 14, W.Outer - 4) -- a little deeper in than the first seeds
+		position = Vector3.new(math.cos(angle) * distance, 0.25, math.sin(angle) * distance)
+		if (position - Vector3.new(W.Pond.X, 0.25, W.Pond.Z)).Magnitude > 26 then
+			break
+		end
+	end
+	-- A big red X on the ground.
+	local part = Instance.new("Part")
+	part.Name = "TreasureX"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(230, 40, 40)
+	part.Size = Vector3.new(7, 0.3, 1.2)
+	part.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(45), 0)
+	local other = part:Clone()
+	other.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(-45), 0)
+	other.Parent = part
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(5, 2)
+	gui.StudsOffset = Vector3.new(0, 4, 0)
+	gui.MaxDistance = 70
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 215, 0)
+	label.TextStrokeTransparency = 0.2
+	label.Text = "⛏️"
+	label.Parent = gui
+	gui.Parent = part
+	part.Parent = folder
+	table.insert(treasures, { part = part, position = position })
+end
+
+local function treasureSeed()
+	local total = 0
+	for _, entry in W.TreasureSeeds do
+		total += entry[2]
+	end
+	local pick = rng:NextNumber() * total
+	local rarity = W.TreasureSeeds[1][1]
+	for _, entry in W.TreasureSeeds do
+		pick -= entry[2]
+		if pick <= 0 then
+			rarity = entry[1]
+			break
+		end
+	end
+	local options = {}
+	for _, name in Seeds.Order do
+		if Seeds.ByName[name].rarity == rarity then
+			table.insert(options, name)
+		end
+	end
+	return options[rng:NextInteger(1, math.max(1, #options))] or Seeds.Order[1]
+end
+
 -- Wolves ---------------------------------------------------------------------
 local function buildWolf(level)
 	local scale = 1 + math.min(level - 1, 8) * 0.12
@@ -187,6 +254,13 @@ end
 -- Common seeds and one better seed type (the rarest one found) are kept.
 local function bank(player, run, defeated)
 	local data = DataService.get(player)
+	-- Treasure Coins only count if they are carried home.
+	if data and not defeated and (run.coins or 0) > 0 then
+		data.coins += run.coins
+		notify(player, ("Treasure banked: +%d Coins!"):format(run.coins), Color3.fromRGB(255, 215, 0), true)
+		onChanged(player)
+	end
+	run.coins = 0
 	if not data or not next(run.haul) then
 		return 0, 0
 	end
@@ -349,6 +423,41 @@ local function tick(dt)
 		run.label.Text = ("Danger %d   Seeds %d"):format(danger, run.carried)
 		run.label.TextColor3 = Color3.fromRGB(120, 255, 140):Lerp(Color3.fromRGB(255, 50, 50), math.min(danger - 1, 6) / 6)
 
+		-- Dig up treasure by staying on an X. Each player has their own
+		-- progress; whoever finishes first gets it.
+		local onSpot = nil
+		for _, spot in treasures do
+			if (spot.position - root.Position).Magnitude < W.DigRange then
+				onSpot = spot
+				break
+			end
+		end
+		if onSpot then
+			if run.digSpot ~= onSpot then
+				run.digSpot, run.dug = onSpot, 0
+			end
+			run.dug += dt
+			run.label.Text = ("⛏️ Digging %d%%"):format(math.min(100, run.dug / W.DigSeconds * 100))
+			run.label.TextColor3 = Color3.fromRGB(255, 215, 0)
+			if run.dug >= W.DigSeconds then
+				local index = table.find(treasures, onSpot)
+				if index then
+					table.remove(treasures, index)
+					onSpot.part:Destroy()
+					task.delay(W.TreasureRespawn, spawnTreasure)
+					local coins = math.floor(W.TreasureCoins * danger * rng:NextNumber(1, 2))
+					local seedName = treasureSeed()
+					run.coins = (run.coins or 0) + coins
+					run.haul[seedName] = (run.haul[seedName] or 0) + 1
+					run.carried += 1
+					notify(player, ("TREASURE! %d Coins and a %s seed. Walk home to keep them!"):format(coins, seedName), Color3.fromRGB(255, 215, 0), true)
+				end
+				run.digSpot, run.dug = nil, 0
+			end
+		else
+			run.digSpot, run.dug = nil, 0
+		end
+
 		-- Pick up seeds by walking into them.
 		for i = #pickups, 1, -1 do
 			local pickup = pickups[i]
@@ -467,6 +576,9 @@ function WildsService.start(deps, petService)
 	folder.Parent = workspace
 	for _ = 1, W.Seeds do
 		spawnPickup()
+	end
+	for _ = 1, W.Treasures do
+		spawnTreasure()
 	end
 
 	local sinceFight = 0

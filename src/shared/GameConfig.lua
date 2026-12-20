@@ -39,6 +39,13 @@ local GameConfig = {
 		Outer = 196, -- the hills start just beyond this
 		Pond = Vector3.new(150, 0, 95), -- seeds never land in the pond (see Scenery.lua)
 		Seeds = 18, -- glowing seeds lying around at any time
+		-- Buried treasure: X marks to dig up. Treasure is carried like seeds.
+		Treasures = 4, -- X marks on the map at any time
+		TreasureRespawn = 45, -- seconds until a dug-up X is replaced
+		DigSeconds = 4, -- how long to stay on the X
+		DigRange = 5,
+		TreasureCoins = 250, -- times the danger level, times 1 to 2
+		TreasureSeeds = { { "Rare", 60 }, { "Epic", 30 }, { "Legendary", 9 }, { "Mythic", 1 } },
 		SeedRespawn = 12, -- seconds until a picked-up seed is replaced
 		LevelEvery = 20, -- seconds out there per danger level
 		FirstWolf = 10, -- seconds before the first wolf
