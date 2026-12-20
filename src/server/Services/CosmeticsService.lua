@@ -13,6 +13,7 @@ local function ensure(data)
 	data.skins = data.skins or {}
 	data.wear = data.wear or {} -- owned
 	data.wearOn = data.wearOn or {} -- switched on
+	data.meteorLooks = data.meteorLooks or {} -- owned
 end
 
 -- Only one hat shows at a time, so switching one on switches the others off.
@@ -250,13 +251,47 @@ function CosmeticsService.toggleWear(player, name)
 	onChanged(player)
 end
 
+-- Meteor Shower looks -------------------------------------------------------
+function CosmeticsService.grantMeteorLooks(player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	ensure(data)
+	for _, name in Cosmetics.MeteorOrder do
+		data.meteorLooks[name] = true
+	end
+	data.meteorLook = Cosmetics.MeteorOrder[1]
+	onChanged(player)
+end
+
+-- Tapping a look you own switches to it; tapping the one in use goes back to
+-- ordinary meteors.
+function CosmeticsService.setMeteorLook(player, name)
+	local data = DataService.get(player)
+	if not data or typeof(name) ~= "string" then
+		return
+	end
+	ensure(data)
+	if not data.meteorLooks[name] then
+		return
+	end
+	data.meteorLook = data.meteorLook ~= name and name or nil
+	onChanged(player)
+end
+
+function CosmeticsService.meteorLook(player)
+	local data = DataService.get(player)
+	return data and data.meteorLook and data.meteorLooks and data.meteorLooks[data.meteorLook] and data.meteorLook or nil
+end
+
 function CosmeticsService.view(player)
 	local data = DataService.get(player)
 	if not data then
-		return { skins = {}, wear = {}, wearOn = {} }
+		return { skins = {}, wear = {}, wearOn = {}, meteorLooks = {} }
 	end
 	ensure(data)
-	return { skins = data.skins, skin = data.skin, wear = data.wear, wearOn = data.wearOn }
+	return { skins = data.skins, skin = data.skin, wear = data.wear, wearOn = data.wearOn, meteorLooks = data.meteorLooks, meteorLook = data.meteorLook }
 end
 
 function CosmeticsService.removePlayer(player)

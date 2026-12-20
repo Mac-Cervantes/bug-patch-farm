@@ -76,6 +76,13 @@ for key, pack in Products.PetPackContents do
 	end
 end
 
+grants[Products.SillyMeteors] = function(player, data)
+	StoreService.cosmetics.grantMeteorLooks(player)
+	data.packsOwned = data.packsOwned or {}
+	data.packsOwned.SillyMeteors = true
+	notify(player, "Silly Meteor Pack unlocked! Your meteors are now rubber ducks. Change them in the Shop.", Color3.fromRGB(255, 215, 0), true)
+end
+
 -- Winter Pass Premium: fixed, listed rewards (see shared/Season.lua).
 grants[Products.WinterPass] = function(player)
 	StoreService.season.grantPremium(player)
@@ -263,6 +270,7 @@ function StoreService.view(player)
 			DefenderPack = data and data.defenderBought or false,
 			RoyalPupPack = data and data.packsOwned and data.packsOwned.RoyalPupPack or false,
 			PartyBunnyPack = data and data.packsOwned and data.packsOwned.PartyBunnyPack or false,
+			SillyMeteors = data and data.packsOwned and data.packsOwned.SillyMeteors or false,
 		},
 		cosmetics = StoreService.cosmetics and StoreService.cosmetics.view(player) or nil,
 	}

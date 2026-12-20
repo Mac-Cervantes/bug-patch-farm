@@ -25,6 +25,8 @@ local CosmeticsService = require(Services.CosmeticsService)
 local SeasonService = require(Services.SeasonService)
 local BlasterService = require(Services.BlasterService)
 local GnomeService = require(Services.GnomeService)
+local HolidayService = require(Services.HolidayService)
+local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
@@ -136,6 +138,7 @@ local function snapshot(player)
 		season = SeasonService.view(player),
 		blaster = BlasterService.view(player),
 		gnomes = GnomeService.view(player),
+		holiday = HolidayService.view(),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
@@ -218,8 +221,15 @@ BugService.fence = FenceService
 StoreService.fence = FenceService
 JarService.start(deps, PlotService)
 GnomeService.start(deps, PlotService, BugService)
-BugService.onDefeat = function(player, ...)
-	JarService.onDefeat(player, ...)
+HolidayService.start(deps, PetService)
+BugService.holidayTheme = function()
+	local holiday = HolidayService.current()
+	return holiday and holiday.theme and Bugs.HolidayThemes[holiday.theme] or nil
+end
+BugService.onDefeat = function(player, themeName, ...)
+	if not Bugs.HolidayThemes[themeName] then -- holiday attackers have no trophy jars
+		JarService.onDefeat(player, themeName, ...)
+	end
 	GnomeService.onDefeat(player)
 end
 BuyGnome.OnServerEvent:Connect(function(player)
@@ -233,6 +243,7 @@ WildsService.start(deps, PetService)
 LevelService.start(deps, PetService)
 CosmeticsService.start(deps, PlotService, PetService)
 StoreService.cosmetics = CosmeticsService
+BugService.meteorLook = CosmeticsService.meteorLook
 SeasonService.start(deps, PetService, BugService, CosmeticsService)
 StoreService.season = SeasonService
 NightService.start(deps)
@@ -255,6 +266,10 @@ SetSkin.OnServerEvent:Connect(function(player, name)
 end)
 ToggleWear.OnServerEvent:Connect(function(player, name)
 	if tooFast(player, "ToggleWear") then
+		return
+	end
+	if typeof(name) == "string" and name:sub(1, 7) == "meteor:" then
+		CosmeticsService.setMeteorLook(player, name:sub(8))
 		return
 	end
 	CosmeticsService.toggleWear(player, name)
@@ -478,6 +493,7 @@ local function onPlayerAdded(player)
 	FenceService.addPlayer(player)
 	BlasterService.addPlayer(player)
 	GnomeService.refresh(player)
+	HolidayService.addPlayer(player)
 	JarService.addPlayer(player)
 	CosmeticsService.applySkin(player)
 	PetService.refreshFollowers(player) -- now that outfits can be read

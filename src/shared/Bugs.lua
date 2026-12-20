@@ -165,6 +165,29 @@ Bugs.TutorialMaxBugs = 40
 Bugs.TutorialAutoRescue = 75 -- seconds until a free rescue if the player does nothing
 Bugs.TutorialReward = 150 -- Coins
 
+-- Attackers that only appear during a holiday event (see Holidays.lua). They
+-- are not in the normal rotation and have no trophy jars.
+Bugs.HolidayThemes = {
+	Hearts = {
+		name = "Hearts", one = "heart", title = "HEART SWARM", holiday = true,
+		looks = {
+			Aphid = { name = "Lovebug", color = rgb(255, 130, 180), shape = "Ball" },
+			Beetle = { name = "Big Heart", color = rgb(230, 40, 80), shape = "Ball" },
+			Locust = { name = "Speedy Heart", color = rgb(255, 90, 140), shape = "Ball" },
+			Hornet = { name = "Cupid Heart", color = rgb(255, 200, 220), shape = "Ball" },
+		},
+	},
+	Ghosts = {
+		name = "Ghosts", one = "ghost", title = "GHOST PARADE", holiday = true,
+		looks = {
+			Aphid = { name = "Tiny Ghost", color = rgb(240, 240, 255), shape = "Ball" },
+			Beetle = { name = "Pumpkin Brute", color = rgb(255, 130, 20), shape = "Ball" },
+			Locust = { name = "Zoomy Ghost", color = rgb(200, 220, 255), shape = "Ball" },
+			Hornet = { name = "Bat", color = rgb(90, 60, 130), shape = "Ball", extra = "ears" },
+		},
+	},
+}
+
 -- Water blaster: every player holds one and it sprays the nearest attacker
 -- by itself, twice a second. Upgrades cost Coins only.
 Bugs.BlasterTick = 0.5

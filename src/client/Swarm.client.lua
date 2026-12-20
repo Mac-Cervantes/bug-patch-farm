@@ -489,15 +489,20 @@ end
 -- Garden skins: looks only. Buy once, then tap to put it on or take it off.
 local Cosmetics = require(Shared:WaitForChild("Cosmetics"))
 local skinRows = {} -- [name] = { button, product }
+local holidayEnds = {} -- [holiday key] = "February 14"
+for _, holiday in require(Shared:WaitForChild("Holidays")).List do
+	holidayEnds[holiday.key] = holiday.ends
+end
 shopHeader("GARDEN SKINS (looks only)")
 for _, name in Cosmetics.SkinOrder do
 	local skin = Cosmetics.Skins[name]
 	local product = skin.product and Products[skin.product] or nil
 	if skin.earn or (product and product.id ~= 0) then
 		local row = shopRow(60, Color3.fromRGB(95, 55, 110), skin.glow)
+		row.Visible = not skin.holiday
 		make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = skin.lawn, ZIndex = 6, Parent = row }, { corner(10), outline(2, skin.glow) })
 		text({ Size = UDim2.new(1, -200, 0, 26), Position = UDim2.fromOffset(58, 4), Text = product and product.name or (name .. " Garden"), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-		text({ Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(58, 32), Text = skin.text, TextColor3 = Color3.fromRGB(235, 215, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		text({ Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(58, 32), Text = skin.text .. (holidayEnds[skin.holiday or ""] and (". Sold until " .. holidayEnds[skin.holiday]) or ""), TextColor3 = Color3.fromRGB(235, 215, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 		local buy = button({ Size = UDim2.fromOffset(124, 44), Position = UDim2.new(1, -134, 0, 8), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = product and ("%d Robux"):format(product.price) or "LOCKED", ZIndex = 6, Parent = row }, function()
 			local c = state and state.store and state.store.cosmetics
 			if c and c.skins and c.skins[name] then
@@ -506,7 +511,7 @@ for _, name in Cosmetics.SkinOrder do
 				MarketplaceService:PromptProductPurchase(player, product.id)
 			end
 		end)
-		skinRows[name] = { button = buy, product = product, earn = skin.earn }
+		skinRows[name] = { button = buy, product = product, earn = skin.earn, frame = row, holiday = skin.holiday }
 	end
 end
 
@@ -525,6 +530,22 @@ for _, name in Cosmetics.WearOrder do
 		end
 	end)
 	wearRows[name] = { button = toggle, info = info }
+end
+
+-- Meteor Shower looks (Silly Meteor Pack). Looks only.
+local meteorRows = {}
+shopHeader("METEOR LOOKS (looks only)")
+for _, name in Cosmetics.MeteorOrder do
+	local row = shopRow(46, Color3.fromRGB(110, 70, 40), Color3.fromRGB(255, 170, 80))
+	text({ Size = UDim2.new(1, -200, 0, 22), Position = UDim2.fromOffset(10, 3), Text = Cosmetics.Meteors[name].icon .. " " .. name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -200, 0, 16), Position = UDim2.fromOffset(12, 26), Text = "In the Silly Meteor Pack", TextColor3 = Color3.fromRGB(245, 225, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	local toggle = button({ Size = UDim2.fromOffset(124, 34), Position = UDim2.new(1, -134, 0, 6), BackgroundColor3 = Color3.fromRGB(90, 90, 90), Text = "LOCKED", ZIndex = 6, Parent = row }, function()
+		local c = state and state.store and state.store.cosmetics
+		if c and c.meteorLooks and c.meteorLooks[name] then
+			Remotes:WaitForChild("ToggleWear"):FireServer("meteor:" .. name)
+		end
+	end)
+	meteorRows[name] = toggle
 end
 
 -- Pets note: Robux eggs and Pick a Pet live at Rancher Roy.
@@ -595,6 +616,10 @@ task.spawn(function()
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true
 			local on = owned and cosmetics.skin == name
+			if row.holiday then
+				-- Holiday skins: listed only during their event, or once owned.
+				row.frame.Visible = owned or (state ~= nil and state.holiday ~= nil and state.holiday.key == row.holiday)
+			end
 			row.button.Text = on and "ON (tap: off)" or (owned and "USE" or (row.product and ("%d Robux"):format(row.product.price) or row.earn))
 			row.button.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or ((owned or row.product) and Color3.fromRGB(80, 190, 80) or Color3.fromRGB(90, 90, 90))
 		end
@@ -603,6 +628,12 @@ task.spawn(function()
 			local on = owned and cosmetics.wearOn ~= nil and cosmetics.wearOn[name] == true
 			row.button.Text = on and "ON" or (owned and "OFF" or "LOCKED")
 			row.button.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or (owned and Color3.fromRGB(80, 190, 80) or Color3.fromRGB(90, 90, 90))
+		end
+		for name, toggle in meteorRows do
+			local owned = cosmetics ~= nil and cosmetics.meteorLooks ~= nil and cosmetics.meteorLooks[name] == true
+			local on = owned and cosmetics.meteorLook == name
+			toggle.Text = on and "ON" or (owned and "USE" or "LOCKED")
+			toggle.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or (owned and Color3.fromRGB(80, 190, 80) or Color3.fromRGB(90, 90, 90))
 		end
 		for key, row in packRows do
 			local owned = row.pack.once and store ~= nil and store.owned ~= nil and store.owned[key] == true

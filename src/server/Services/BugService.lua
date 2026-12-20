@@ -464,6 +464,7 @@ function BugService.useMeteor(player)
 	wave.spawning = false
 	data.meteors -= 1
 	local center = plotCenter(player)
+	local look = BugService.meteorLook and BugService.meteorLook(player) or nil
 	for i = 1, 14 do
 		task.delay(i * 0.07, function()
 			local ground = center + Vector3.new((rng:NextNumber() - 0.5) * 40, 1, (rng:NextNumber() - 0.5) * 50)
@@ -475,9 +476,56 @@ function BugService.useMeteor(player)
 			meteor.Anchored = true
 			meteor.CanCollide = false
 			meteor.Position = ground + Vector3.new(25, 70, 0)
-			local fire = Instance.new("Fire")
-			fire.Size = 8
-			fire.Parent = meteor
+			-- Funny looks (Silly Meteor Pack). Same meteor, different costume.
+			local function extra(shape, size, offset, color, material)
+				local p = Instance.new("Part")
+				p.Shape = shape
+				p.Size = size
+				p.Color = color
+				p.Material = material or Enum.Material.SmoothPlastic
+				p.Massless = true
+				p.CanCollide = false
+				p.CanQuery = false
+				p.CFrame = meteor.CFrame * offset
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = meteor, p
+				weld.Parent = p
+				p.Parent = meteor
+			end
+			if look == "Rubber Ducks" then
+				meteor.Color = Color3.fromRGB(255, 220, 40)
+				meteor.Material = Enum.Material.SmoothPlastic
+				extra(Enum.PartType.Ball, Vector3.new(2.6, 2.6, 2.6), CFrame.new(0, 2.4, -1), Color3.fromRGB(255, 220, 40))
+				extra(Enum.PartType.Block, Vector3.new(1.1, 0.5, 1.2), CFrame.new(0, 2.2, -2.5), Color3.fromRGB(255, 130, 20))
+				extra(Enum.PartType.Ball, Vector3.new(0.4, 0.4, 0.4), CFrame.new(0.7, 2.9, -1.9), Color3.new(0, 0, 0))
+				extra(Enum.PartType.Ball, Vector3.new(0.4, 0.4, 0.4), CFrame.new(-0.7, 2.9, -1.9), Color3.new(0, 0, 0))
+			elseif look == "Disco Balls" then
+				meteor.Color = Color3.fromRGB(210, 215, 230)
+				meteor.Material = Enum.Material.Glass
+				meteor.Reflectance = 0.5
+				local sparkles = Instance.new("Sparkles")
+				sparkles.SparkleColor = Color3.fromHSV(rng:NextNumber(), 0.8, 1)
+				sparkles.Parent = meteor
+				local light = Instance.new("PointLight")
+				light.Color = Color3.fromHSV(rng:NextNumber(), 0.9, 1)
+				light.Range = 24
+				light.Brightness = 4
+				light.Parent = meteor
+			elseif look == "Giant Pizzas" then
+				meteor.Shape = Enum.PartType.Cylinder
+				meteor.Size = Vector3.new(0.7, 6, 6)
+				meteor.Color = Color3.fromRGB(235, 190, 110)
+				meteor.Material = Enum.Material.SmoothPlastic
+				meteor.CFrame = CFrame.new(meteor.Position) * CFrame.Angles(0, 0, math.pi / 2)
+				extra(Enum.PartType.Cylinder, Vector3.new(0.2, 5.2, 5.2), CFrame.new(0.4, 0, 0), Color3.fromRGB(245, 205, 70))
+				for _ = 1, 5 do
+					extra(Enum.PartType.Cylinder, Vector3.new(0.2, 1, 1), CFrame.new(0.55, rng:NextNumber(-1.8, 1.8), rng:NextNumber(-1.8, 1.8)), Color3.fromRGB(200, 40, 30))
+				end
+			else
+				local fire = Instance.new("Fire")
+				fire.Size = 8
+				fire.Parent = meteor
+			end
 			meteor.Parent = folder
 			local tween = TweenService:Create(meteor, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = ground })
 			tween:Play()
@@ -1176,6 +1224,11 @@ function BugService.start(deps, plotService, petService)
 			repeat
 				nextTheme = Bugs.Themes[rng:NextInteger(1, #Bugs.Themes)]
 			until nextTheme ~= theme
+			-- During a holiday event, half the attacks are the holiday's own.
+			local holidayTheme = BugService.holidayTheme and BugService.holidayTheme()
+			if holidayTheme and theme ~= holidayTheme and rng:NextNumber() < 0.5 then
+				nextTheme = holidayTheme
+			end
 			if attackCount % Bugs.MegaEvery == 0 then
 				-- MEGA SWARM: every garden at once, double Bug Shells.
 				announce(("MEGA %s! Every garden is under attack! Double Bug Shells!"):format(theme.title), Color3.fromRGB(255, 60, 200))

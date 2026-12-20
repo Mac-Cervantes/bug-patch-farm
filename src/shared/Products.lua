@@ -11,9 +11,13 @@ local Products = {
 	CandySkin = { id = 3748959257, price = 149, name = "Candy Garden" },
 	LavaSkin = { id = 3748959263, price = 149, name = "Lava Garden" },
 	SpaceSkin = { id = 3748959276, price = 149, name = "Space Garden" },
+	SweetheartSkin = { id = 3748966933, price = 149, name = "Sweetheart Garden" }, -- Valentine's event only
+	PastelSkin = { id = 3748966942, price = 149, name = "Pastel Garden" }, -- Egg Hunt event only
+	HauntedSkin = { id = 3748966949, price = 149, name = "Haunted Garden" }, -- Halloween event only
 	RoyalPupPack = { id = 3748959284, price = 149, name = "Royal Pup Pack" },
 	PartyBunnyPack = { id = 3748959294, price = 99, name = "Party Bunny Pack" },
 	WinterPass = { id = 3748961569, price = 299, name = "Winter Pass Premium" }, -- December season pass, premium track
+	SillyMeteors = { id = 3748966417, price = 99, name = "Silly Meteor Pack" }, -- looks only
 	Robot = { id = 3748675505, price = 25, name = "Personal Robot" }, -- 15 minutes of the Personal Robot
 
 	-- Boosts: optional ways to speed the game up. Each has a fixed, stated effect.
@@ -63,6 +67,7 @@ Products.Packs = {
 	{ key = "DefenderPack", once = true, ownedFlag = "defenderBought", lines = { "Puppy guard pet", "Freeze Beam Power (slows attackers)", "3 Meteor Showers", "1 hour of the Personal Robot", "Stone Fence for your garden" } },
 	{ key = "RoyalPupPack", once = true, lines = { "Puppy guard pet", "Crown for your pets", "Cape for your pets" } },
 	{ key = "PartyBunnyPack", once = true, lines = { "Bunny pet", "Party Hat for your pets", "Sunglasses for your pets" } },
+	{ key = "SillyMeteors", once = true, lines = { "Rubber Duck meteors", "Disco Ball meteors", "Giant Pizza meteors", "Looks only: same Meteor Shower" } },
 	{ key = "MeteorShower", lines = { "1 Meteor Shower. Wipes out a whole attack, or blasts a boss." } },
 }
 
