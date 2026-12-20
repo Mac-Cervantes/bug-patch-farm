@@ -15,15 +15,18 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 - Collection book tracking (data only; UI comes in milestone 2)
 - Saving with DataStores, autosave every 60 s, safe against failed loads
 
-## Pets
+## Pets and Powers
 
-- 3 eggs on pedestals in the middle of the map, each with its odds shown before hatching
-- 13 pets in 6 rarities; any hatch has a 1 in 50 chance to be Shiny (double power)
-- Hatch animation with a reveal, NEW! tag and a server-wide shout for Legendary, Mythic and Shiny hatches
-- Equip 3 pets: they float around you and boost grow speed, mutation luck, or Guard power
-- Pet Index counts every pet and Shiny pet you've found
-- Guard power is tracked now; guard pets fight swarm bugs once Swarm Weekend is built
-- Tune pets and eggs in `src/shared/Pets.lua`
+- 46 pets across 8 eggs (Garden, Farm, Forest, Bug Hunter, Jungle, Arctic, Mythic, and the Swarm Weekend Queen's Egg)
+- Each pet has a role: Grow (faster plants), Luck (better mutations) or Guard (fights swarm bugs). Rarity sets its strength.
+- Any hatch has a 1 in 50 chance to be Shiny (double power)
+- 15 collectible Powers (Laser Eyes, Freeze Beam, Fire Breath, Lightning Zap, Black Hole...) from 3 Power Capsules
+- Every pet holds one Power, shown as a glow and particles; swap Powers between pets from the Pets menu
+- Every egg and capsule shows its odds before you open it
+- Hatch reveal animation, NEW! tags, and a server-wide shout for Legendary, Mythic and Shiny finds
+- Pet Index and Power Index track your collection
+- Guard power and combat Powers are tracked now; they fight bugs once Swarm Weekend is built
+- Tune everything in `src/shared/Pets.lua` and `src/shared/Powers.lua`
 
 ## Run it in Roblox Studio
 
@@ -47,7 +50,8 @@ Controls: click a seed in the bottom hotbar, walk to a soil tile and press **E**
 | `src/shared/GameConfig.lua` | ReplicatedStorage.Shared | Tuning values and the Swarm Weekend check |
 | `src/server/Main.server.lua` | ServerScriptService.Server | Boots the game, remotes, player join and leave |
 | `src/server/Services/` | ServerScriptService.Server | World, DataService, ShopService, PlotService |
-| `src/shared/Pets.lua` | ReplicatedStorage.Shared | Pets, eggs, odds, boosts |
+| `src/shared/Pets.lua` | ReplicatedStorage.Shared | Pets, eggs, odds |
+| `src/shared/Powers.lua` | ReplicatedStorage.Shared | Powers, capsules, combined pet boosts |
 | `src/server/Services/PetService.lua` | ServerScriptService.Server | Hatching, equipping, followers, Pet Index |
 | `src/client/Hud.client.lua` | StarterPlayerScripts.Client | HUD, seed hotbar, Seed Shop window, toasts |
 | `src/client/Pets.client.lua` | StarterPlayerScripts.Client | Egg odds window, hatch reveal, My Pets window |

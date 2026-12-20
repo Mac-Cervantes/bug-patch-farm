@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pets = require(Shared:WaitForChild("Pets"))
+local Powers = require(Shared:WaitForChild("Powers"))
 local Seeds = require(Shared:WaitForChild("Seeds"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -13,6 +14,7 @@ local player = Players.LocalPlayer
 local state = nil
 local currentEgg = nil
 local hatching = false
+local openPicker -- defined below
 
 local function make(class, props, children)
 	local inst = Instance.new(class)
@@ -59,8 +61,8 @@ end)
 
 -- Egg window ------------------------------------------------------------
 local eggWindow = make("Frame", {
-	Size = UDim2.fromOffset(360, 400),
-	Position = UDim2.new(0.5, -180, 0.5, -200),
+	Size = UDim2.fromOffset(380, 560),
+	Position = UDim2.new(0.5, -190, 0.5, -280),
 	BackgroundColor3 = Color3.fromRGB(45, 35, 60),
 	Visible = false,
 	Parent = gui,
@@ -70,7 +72,7 @@ button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), Ba
 	eggWindow.Visible = false
 end)
 text({ Size = UDim2.new(1, -32, 0, 20), Position = UDim2.fromOffset(16, 50), Text = "What's inside (chance per hatch):", TextColor3 = Color3.fromRGB(210, 200, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
-local oddsList = make("Frame", { Size = UDim2.new(1, -32, 0, 200), Position = UDim2.fromOffset(16, 76), BackgroundTransparency = 1, Parent = eggWindow }, {
+local oddsList = make("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -200), Position = UDim2.fromOffset(16, 76), BackgroundTransparency = 1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = eggWindow }, {
 	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local shinyNote = text({ Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 1, -112), Text = "", TextColor3 = Color3.fromRGB(255, 240, 150), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
@@ -96,7 +98,7 @@ local function playReveal(egg, result)
 		tween.Completed:Wait()
 	end
 	revealEgg.Rotation = 0
-	local info = Pets.ByName[result.name]
+	local info = result.kind == "power" and Powers.ByName[result.name] or Pets.ByName[result.name]
 	revealEgg.BackgroundColor3 = info.color
 	local rarityColor = Seeds.RarityColors[result.rarity] or Color3.new(1, 1, 1)
 	revealName.Text = (result.shiny and "SHINY " or "") .. result.name
@@ -110,10 +112,11 @@ local function playReveal(egg, result)
 end
 
 local function renderEgg()
-	local egg = Pets.EggByName[currentEgg]
+	local egg = Pets.EggByName[currentEgg] or Powers.CapsuleByName[currentEgg]
 	if not egg then
 		return
 	end
+	local isCapsule = Powers.CapsuleByName[currentEgg] ~= nil
 	eggTitle.Text = egg.name
 	for _, child in oddsList:GetChildren() do
 		if child:IsA("Frame") then
@@ -121,18 +124,20 @@ local function renderEgg()
 		end
 	end
 	for order, entry in egg.odds do
-		local info = Pets.ByName[entry.pet]
-		make("Frame", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(30, 22, 42), Parent = oddsList }, {
+		local entryName = isCapsule and entry.power or entry.pet
+		local info = isCapsule and Powers.ByName[entryName] or Pets.ByName[entryName]
+		local blurb = isCapsule and Powers.describe(entryName) or Pets.describe(entryName)
+		make("Frame", { Size = UDim2.new(1, -8, 0, 34), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(30, 22, 42), Parent = oddsList }, {
 			corner(8),
 			make("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = info.color }, { corner(11) }),
-			text({ Size = UDim2.new(0.45, 0, 0, 18), Position = UDim2.fromOffset(38, 2), Text = entry.pet, TextXAlignment = Enum.TextXAlignment.Left }),
-			text({ Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.fromOffset(38, 20), Text = Pets.describe(entry.pet), TextColor3 = Color3.fromRGB(190, 190, 210), TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0.45, 0, 0, 18), Position = UDim2.fromOffset(38, 2), Text = entryName, TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.fromOffset(38, 20), Text = blurb, TextColor3 = Color3.fromRGB(190, 190, 210), TextXAlignment = Enum.TextXAlignment.Left }),
 			text({ Size = UDim2.new(0.3, -10, 0, 24), Position = UDim2.new(0.7, 0, 0, 5), Text = entry.chance .. "%", TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Right }),
 		})
 	end
-	shinyNote.Text = ("Any hatch has a 1 in %d chance to be Shiny (double power)."):format(math.floor(1 / Pets.ShinyChance + 0.5))
+	shinyNote.Text = isCapsule and "Give Powers to your pets in the Pets menu." or ("Any hatch has a 1 in %d chance to be Shiny (double power)."):format(math.floor(1 / Pets.ShinyChance + 0.5))
 	local currency = egg.currency == "Coins" and "Coins" or "Bug Shells"
-	hatchButton.Text = ("Hatch for %d %s"):format(egg.cost, currency)
+	hatchButton.Text = ("%s for %d %s"):format(isCapsule and "Open" or "Hatch", egg.cost, currency)
 end
 
 hatchButton = button({
@@ -149,7 +154,7 @@ hatchButton = button({
 	local ok, result = Remotes.HatchEgg:InvokeServer(currentEgg)
 	if ok then
 		eggWindow.Visible = false
-		playReveal(Pets.EggByName[currentEgg], result)
+		playReveal(Pets.EggByName[currentEgg] or Powers.CapsuleByName[currentEgg], result)
 		eggWindow.Visible = true
 	else
 		hatchButton.Text = tostring(result)
@@ -166,8 +171,8 @@ end)
 
 -- Pets window -----------------------------------------------------------
 petsWindow = make("Frame", {
-	Size = UDim2.fromOffset(420, 440),
-	Position = UDim2.new(0.5, -210, 0.5, -220),
+	Size = UDim2.fromOffset(500, 480),
+	Position = UDim2.new(0.5, -250, 0.5, -240),
 	BackgroundColor3 = Color3.fromRGB(40, 30, 55),
 	Visible = false,
 	Parent = gui,
@@ -192,6 +197,63 @@ for i, r in Seeds.Rarities do
 	rarityRank[r] = i
 end
 
+-- Power picker ----------------------------------------------------------
+local picker = make("Frame", {
+	Size = UDim2.fromOffset(340, 400),
+	Position = UDim2.new(0.5, -170, 0.5, -200),
+	BackgroundColor3 = Color3.fromRGB(30, 35, 60),
+	Visible = false,
+	ZIndex = 5,
+	Parent = gui,
+}, { corner(16) })
+local pickerTitle = text({ Size = UDim2.new(1, -70, 0, 36), Position = UDim2.fromOffset(16, 8), Text = "", ZIndex = 5, TextXAlignment = Enum.TextXAlignment.Left, Parent = picker })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 5, Parent = picker }, function()
+	picker.Visible = false
+end)
+local pickerList = make("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -60), Position = UDim2.fromOffset(12, 52), BackgroundTransparency = 1, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 5, Parent = picker }, {
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+
+function openPicker(pet)
+	picker.Visible = true
+	pickerTitle.Text = "Power for " .. pet.name
+	for _, child in pickerList:GetChildren() do
+		if child:IsA("TextButton") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	local order = 0
+	if pet.power then
+		order += 1
+		button({ Size = UDim2.new(1, -8, 0, 40), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(120, 60, 60), Text = "Take off " .. pet.power, ZIndex = 5, Parent = pickerList }, function()
+			Remotes.SetPower:FireServer(pet.id, nil)
+			picker.Visible = false
+		end)
+	end
+	local owned = (state and state.pets and state.pets.powers) or {}
+	for _, power in Powers.List do
+		local count = owned[power.name]
+		if count and count > 0 then
+			order += 1
+			button({
+				Size = UDim2.new(1, -8, 0, 48),
+				LayoutOrder = order,
+				BackgroundColor3 = Color3.fromRGB(45, 50, 80),
+				TextColor3 = power.color,
+				Text = ("%s x%d  (%s)\n%s"):format(power.name, count, power.rarity, power.effect),
+				ZIndex = 5,
+				Parent = pickerList,
+			}, function()
+				Remotes.SetPower:FireServer(pet.id, power.name)
+				picker.Visible = false
+			end)
+		end
+	end
+	if order == 0 then
+		text({ Size = UDim2.new(1, -8, 0, 60), Text = "No Powers yet. Open a Power Capsule at the pedestals behind the eggs!", ZIndex = 5, Parent = pickerList })
+	end
+end
+
 local function renderPets()
 	local view = state and state.pets
 	if not view then
@@ -203,8 +265,9 @@ local function renderPets()
 			equippedCount += 1
 		end
 	end
-	petsSummary.Text = ("Equipped %d/%d  |  Pet Index %d/%d\n+%d%% grow speed  |  Guard %d  |  %d Bug Shells"):format(
-		equippedCount, view.slots, view.indexCount, view.indexTotal, math.floor(view.growSpeed * 100 + 0.5), view.guard, view.bugShells)
+	petsSummary.Text = ("Equipped %d/%d  |  Pet Index %d/%d  |  Powers %d/%d\n+%d%% grow speed  |  Guard %d  |  %d Bug Shells"):format(
+		equippedCount, view.slots, view.indexCount, view.indexTotal, view.powerIndexCount, view.powerIndexTotal,
+		math.floor(view.growSpeed * 100 + 0.5), view.guard, view.bugShells)
 
 	for _, child in petsList:GetChildren() do
 		if child:IsA("Frame") then
@@ -224,19 +287,23 @@ local function renderPets()
 	for order, pet in sorted do
 		local info = Pets.ByName[pet.name]
 		local rarityColor = Seeds.RarityColors[pet.rarity] or Color3.new(1, 1, 1)
-		local row = make("Frame", { Size = UDim2.new(1, -8, 0, 54), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(28, 20, 40), Parent = petsList }, {
+		local row = make("Frame", { Size = UDim2.new(1, -8, 0, 62), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(28, 20, 40), Parent = petsList }, {
 			corner(10),
 			make("UIStroke", { Thickness = pet.equipped and 3 or 1, Color = pet.equipped and Color3.fromRGB(255, 215, 0) or rarityColor }),
 			make("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(16) }),
 			text({ Size = UDim2.new(0, 190, 0, 22), Position = UDim2.fromOffset(52, 5), Text = (pet.shiny and "Shiny " or "") .. pet.name, TextColor3 = pet.shiny and Color3.fromRGB(255, 240, 120) or Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }),
-			text({ Size = UDim2.new(0, 190, 0, 16), Position = UDim2.fromOffset(52, 30), Text = pet.rarity .. "  |  " .. pet.describe, TextColor3 = rarityColor, TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 28), Text = pet.rarity .. "  |  " .. pet.describe, TextColor3 = rarityColor, TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0, 190, 0, 14), Position = UDim2.fromOffset(52, 44), Text = pet.power and ("Power: " .. pet.power) or "No Power", TextColor3 = pet.power and Powers.ByName[pet.power].color or Color3.fromRGB(150, 150, 160), TextXAlignment = Enum.TextXAlignment.Left }),
 		})
-		button({ Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -150, 0, 9), BackgroundColor3 = pet.equipped and Color3.fromRGB(120, 120, 130) or Color3.fromRGB(80, 170, 80), Text = pet.equipped and "Unequip" or "Equip", Parent = row }, function()
+		button({ Size = UDim2.fromOffset(64, 36), Position = UDim2.new(1, -220, 0, 13), BackgroundColor3 = Color3.fromRGB(90, 110, 200), Text = "Power", Parent = row }, function()
+			openPicker(pet)
+		end)
+		button({ Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -150, 0, 13), BackgroundColor3 = pet.equipped and Color3.fromRGB(120, 120, 130) or Color3.fromRGB(80, 170, 80), Text = pet.equipped and "Unequip" or "Equip", Parent = row }, function()
 			Remotes.EquipPet:FireServer(pet.id)
 		end)
 		local confirmRelease = false
 		local releaseButton
-		releaseButton = button({ Size = UDim2.fromOffset(54, 36), Position = UDim2.new(1, -60, 0, 9), BackgroundColor3 = Color3.fromRGB(150, 60, 60), Text = "Free", Parent = row }, function()
+		releaseButton = button({ Size = UDim2.fromOffset(54, 36), Position = UDim2.new(1, -60, 0, 13), BackgroundColor3 = Color3.fromRGB(150, 60, 60), Text = "Free", Parent = row }, function()
 			if not confirmRelease then
 				confirmRelease = true
 				releaseButton.Text = "Sure?"

@@ -11,6 +11,7 @@ local HttpService = game:GetService("HttpService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 
 local PetService = {}
@@ -26,6 +27,8 @@ local function ensureData(data)
 	data.pets = data.pets or {} -- list of { id, name, shiny, equipped }
 	data.petIndex = data.petIndex or {} -- ["Bunny"] = true, ["Bunny:Shiny"] = true
 	data.bugShells = data.bugShells or 0
+	data.powers = data.powers or {} -- [powerName] = count not on a pet
+	data.powerIndex = data.powerIndex or {} -- [powerName] = true
 	return data
 end
 
@@ -47,7 +50,7 @@ function PetService.equipped(player)
 end
 
 function PetService.getBoosts(player)
-	return Pets.totalBoosts(PetService.equipped(player))
+	return Powers.totalBoosts(PetService.equipped(player))
 end
 
 -- Followers ------------------------------------------------------------
@@ -90,9 +93,27 @@ local function buildFollowers(player)
 		label.TextScaled = true
 		label.TextStrokeTransparency = 0.3
 		label.TextColor3 = Seeds.RarityColors[info.rarity] or Color3.new(1, 1, 1)
-		label.Text = (pet.shiny and "Shiny " or "") .. pet.name
+		label.Text = (pet.shiny and "Shiny " or "") .. pet.name .. (pet.power and ("\n" .. pet.power) or "")
 		label.Parent = gui
 		gui.Parent = part
+		local power = pet.power and Powers.ByName[pet.power]
+		if power then
+			gui.Size = UDim2.fromOffset(120, 40)
+			gui.StudsOffset = Vector3.new(0, 2.2, 0)
+			local light = Instance.new("PointLight")
+			light.Color = power.color
+			light.Brightness = 2
+			light.Range = 8
+			light.Parent = part
+			local aura = Instance.new("ParticleEmitter")
+			aura.Color = ColorSequence.new(power.color)
+			aura.LightEmission = 1
+			aura.Rate = 12
+			aura.Lifetime = NumberRange.new(0.4, 0.8)
+			aura.Speed = NumberRange.new(1, 2)
+			aura.Size = NumberSequence.new(0.4, 0)
+			aura.Parent = part
+		end
 		part.Parent = folder
 		table.insert(list, { part = part, angle = (i - 1) / math.max(1, #equipped) * math.pi * 2 })
 	end
@@ -100,32 +121,62 @@ local function buildFollowers(player)
 end
 
 -- Hatching ---------------------------------------------------------------
+local function pay(data, item)
+	if item.currency == "Coins" then
+		if data.coins < item.cost then
+			return false, "Not enough Coins."
+		end
+		data.coins -= item.cost
+	else
+		if data.bugShells < item.cost then
+			return false, "Not enough Bug Shells."
+		end
+		data.bugShells -= item.cost
+	end
+	return true
+end
+
+local function openCapsule(player, data, capsule)
+	local ok, err = pay(data, capsule)
+	if not ok then
+		return false, err
+	end
+	local name = Powers.rollCapsule(capsule, rng)
+	data.powers[name] = (data.powers[name] or 0) + 1
+	local isNew = not data.powerIndex[name]
+	data.powerIndex[name] = true
+	local info = Powers.ByName[name]
+	if BIG_RARITIES[info.rarity] then
+		announce(("%s got the %s power %s!"):format(player.DisplayName, info.rarity, name), Seeds.RarityColors[info.rarity])
+	end
+	onChanged(player)
+	return true, { kind = "power", name = name, rarity = info.rarity, isNew = isNew, describe = info.effect }
+end
+
 function PetService.hatch(player, eggName)
 	if typeof(eggName) ~= "string" then
 		return false, "Invalid egg."
 	end
 	local egg = Pets.EggByName[eggName]
+	local capsule = Powers.CapsuleByName[eggName]
 	local data = DataService.get(player)
-	if not egg or not data then
+	if not (egg or capsule) or not data then
 		return false, "Invalid egg."
 	end
 	ensureData(data)
-	if egg.weekendOnly and not GameConfig.isSwarmWeekend(os.time()) then
-		return false, "This egg only appears during Swarm Weekends."
+	local item = egg or capsule
+	if item.weekendOnly and not GameConfig.isSwarmWeekend(os.time()) then
+		return false, "This only appears during Swarm Weekends."
+	end
+	if capsule then
+		return openCapsule(player, data, capsule)
 	end
 	if #data.pets >= Pets.MaxInventory then
 		return false, "Your pet inventory is full. Release some pets first."
 	end
-	if egg.currency == "Coins" then
-		if data.coins < egg.cost then
-			return false, "Not enough Coins."
-		end
-		data.coins -= egg.cost
-	else
-		if data.bugShells < egg.cost then
-			return false, "Not enough Bug Shells."
-		end
-		data.bugShells -= egg.cost
+	local paid, err = pay(data, egg)
+	if not paid then
+		return false, err
 	end
 
 	local petName = Pets.rollEgg(egg, rng)
@@ -151,7 +202,7 @@ function PetService.hatch(player, eggName)
 		announce(("%s hatched a %s%s %s!"):format(player.DisplayName, shiny and "SHINY " or "", info.rarity, petName), Seeds.RarityColors[info.rarity])
 	end
 	onChanged(player)
-	return true, { name = petName, shiny = shiny, rarity = info.rarity, isNew = isNew, describe = Pets.describe(petName, shiny) }
+	return true, { kind = "pet", name = petName, shiny = shiny, rarity = info.rarity, isNew = isNew, describe = Pets.describe(petName, shiny) }
 end
 
 function PetService.toggleEquip(player, petId)
@@ -183,7 +234,45 @@ function PetService.release(player, petId)
 	end
 	for i, pet in ensureData(data).pets do
 		if pet.id == petId then
+			if pet.power then
+				data.powers[pet.power] = (data.powers[pet.power] or 0) + 1
+			end
 			table.remove(data.pets, i)
+			if pet.equipped then
+				buildFollowers(player)
+			end
+			onChanged(player)
+			return
+		end
+	end
+end
+
+-- Gives a Power to a pet (powerName = nil takes it off). A Power already on
+-- the pet goes back to the player's Power bag.
+function PetService.setPower(player, petId, powerName)
+	local data = DataService.get(player)
+	if not data or typeof(petId) ~= "string" then
+		return
+	end
+	if powerName ~= nil and (typeof(powerName) ~= "string" or not Powers.ByName[powerName]) then
+		return
+	end
+	ensureData(data)
+	if powerName and (data.powers[powerName] or 0) <= 0 then
+		return
+	end
+	for _, pet in data.pets do
+		if pet.id == petId then
+			if pet.power then
+				data.powers[pet.power] = (data.powers[pet.power] or 0) + 1
+			end
+			pet.power = powerName
+			if powerName then
+				data.powers[powerName] -= 1
+				if data.powers[powerName] <= 0 then
+					data.powers[powerName] = nil
+				end
+			end
 			if pet.equipped then
 				buildFollowers(player)
 			end
@@ -209,7 +298,12 @@ function PetService.view(player)
 			equipped = pet.equipped,
 			rarity = info and info.rarity or "Common",
 			describe = Pets.describe(pet.name, pet.shiny),
+			power = pet.power,
 		})
+	end
+	local powerIndexCount = 0
+	for _ in data.powerIndex do
+		powerIndexCount += 1
 	end
 	local indexCount = 0
 	for _ in data.petIndex do
@@ -224,6 +318,9 @@ function PetService.view(player)
 		growSpeed = boosts.growSpeed,
 		guard = boosts.guard,
 		bugShells = data.bugShells,
+		powers = data.powers,
+		powerIndexCount = powerIndexCount,
+		powerIndexTotal = #Powers.List,
 	}
 end
 

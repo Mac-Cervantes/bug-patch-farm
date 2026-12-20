@@ -32,6 +32,7 @@ local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
 local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
 local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet id
+local SetPower = remote("RemoteEvent", "SetPower") -- client -> server: pet id, power name or nil
 remotes.Parent = ReplicatedStorage
 
 -- State sync ------------------------------------------------------------
@@ -126,6 +127,9 @@ EquipPet.OnServerEvent:Connect(function(player, petId)
 end)
 ReleasePet.OnServerEvent:Connect(function(player, petId)
 	PetService.release(player, petId)
+end)
+SetPower.OnServerEvent:Connect(function(player, petId, powerName)
+	PetService.setPower(player, petId, powerName)
 end)
 
 world.shopPrompt.Triggered:Connect(function(player)

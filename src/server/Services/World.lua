@@ -100,34 +100,50 @@ function World.build()
 	local marketPrompt = stand("Market", Vector3.new(18, 0, 0), Color3.fromRGB(220, 160, 60), "Market", "Sell all crops")
 
 	-- Egg pedestals, one per egg in Pets.Eggs.
-	local Pets = require(game:GetService("ReplicatedStorage").Shared.Pets)
+	local Shared = game:GetService("ReplicatedStorage").Shared
+	local Pets = require(Shared.Pets)
+	local Powers = require(Shared.Powers)
 	local eggPrompts = {}
 	local eggsModel = Instance.new("Model")
 	eggsModel.Name = "Eggs"
-	for i, egg in Pets.Eggs do
-		local x = (i - (#Pets.Eggs + 1) / 2) * 16
+	local openables = {}
+	for _, egg in Pets.Eggs do
+		table.insert(openables, { item = egg, z = -28 })
+	end
+	for _, c in Powers.Capsules do
+		table.insert(openables, { item = c, z = -50, capsule = true })
+	end
+	local rowCounts = {}
+	for _, o in openables do
+		rowCounts[o.z] = (rowCounts[o.z] or 0) + 1
+	end
+	local rowIndex = {}
+	for _, o in openables do
+		rowIndex[o.z] = (rowIndex[o.z] or 0) + 1
+		local egg = o.item
+		local x = (rowIndex[o.z] - (rowCounts[o.z] + 1) / 2) * 13
 		local pedestal = part({
 			Name = egg.name,
 			Size = Vector3.new(6, 3, 6),
-			Position = Vector3.new(x, 1.5, -28),
+			Position = Vector3.new(x, 1.5, o.z),
 			Color = Color3.fromRGB(230, 225, 210),
 			Material = Enum.Material.Marble,
 		})
 		pedestal.Parent = eggsModel
 		local eggPart = part({
 			Name = "Egg",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.new(4, 5, 4),
-			Position = Vector3.new(x, 5.5, -28),
+			Shape = o.capsule and Enum.PartType.Cylinder or Enum.PartType.Ball,
+			Size = o.capsule and Vector3.new(4, 3, 3) or Vector3.new(4, 5, 4),
+			Position = Vector3.new(x, 5.5, o.z),
 			Color = egg.color,
-			Material = Enum.Material.SmoothPlastic,
+			Material = o.capsule and Enum.Material.Neon or Enum.Material.SmoothPlastic,
 			CanCollide = false,
 		})
 		eggPart.Parent = eggsModel
 		local cost = egg.currency == "Coins" and (egg.cost .. " Coins") or (egg.cost .. " Bug Shells")
 		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5)
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "See odds and hatch"
+		prompt.ActionText = o.capsule and "See odds and open" or "See odds and hatch"
 		prompt.ObjectText = egg.name
 		prompt.HoldDuration = 0
 		prompt.MaxActivationDistance = 12
