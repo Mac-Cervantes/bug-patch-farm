@@ -1,6 +1,6 @@
 -- Robux purchases and rewarded ads.
--- Everything sold here has fixed contents (no random rolls), so no odds
--- screen is needed. Purchases always go through Roblox's own confirm prompt.
+-- Everything sold here has fixed contents (no random rolls) except the Luck
+-- boost, which shows its odds first. Purchases always go through Roblox's own confirm prompt.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local AdService = game:GetService("AdService")
@@ -35,7 +35,7 @@ grants[Products.StarterPack] = function(player, data)
 	for name, count in pack.seeds do
 		data.seeds[name] = (data.seeds[name] or 0) + count
 	end
-	PetService.grantPet(player, pack.pet)
+	PetService.grantPet(player, pack.pet, "Green Thumb") -- fixed Ability: nothing random in a purchase
 	PetService.grantPower(player, pack.power)
 	BugService.grantMeteors(player, pack.meteors)
 	data.starterBought = true
@@ -59,6 +59,71 @@ grants[Products.InstantGrow] = function(player)
 	notify(player, ("Instant Grow! %d plants are ready to harvest."):format(count), Color3.fromRGB(120, 255, 120), true)
 end
 
+-- Pick a Pet. The player chooses a pet, the server remembers the choice, and
+-- the receipt for that rarity's product hands over exactly that pet. If the
+-- choice is lost (for example the player rejoined mid-purchase) the purchase
+-- is kept as a token for that rarity and used on their next pick, for free.
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local pickRemote
+
+local function givePick(player, data, petName)
+	local info = Pets.ByName[petName]
+	PetService.grantPet(player, petName, Products.PickAbility[info.role])
+	data.pendingPick = nil
+	notify(player, ("You got your %s!"):format(petName), Color3.fromRGB(255, 215, 0), true)
+	if pickRemote then
+		pickRemote:FireClient(player, petName)
+	end
+end
+
+for rarity, product in Products.Picks do
+	grants[product] = function(player, data)
+		local wanted = data.pendingPick
+		if wanted and PetService.canPick(wanted) and Pets.ByName[wanted].rarity == rarity then
+			givePick(player, data, wanted)
+		else
+			data.pickTokens = data.pickTokens or {}
+			data.pickTokens[rarity] = (data.pickTokens[rarity] or 0) + 1
+			notify(player, ("Purchase saved! Pick any %s pet at Rancher Roy."):format(rarity), Color3.fromRGB(255, 215, 0), true)
+		end
+	end
+end
+
+-- Robux eggs: one ordinary hatch of that egg, same odds as the Coin price.
+for eggName, product in Products.Eggs do
+	grants[product] = function(player)
+		local ok, result = PetService.hatch(player, eggName, true, true)
+		if not ok then
+			error("hatch failed: " .. tostring(result))
+		end
+		if pickRemote then
+			pickRemote:FireClient(player, result, eggName)
+		end
+	end
+end
+
+-- The player tapped "Pick this pet". Returns "granted" if a saved purchase
+-- paid for it, or the product id to show Roblox's purchase prompt for.
+function StoreService.pickPet(player, petName)
+	local data = DataService.get(player)
+	if not data or not PetService.canPick(petName) then
+		return nil
+	end
+	local rarity = Pets.ByName[petName].rarity
+	local product = Products.Picks[rarity]
+	if data.pickTokens and (data.pickTokens[rarity] or 0) > 0 then
+		data.pickTokens[rarity] -= 1
+		givePick(player, data, petName)
+		onChanged(player)
+		return "granted"
+	end
+	if not product or product.id == 0 then
+		return nil
+	end
+	data.pendingPick = petName
+	return product.id
+end
+
 -- Which boosts a player has running right now.
 function StoreService.activeBoosts(player)
 	local data = DataService.get(player)
@@ -74,6 +139,16 @@ end
 local function productFor(id)
 	for _, product in Products do
 		if typeof(product) == "table" and product.id and product.id ~= 0 and product.id == id then
+			return product
+		end
+	end
+	for _, product in Products.Picks do
+		if product.id ~= 0 and product.id == id then
+			return product
+		end
+	end
+	for _, product in Products.Eggs do
+		if product.id ~= 0 and product.id == id then
 			return product
 		end
 	end
@@ -143,6 +218,7 @@ function StoreService.view(player)
 		boosts = data and data.boosts or {},
 		-- The Luck boost is only offered once Roblox confirms it is allowed here.
 		luckAllowed = randomRestricted[player] == false,
+		pickTokens = data and data.pickTokens or {},
 	}
 end
 
@@ -160,6 +236,10 @@ end
 
 function StoreService.removePlayer(player)
 	randomRestricted[player] = nil
+end
+
+function StoreService.setPickRemote(remote)
+	pickRemote = remote
 end
 
 function StoreService.start(deps, petService, bugService, starterOfferRemote, plotService)

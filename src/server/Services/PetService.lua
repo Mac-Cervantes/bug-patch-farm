@@ -299,7 +299,8 @@ local function openCapsule(player, data, capsule, free)
 end
 
 -- free = true for rewards (daily login, quests): no cost, no weekend check.
-function PetService.hatch(player, eggName, free)
+-- force = true for Robux eggs: already paid for, so a full inventory must not block it.
+function PetService.hatch(player, eggName, free, force)
 	if typeof(eggName) ~= "string" then
 		return false, "Invalid egg."
 	end
@@ -317,7 +318,7 @@ function PetService.hatch(player, eggName, free)
 	if capsule then
 		return openCapsule(player, data, capsule, free)
 	end
-	if #data.pets >= Pets.MaxInventory then
+	if #data.pets >= Pets.MaxInventory and not force then
 		return false, "Your pet inventory is full. Release some pets first."
 	end
 	if not free then
@@ -488,13 +489,16 @@ function PetService.getFighters(player)
 end
 
 -- Adds a specific pet (Starter Pack, rewards). Skips the inventory cap.
-function PetService.grantPet(player, petName)
+-- `abilityName` fixes the pet's Ability (used for anything bought with
+-- Robux, so a purchase never has a random part).
+function PetService.grantPet(player, petName, abilityName)
 	local data = DataService.get(player)
 	if not data or not Pets.ByName[petName] then
 		return
 	end
 	ensureData(data)
-	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = false, equipped = false, ability = Abilities.roll(rng) }
+	local ability = abilityName and Abilities.ByName[abilityName] and abilityName or Abilities.roll(rng)
+	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = false, equipped = false, ability = ability }
 	table.insert(data.pets, pet)
 	data.petIndex[petName] = true
 	if #PetService.equipped(player) < PetService.slots(player) then
@@ -502,6 +506,19 @@ function PetService.grantPet(player, petName)
 		buildFollowers(player)
 	end
 	onChanged(player)
+end
+
+-- Pets that can be picked with Robux: everything in a Coin egg.
+local pickable = {}
+for _, egg in Pets.Eggs do
+	if egg.currency == "Coins" and not egg.weekendOnly then
+		for _, entry in egg.odds do
+			pickable[entry.pet] = true
+		end
+	end
+end
+function PetService.canPick(petName)
+	return typeof(petName) == "string" and pickable[petName] == true and Pets.ByName[petName].boss == nil
 end
 
 function PetService.grantPower(player, powerName)

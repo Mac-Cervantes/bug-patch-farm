@@ -43,6 +43,8 @@ local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
 local TrainPet = remote("RemoteFunction", "TrainPet") -- client -> server: pet id
 local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
 local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
+local PickPet = remote("RemoteFunction", "PickPet") -- client -> server: pet name; returns "granted" or a product id
+local PetPicked = remote("RemoteEvent", "PetPicked") -- server -> client: pet name, to play the reveal
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
 local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet id
 local SetPower = remote("RemoteEvent", "SetPower") -- client -> server: pet id, power name or nil
@@ -209,6 +211,10 @@ HatchEgg.OnServerInvoke = function(player, eggName)
 	end
 	lastHatch[player] = os.clock()
 	return PetService.hatch(player, eggName)
+end
+StoreService.setPickRemote(PetPicked)
+PickPet.OnServerInvoke = function(player, petName)
+	return StoreService.pickPet(player, petName)
 end
 EquipPet.OnServerEvent:Connect(function(player, petId)
 	PetService.toggleEquip(player, petId)

@@ -9,6 +9,8 @@ local Pets = require(Shared:WaitForChild("Pets"))
 local Powers = require(Shared:WaitForChild("Powers"))
 local Seeds = require(Shared:WaitForChild("Seeds"))
 local Abilities = require(Shared:WaitForChild("Abilities"))
+local MarketplaceService = game:GetService("MarketplaceService")
+local Products = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Products"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local player = Players.LocalPlayer
@@ -218,6 +220,7 @@ local oddsList = make("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -200), Pos
 })
 local shinyNote = text({ Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 1, -112), Text = "", TextColor3 = Color3.fromRGB(255, 240, 150), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
 local hatchButton
+local robuxEggButton
 
 -- Hatch reveal ----------------------------------------------------------
 local reveal = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Visible = false, ZIndex = 10, Parent = gui })
@@ -494,11 +497,65 @@ local function renderEgg()
 			text({ Size = UDim2.new(0.6, 0, 0, 13), Position = UDim2.fromOffset(40, 23), Text = blurb, TextColor3 = Color3.fromRGB(190, 190, 210), TextXAlignment = Enum.TextXAlignment.Left }),
 			text({ Size = UDim2.new(0.3, -10, 0, 26), Position = UDim2.new(0.7, 0, 0, 6), Text = entry.chance .. "%", TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Right }),
 		})
+		-- Pick this exact pet with Robux (Coin eggs only). Nothing random: you
+		-- get the pet on this row. The price is on the button.
+		local pick = (not isCapsule) and egg.currency == "Coins" and not egg.weekendOnly and Products.Picks[info.rarity]
+		if pick and pick.id ~= 0 then
+			local row = oddsList:GetChildren()[#oddsList:GetChildren()]
+			for _, child in row:GetChildren() do
+				if child:IsA("TextLabel") and child.Text == entry.chance .. "%" then
+					child.Position = UDim2.new(0.42, 0, 0, 6) -- make room for the button
+					child.Size = UDim2.new(0.2, 0, 0, 26)
+				end
+			end
+			local saved = state and state.store and state.store.pickTokens and (state.store.pickTokens[info.rarity] or 0) > 0
+			button({
+				Size = UDim2.fromOffset(104, 30),
+				Position = UDim2.new(1, -110, 0, 4),
+				BackgroundColor3 = Color3.fromRGB(40, 160, 90),
+				Text = saved and "GET (paid)" or ("GET  R$ " .. pick.price),
+				Parent = row,
+			}, function()
+				local answer = Remotes.PickPet:InvokeServer(entryName)
+				if typeof(answer) == "number" then
+					MarketplaceService:PromptProductPurchase(player, answer)
+				end
+			end)
+		end
 	end
 	shinyNote.Text = isCapsule and "Give Powers to your pets in the Pets menu." or ("Any hatch has a 1 in %d chance to be Shiny (double power)."):format(math.floor(1 / Pets.ShinyChance + 0.5))
 	local currency = egg.currency == "Coins" and "Coins" or "Bug Shells"
 	hatchButton.Text = ("%s for %d %s"):format(isCapsule and "Open" or "Hatch", egg.cost, currency)
+	-- Robux egg: same odds as listed above. Only offered where Roblox allows
+	-- paid random items, and only while Rancher Roy has the egg in stock.
+	local product = Products.Eggs[currentEgg]
+	local inStock = false
+	for _, item in (state and state.pets and state.pets.shop and state.pets.shop.items) or {} do
+		if item.name == currentEgg and item.inStock and (item.left or 0) > 0 then
+			inStock = true
+		end
+	end
+	local allowed = product ~= nil and product.id ~= 0 and inStock and state ~= nil and state.store ~= nil and state.store.luckAllowed == true
+	robuxEggButton.Visible = allowed
+	hatchButton.Size = allowed and UDim2.new(0.5, -20, 0, 56) or UDim2.new(1, -32, 0, 56)
+	if allowed then
+		robuxEggButton.Text = ("Hatch for R$ %d"):format(product.price)
+	end
 end
+
+robuxEggButton = button({
+	Size = UDim2.new(0.5, -20, 0, 56),
+	Position = UDim2.new(0.5, 4, 1, -76),
+	BackgroundColor3 = Color3.fromRGB(40, 160, 90),
+	Text = "Hatch for R$",
+	Visible = false,
+	Parent = eggWindow,
+}, function()
+	local product = Products.Eggs[currentEgg]
+	if product and product.id ~= 0 then
+		MarketplaceService:PromptProductPurchase(player, product.id)
+	end
+end)
 
 hatchButton = button({
 	Size = UDim2.new(1, -32, 0, 56),
@@ -529,6 +586,27 @@ hatchButton = button({
 		task.delay(1.5, renderEgg)
 	end
 	hatching = false
+end)
+
+-- A picked pet arrived: celebrate it like a hatch.
+Remotes:WaitForChild("PetPicked").OnClientEvent:Connect(function(petName, eggName)
+	local wasOpen = eggWindow.Visible
+	if typeof(petName) == "table" then
+		-- A Robux egg hatched: `petName` is the hatch result.
+		eggWindow.Visible = false
+		pcall(playReveal, Pets.EggByName[eggName] or { color = Color3.new(1, 1, 1) }, petName)
+		reveal.Visible = false
+		eggWindow.Visible = wasOpen
+		return
+	end
+	local info = Pets.ByName[petName]
+	if not info then
+		return
+	end
+	eggWindow.Visible = false
+	pcall(playReveal, { color = info.color }, { kind = "pet", name = petName, rarity = info.rarity, shiny = false, isNew = false, describe = Pets.describe(petName) })
+	reveal.Visible = false
+	eggWindow.Visible = wasOpen
 end)
 
 Remotes.OpenEgg.OnClientEvent:Connect(function(eggName)

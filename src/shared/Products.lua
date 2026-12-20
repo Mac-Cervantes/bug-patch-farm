@@ -18,6 +18,35 @@ local Products = {
 	InstantGrow = { id = 3748675538, price = 19, name = "Instant Grow", text = "Every plant in your garden finishes growing right now." },
 }
 
+-- Robux eggs: the same eggs Rancher Roy sells for Coins, with the same odds.
+-- These ARE paid random items, so the egg window shows every pet's chance and
+-- the Shiny chance before buying, and the button is hidden where Roblox
+-- restricts paid random items (PolicyService). The Queen's Egg is never sold.
+Products.Eggs = {
+	["Garden Egg"] = { id = 3748689549, price = 79 },
+	["Farm Egg"] = { id = 3748689560, price = 99 },
+	["Forest Egg"] = { id = 3748689567, price = 149 },
+	["Bug Hunter Egg"] = { id = 3748689574, price = 179 },
+	["Jungle Egg"] = { id = 3748689584, price = 249 },
+	["Arctic Egg"] = { id = 3748689593, price = 399 },
+	["Mythic Egg"] = { id = 3748688413, price = 599 },
+}
+
+-- Pick a Pet: choose the exact pet you want from a Coin egg at Rancher Roy.
+-- One product per rarity. Nothing about it is random (the pet is the one
+-- picked, never Shiny, with a fixed Ability), so it is not a paid random item.
+-- Pets from the Queen's Egg and boss pets are never sold: they stay earned.
+Products.Picks = {
+	Common = { id = 3748688378, price = 149, name = "Pick a Common Pet" },
+	Uncommon = { id = 3748688386, price = 199, name = "Pick an Uncommon Pet" },
+	Rare = { id = 3748688389, price = 299, name = "Pick a Rare Pet" },
+	Epic = { id = 3748688398, price = 499, name = "Pick an Epic Pet" },
+	Legendary = { id = 3748688402, price = 999, name = "Pick a Legendary Pet" },
+	Mythic = { id = 3748688406, price = 1499, name = "Pick a Mythic Pet" },
+}
+-- The Ability a picked pet comes with, by the pet's role.
+Products.PickAbility = { grow = "Green Thumb", luck = "Lucky", guard = "Speedy" }
+
 -- Order shown in the Boosts shop.
 Products.BoostOrder = { "GrowBoost", "CoinBoost", "LuckBoost", "InstantGrow" }
 
