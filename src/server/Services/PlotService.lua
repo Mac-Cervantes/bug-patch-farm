@@ -416,12 +416,10 @@ function PlotService.sellAll(player)
 	for _, crop in data.backpack do
 		total += crop.value
 	end
-	-- Pet Abilities like Coin Sniffer raise the sale price. So do Prestige
-	-- levels and having Roblox friends on the server.
+	-- Pet Abilities like Coin Sniffer raise the sale price. So do Prestige levels.
 	local bonus = PlotService.getBoosts(player).sell or 0
 	local prestige = (data.prestige or 0) * GameConfig.PrestigeCoinBonus
-	local friends = PlotService.friendBonus(player)
-	total = math.floor(total * (1 + bonus) * (1 + prestige) * (1 + friends))
+	total = math.floor(total * (1 + bonus) * (1 + prestige))
 	data.coins += total
 	data.stats.earned += total
 	table.clear(data.backpack)
@@ -431,14 +429,13 @@ function PlotService.sellAll(player)
 	if prestige > 0 then
 		table.insert(extras, ("+%d%% Prestige"):format(prestige * 100))
 	end
-	if friends > 0 then
-		table.insert(extras, ("+%d%% friends"):format(math.floor(friends * 100 + 0.5)))
-	end
 	notify(player, ("Sold for %s Coins!%s"):format(total, #extras > 0 and ("  (" .. table.concat(extras, ", ") .. ")") or ""), Color3.fromRGB(255, 215, 0))
 end
 
--- Friend bonus ---------------------------------------------------------------
--- Looked up once per pair of players (it is a web call) and remembered.
+-- Friends -------------------------------------------------------------------
+-- Who is friends with whom, for teams. Looked up once per pair of players
+-- (it is a web call) and remembered. Friends give no Coin bonus, so solo
+-- players are never at a disadvantage.
 local friendsOf = {} -- [Player] = { [Player] = true }
 local rebuildTeams -- defined below, under Teams
 
@@ -457,9 +454,9 @@ local function refreshFriends(player)
 					friendsOf[other][player] = true
 					rebuildTeams()
 					if first then
-						local text = ("You are on a team! Friend bonus: +%d%% Coins while %s is here.")
-						notify(player, text:format(GameConfig.FriendBonus * 100, other.DisplayName), Color3.fromRGB(120, 255, 160))
-						notify(other, text:format(GameConfig.FriendBonus * 100, player.DisplayName), Color3.fromRGB(120, 255, 160))
+						local text = "You and %s are on a team! Your pets guard each other's gardens."
+						notify(player, text:format(other.DisplayName), Color3.fromRGB(120, 255, 160))
+						notify(other, text:format(player.DisplayName), Color3.fromRGB(120, 255, 160))
 					end
 				end
 			end)
@@ -570,16 +567,6 @@ local function forgetFriends(player)
 		list[player] = nil
 	end
 	task.defer(rebuildTeams)
-end
-
-function PlotService.friendBonus(player)
-	local count = 0
-	for other in friendsOf[player] or {} do
-		if other.Parent then
-			count += 1
-		end
-	end
-	return math.min(GameConfig.FriendBonusMax, count * GameConfig.FriendBonus)
 end
 
 -- Prestige --------------------------------------------------------------------

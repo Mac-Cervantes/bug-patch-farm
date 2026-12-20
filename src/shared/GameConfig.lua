@@ -25,10 +25,6 @@ local GameConfig = {
 		Color3.fromRGB(50, 205, 110), Color3.fromRGB(175, 90, 255), Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 120, 30), Color3.fromRGB(255, 60, 200),
 	},
 
-	-- Friend bonus: extra Coins when selling while Roblox friends are on the server.
-	FriendBonus = 0.10, -- per friend
-	FriendBonusMax = 0.50,
-
 	-- Mystery Merchant: a hooded trader who visits the plaza at random.
 	MerchantFirstDelay = 4 * 60, -- after the server starts
 	MerchantGapMin = 10 * 60, -- seconds between visits
