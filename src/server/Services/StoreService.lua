@@ -76,6 +76,11 @@ for key, pack in Products.PetPackContents do
 	end
 end
 
+-- Winter Pass Premium: fixed, listed rewards (see shared/Season.lua).
+grants[Products.WinterPass] = function(player)
+	StoreService.season.grantPremium(player)
+end
+
 -- Timed boosts. data.boosts[kind] is the os.time() it runs out, so a boost
 -- keeps counting (and is not lost) if the player leaves and comes back.
 for _, key in { "GrowBoost", "CoinBoost", "LuckBoost" } do

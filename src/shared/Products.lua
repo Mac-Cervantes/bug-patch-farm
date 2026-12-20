@@ -13,6 +13,7 @@ local Products = {
 	SpaceSkin = { id = 3748959276, price = 149, name = "Space Garden" },
 	RoyalPupPack = { id = 3748959284, price = 149, name = "Royal Pup Pack" },
 	PartyBunnyPack = { id = 3748959294, price = 99, name = "Party Bunny Pack" },
+	WinterPass = { id = 3748961569, price = 299, name = "Winter Pass Premium" }, -- December season pass, premium track
 	Robot = { id = 3748675505, price = 25, name = "Personal Robot" }, -- 15 minutes of the Personal Robot
 
 	-- Boosts: optional ways to speed the game up. Each has a fixed, stated effect.

@@ -323,7 +323,67 @@ end
 
 local function shopHeader(label)
 	order += 1
-	text({ Size = UDim2.new(1, -16, 0, 24), LayoutOrder = order, Text = label, TextColor3 = Color3.fromRGB(255, 225, 130), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = shopList })
+	return text({ Size = UDim2.new(1, -16, 0, 24), LayoutOrder = order, Text = label, TextColor3 = Color3.fromRGB(255, 225, 130), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = shopList })
+end
+
+-- Winter Pass (December). One row with progress and the Premium button, then
+-- one row per tier: free reward on the left, premium reward on the right.
+-- Every reward is listed here before buying; nothing on it is random.
+local Season = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Season"))
+local passProduct = Products[Season.Product]
+local passParts = { shopHeader("❄ WINTER PASS") } -- hidden outside the season
+local ICE, ICE_EDGE = Color3.fromRGB(40, 90, 135), Color3.fromRGB(170, 230, 255)
+local passTop = shopRow(96, ICE, ICE_EDGE)
+table.insert(passParts, passTop)
+local passTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "Tier 0", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = passTop })
+local passBar = make("Frame", { Size = UDim2.new(1, -160, 0, 16), Position = UDim2.fromOffset(10, 36), BackgroundColor3 = Color3.fromRGB(20, 40, 65), ZIndex = 6, Parent = passTop }, { corner(8) })
+local passFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(120, 230, 255), ZIndex = 7, Parent = passBar }, { corner(8) })
+local passNote = text({ Size = UDim2.new(1, -150, 0, 34), Position = UDim2.fromOffset(10, 56), Text = "", TextColor3 = Color3.fromRGB(215, 240, 255), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = passTop })
+local passBuy = button({ Size = UDim2.fromOffset(124, 60), Position = UDim2.new(1, -134, 0.5, -30), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = "PREMIUM", ZIndex = 6, Parent = passTop }, function()
+	local season = state and state.season
+	if season and season.active and not season.premium and passProduct and passProduct.id ~= 0 then
+		MarketplaceService:PromptProductPurchase(player, passProduct.id)
+	end
+end)
+do
+	local head = shopRow(22, Color3.fromRGB(30, 60, 95), ICE_EDGE)
+	table.insert(passParts, head)
+	text({ Size = UDim2.new(0.5, -30, 1, 0), Position = UDim2.fromOffset(40, 0), Text = "FREE", TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = head })
+	text({ Size = UDim2.new(0.5, -20, 1, 0), Position = UDim2.new(0.5, 14, 0, 0), Text = "⭐ PREMIUM", TextColor3 = Color3.fromRGB(255, 220, 90), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = head })
+end
+local passTiers = {} -- [tier] = { row, free, premium }
+for tier, rewards in Season.Tiers do
+	local row = shopRow(30, ICE, ICE_EDGE)
+	table.insert(passParts, row)
+	text({ Size = UDim2.fromOffset(28, 30), Position = UDim2.fromOffset(6, 0), Text = tostring(tier), TextColor3 = Color3.fromRGB(170, 230, 255), ZIndex = 6, Parent = row })
+	local free = text({ Size = UDim2.new(0.5, -30, 1, -6), Position = UDim2.fromOffset(40, 3), Text = Season.describe(rewards.free), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	local premium = text({ Size = UDim2.new(0.5, -20, 1, -6), Position = UDim2.new(0.5, 14, 0, 3), Text = Season.describe(rewards.premium), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	passTiers[tier] = { row = row, free = free, premium = premium, rewards = rewards }
+end
+
+local function renderPass()
+	local season = state and state.season
+	local active = season ~= nil and season.active == true
+	for _, part in passParts do
+		part.Visible = active
+	end
+	if not active then
+		return
+	end
+	local max = #Season.Tiers
+	passTitle.Text = ("Tier %d / %d"):format(season.tier, max)
+	passFill.Size = UDim2.fromScale(season.tier >= max and 1 or math.clamp(season.xp / season.need, 0, 1), 1)
+	passNote.Text = ("Play to fill the bar. %d day%s left."):format(season.daysLeft, season.daysLeft == 1 and "" or "s")
+	local canBuy = passProduct ~= nil and passProduct.id ~= 0
+	passBuy.Visible = season.premium or canBuy
+	passBuy.Text = season.premium and "⭐ PREMIUM ON" or ("⭐ PREMIUM\n%d Robux"):format(passProduct and passProduct.price or 0)
+	passBuy.BackgroundColor3 = season.premium and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+	for tier, entry in passTiers do
+		local reached = season.tier >= tier
+		entry.free.Text = (reached and "✅ " or "") .. Season.describe(entry.rewards.free)
+		entry.premium.Text = (reached and season.premium and "✅ " or (season.premium and "" or "🔒 ")) .. Season.describe(entry.rewards.premium)
+		entry.row.BackgroundColor3 = reached and Color3.fromRGB(45, 120, 110) or ICE
+	end
 end
 
 -- Packs
@@ -370,21 +430,21 @@ local skinRows = {} -- [name] = { button, product }
 shopHeader("GARDEN SKINS (looks only)")
 for _, name in Cosmetics.SkinOrder do
 	local skin = Cosmetics.Skins[name]
-	local product = Products[skin.product]
-	if product and product.id ~= 0 then
+	local product = skin.product and Products[skin.product] or nil
+	if skin.earn or (product and product.id ~= 0) then
 		local row = shopRow(60, Color3.fromRGB(95, 55, 110), skin.glow)
 		make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = skin.lawn, ZIndex = 6, Parent = row }, { corner(10), outline(2, skin.glow) })
-		text({ Size = UDim2.new(1, -200, 0, 26), Position = UDim2.fromOffset(58, 4), Text = product.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		text({ Size = UDim2.new(1, -200, 0, 26), Position = UDim2.fromOffset(58, 4), Text = product and product.name or (name .. " Garden"), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 		text({ Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(58, 32), Text = skin.text, TextColor3 = Color3.fromRGB(235, 215, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-		local buy = button({ Size = UDim2.fromOffset(124, 44), Position = UDim2.new(1, -134, 0, 8), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
+		local buy = button({ Size = UDim2.fromOffset(124, 44), Position = UDim2.new(1, -134, 0, 8), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = product and ("%d Robux"):format(product.price) or "LOCKED", ZIndex = 6, Parent = row }, function()
 			local c = state and state.store and state.store.cosmetics
 			if c and c.skins and c.skins[name] then
 				Remotes:WaitForChild("SetSkin"):FireServer(name)
-			else
+			elseif product then
 				MarketplaceService:PromptProductPurchase(player, product.id)
 			end
 		end)
-		skinRows[name] = { button = buy, product = product }
+		skinRows[name] = { button = buy, product = product, earn = skin.earn }
 	end
 end
 
@@ -466,12 +526,13 @@ task.spawn(function()
 			end
 		end
 		boostButton.Text = running > 0 and ("🛒 Shop (%d on)"):format(running) or "🛒 Shop"
+		renderPass()
 		local cosmetics = store and store.cosmetics
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true
 			local on = owned and cosmetics.skin == name
-			row.button.Text = on and "ON (tap: off)" or (owned and "USE" or ("%d Robux"):format(row.product.price))
-			row.button.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+			row.button.Text = on and "ON (tap: off)" or (owned and "USE" or (row.product and ("%d Robux"):format(row.product.price) or row.earn))
+			row.button.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or ((owned or row.product) and Color3.fromRGB(80, 190, 80) or Color3.fromRGB(90, 90, 90))
 		end
 		for name, row in wearRows do
 			local owned = cosmetics ~= nil and cosmetics.wear ~= nil and cosmetics.wear[name] == true

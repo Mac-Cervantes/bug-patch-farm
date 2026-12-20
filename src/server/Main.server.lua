@@ -22,6 +22,7 @@ local MerchantService = require(Services.MerchantService)
 local WildsService = require(Services.WildsService)
 local LevelService = require(Services.LevelService)
 local CosmeticsService = require(Services.CosmeticsService)
+local SeasonService = require(Services.SeasonService)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
@@ -49,6 +50,8 @@ local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local PickPet = remote("RemoteFunction", "PickPet") -- client -> server: pet name; returns "granted" or a product id
 local SetSkin = remote("RemoteEvent", "SetSkin") -- client -> server: skin name (tap again to take it off)
 local ToggleWear = remote("RemoteEvent", "ToggleWear") -- client -> server: outfit piece name
+local ChooseGarden = remote("RemoteEvent", "ChooseGarden") -- server -> client: friends to start beside, seconds to choose
+local GardenChosen = remote("RemoteEvent", "GardenChosen") -- client -> server: friend's user id, or 0 for anywhere
 local PetPicked = remote("RemoteEvent", "PetPicked") -- server -> client: pet name, to play the reveal
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
 local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet id
@@ -90,6 +93,7 @@ local function snapshot(player)
 		boss = BossService.view(),
 		level = LevelService.view(player),
 		store = StoreService.view(player),
+		season = SeasonService.view(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
@@ -134,6 +138,7 @@ local deps = {
 	track = function(player, kind, amount)
 		DailyService.track(player, kind, amount)
 		LevelService.track(player, kind, amount)
+		SeasonService.track(player, kind, amount)
 		if kind == "sell" then
 			StoreService.onSale(player)
 		end
@@ -165,6 +170,8 @@ WildsService.start(deps, PetService)
 LevelService.start(deps, PetService)
 CosmeticsService.start(deps, PlotService, PetService)
 StoreService.cosmetics = CosmeticsService
+SeasonService.start(deps, PetService, BugService, CosmeticsService)
+StoreService.season = SeasonService
 NightService.start(deps)
 PlotService.isNight = NightService.isNight
 BugService.isNight = NightService.isNight
@@ -311,6 +318,41 @@ local function onPlayerAdded(player)
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
 
+	-- Before anything is loaded: with a friend on the server, the player picks
+	-- whose garden to start beside (a face button each). No tap means the
+	-- first friend.
+	local wanted
+	local options = PlotService.startOptions(player)
+	if not player.Parent then
+		return
+	end
+	if #options > 0 then
+		wanted = options[1].plot
+		local done = false
+		local connection
+		connection = GardenChosen.OnServerEvent:Connect(function(who, userId)
+			if who ~= player or done then
+				return
+			end
+			done = true
+			wanted = nil -- "Anywhere"
+			for _, option in options do
+				if option.userId == userId then
+					wanted = option.plot
+				end
+			end
+		end)
+		ChooseGarden:FireClient(player, options, 15)
+		local waited = 0
+		while not done and waited < 30 and player.Parent do -- allows for a slow phone still loading
+			waited += task.wait(0.2)
+		end
+		done = true
+		connection:Disconnect()
+		if not player.Parent then
+			return
+		end
+	end
 	DataService.load(player)
 	if not player.Parent then
 		DataService.release(player)
@@ -320,7 +362,7 @@ local function onPlayerAdded(player)
 	PetService.addPlayer(player)
 	StoreService.addPlayer(player)
 	DailyService.addPlayer(player)
-	local plot = PlotService.assign(player)
+	local plot = PlotService.assign(player, wanted)
 	if not plot then
 		player:Kick("This server is full. Please join another one!")
 		return

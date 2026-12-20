@@ -814,8 +814,43 @@ function PlotService.eatTile(player, index)
 	return tileData.seed
 end
 
-function PlotService.assign(player)
+-- Friends already on the server who have a free garden right beside theirs.
+-- Returns { { userId, name, plot = index of that free garden } }. Yields.
+function PlotService.startOptions(player)
+	local options = {}
+	local taken = {}
+	for index, plot in plots do
+		local owner = plot.owner
+		if owner and owner ~= player then
+			local ok, isFriend = pcall(function()
+				return player:IsFriendsWith(owner.UserId)
+			end)
+			if ok and isFriend then
+				for _, step in { 1, -1 } do
+					local beside = (index - 1 + step) % #plots + 1
+					if not plots[beside].owner and not taken[beside] then
+						taken[beside] = true -- two friends never offer the same garden
+						table.insert(options, { userId = owner.UserId, name = owner.DisplayName, plot = beside })
+						break
+					end
+				end
+			end
+		end
+	end
+	return options
+end
+
+-- `wanted` is the garden number the player asked for; if it is gone they get
+-- the first free one.
+function PlotService.assign(player, wanted)
+	local order = {}
+	if wanted and plots[wanted] then
+		table.insert(order, plots[wanted])
+	end
 	for _, plot in plots do
+		table.insert(order, plot)
+	end
+	for _, plot in order do
 		if not plot.owner then
 			plot.owner = player
 			plotOf[player] = plot
