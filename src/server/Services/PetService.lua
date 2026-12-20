@@ -179,6 +179,9 @@ local function clearFollowers(player)
 	stopRiding(player)
 	for _, f in followers[player] or {} do
 		f.model:Destroy()
+		if f.anchor then
+			f.anchor:Destroy()
+		end
 	end
 	followers[player] = nil
 end
@@ -213,7 +216,10 @@ local function buildFollowers(player)
 		label.TextScaled = true
 		label.TextStrokeTransparency = 0.3
 		label.TextColor3 = Seeds.RarityColors[info.rarity] or Color3.new(1, 1, 1)
-		label.Text = (pet.shiny and "Shiny " or "") .. pet.name .. (pet.power and ("\n" .. pet.power) or "")
+		-- The owner knows their own pets, so the label is hidden from them.
+		-- Other players see whose pet it is.
+		label.Text = ("%s's %s%s"):format(player.DisplayName, pet.shiny and "Shiny " or "", pet.name) .. (pet.power and ("\n" .. pet.power) or "")
+		gui.PlayerToHideFrom = player
 		label.Parent = gui
 		gui.Parent = part
 		local power = pet.power and Powers.ByName[pet.power]
@@ -240,7 +246,13 @@ local function buildFollowers(player)
 		part.Parent = model
 		model.PrimaryPart = part
 		model.Parent = folder
-		local follower = { part = part, model = model, angle = (i - 1) / math.max(1, #equipped) * math.pi * 2 }
+		local follower = { part = part, model = model, slot = i }
+		-- Pets are pulled along by the player's own device (see attach), which
+		-- is what makes them glide instead of stutter.
+		local grip = Instance.new("Attachment")
+		grip.Name = "Grip"
+		grip.Parent = part
+		follower.grip = grip
 		if RIDE_RARITIES[info.rarity] then
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Ride"
@@ -262,6 +274,57 @@ local function buildFollowers(player)
 	end
 	followers[player] = list
 	applySpeed(player) -- equipped pets changed, so the walk-speed bonus may have too
+end
+
+-- Where each equipped pet walks: at the owner's heel, close enough that it
+-- is obvious whose pet it is. Offsets are from the middle of the character.
+local HEEL = {
+	Vector3.new(-3.5, -1.4, 2.5),
+	Vector3.new(3.5, -1.4, 2.5),
+	Vector3.new(0, -1.4, 5),
+	Vector3.new(-3.5, -1.4, 6.5),
+	Vector3.new(3.5, -1.4, 6.5),
+}
+
+-- Ties a pet to its owner's character with constraints and hands its physics
+-- to the owner's device. The pet then moves every frame on their screen
+-- instead of waiting for the server, so it follows smoothly.
+local function attach(player, follower, root)
+	if follower.anchor then
+		follower.anchor:Destroy()
+	end
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "PetSpot"
+	anchor.Position = HEEL[(follower.slot - 1) % #HEEL + 1]
+	anchor.Parent = root
+	follower.anchor = anchor
+	follower.root = root
+	for _, name in { "Pull", "Turn" } do
+		local old = follower.part:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local pull = Instance.new("AlignPosition")
+	pull.Name = "Pull"
+	pull.Attachment0 = follower.grip
+	pull.Attachment1 = anchor
+	pull.MaxForce = 1e6
+	pull.MaxVelocity = 80
+	pull.Responsiveness = 18
+	pull.Parent = follower.part
+	local turn = Instance.new("AlignOrientation")
+	turn.Name = "Turn"
+	turn.Attachment0 = follower.grip
+	turn.Attachment1 = anchor
+	turn.MaxTorque = 1e6
+	turn.Responsiveness = 18
+	turn.Parent = follower.part
+	follower.part.CFrame = root.CFrame * CFrame.new(anchor.Position)
+	follower.part.Anchored = false
+	pcall(function()
+		follower.part:SetNetworkOwner(player)
+	end)
 end
 
 -- Hatching ---------------------------------------------------------------
@@ -627,9 +690,10 @@ function PetService.start(deps)
 		end
 	end)
 
-	local t = 0
-	RunService.Heartbeat:Connect(function(dt)
-		t += dt
+	-- Pets follow by themselves once attached. This loop only (re)attaches
+	-- them when a character appears or respawns, moves the pet being ridden
+	-- under its rider, and rescues any pet that got left far behind.
+	RunService.Heartbeat:Connect(function()
 		for player, list in followers do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -638,24 +702,24 @@ function PetService.start(deps)
 				stopRiding(player) -- the rider respawned
 				ride = nil
 			end
-			if root then
-				for i, f in list do
-					if ride and ride.follower == f then
-						-- The ridden pet runs along underneath its owner.
-						local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-						local under = root.Position - Vector3.new(0, RIDE_LIFT + 0.5, 0)
-						f.part.CFrame = CFrame.lookAt(under, under + (flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)))
-						continue
-					end
-					local angle = f.angle + t * 0.6
-					local bob = math.sin(t * 3 + i) * 0.4
-					local target = root.Position + Vector3.new(math.cos(angle) * 5, 0.5 + bob, math.sin(angle) * 5)
-					local current = f.part.Position
-					local nextPos = current:Lerp(target, math.clamp(dt * 8, 0, 1))
-					if (target - current).Magnitude > 40 then
-						nextPos = target -- teleported: snap
-					end
-					f.part.CFrame = CFrame.lookAt(nextPos, nextPos + root.CFrame.LookVector)
+			for _, f in list do
+				if not root then
+					f.part.Anchored = true -- wait in place until the owner is back
+					f.root = nil
+					continue
+				end
+				if f.root ~= root or not f.anchor or f.anchor.Parent ~= root then
+					attach(player, f, root)
+				end
+				local spot = HEEL[(f.slot - 1) % #HEEL + 1]
+				if ride and ride.follower == f then
+					spot = Vector3.new(0, -(RIDE_LIFT + 0.5), 0) -- right under the rider
+				end
+				if f.anchor.Position ~= spot then
+					f.anchor.Position = spot
+				end
+				if (f.part.Position - root.Position).Magnitude > 60 then
+					f.part.CFrame = root.CFrame * CFrame.new(spot) -- teleported: catch up at once
 				end
 			end
 		end
