@@ -386,6 +386,55 @@ local function renderPass()
 	end
 end
 
+-- Water blaster: held by everyone, sprays attackers by itself. Coins only.
+shopHeader("WATER BLASTER")
+local blasterRow = shopRow(64, Color3.fromRGB(35, 90, 140), Color3.fromRGB(110, 200, 255))
+local blasterTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🔫 Water Blaster", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = blasterRow })
+local blasterNote = text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Run up to attackers and it sprays them.", TextColor3 = Color3.fromRGB(210, 235, 255), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = blasterRow })
+local blasterButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "UPGRADE", ZIndex = 6, Parent = blasterRow }, function()
+	Remotes:WaitForChild("UpgradeBlaster"):FireServer()
+end)
+local function renderBlaster()
+	local b = state and state.blaster
+	if not b then
+		return
+	end
+	blasterTitle.Text = ("🔫 %s  (power %d)"):format(b.name, b.damage)
+	if b.nextName then
+		blasterNote.Text = ("Next: %s (power %d)"):format(b.nextName, b.nextDamage)
+		blasterButton.Text = ("🪙 %s"):format(tostring(b.nextCost):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+		blasterButton.BackgroundColor3 = (state.coins or 0) >= b.nextCost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
+	else
+		blasterNote.Text = "The best blaster there is!"
+		blasterButton.Text = "MAX"
+		blasterButton.BackgroundColor3 = Color3.fromRGB(60, 140, 230)
+	end
+end
+
+-- Garden gnomes: bought with Coins, or dropped by attackers.
+local Gnomes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gnomes"))
+shopHeader("GARDEN GNOMES")
+local gnomeRow = shopRow(64, Color3.fromRGB(110, 50, 50), Color3.fromRGB(255, 130, 110))
+local gnomeTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🧙 Gnome Crate", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
+text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "One gnome. Gnomes fight attackers in your garden.", TextColor3 = Color3.fromRGB(255, 220, 210), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
+local gnomeButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 5,000", ZIndex = 6, Parent = gnomeRow }, function()
+	Remotes:WaitForChild("BuyGnome"):FireServer()
+end)
+local function renderGnomes()
+	local g = state and state.gnomes
+	if not g then
+		return
+	end
+	local have = 0
+	for _, info in Gnomes.List do
+		if (g.owned[info.name] or 0) > 0 then
+			have += 1
+		end
+	end
+	gnomeTitle.Text = ("🧙 Gnome Crate  (%d of %d found)"):format(have, #Gnomes.List)
+	gnomeButton.BackgroundColor3 = (state.coins or 0) >= Gnomes.CrateCost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
+end
+
 -- Packs
 shopHeader("PACKS")
 local packRows = {} -- [key] = { button, pack, product }
@@ -527,6 +576,8 @@ task.spawn(function()
 		end
 		boostButton.Text = running > 0 and ("🛒 Shop (%d on)"):format(running) or "🛒 Shop"
 		renderPass()
+		renderBlaster()
+		renderGnomes()
 		local cosmetics = store and store.cosmetics
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true

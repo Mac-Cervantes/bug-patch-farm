@@ -197,6 +197,17 @@ local function nearBoss(player)
 	return root ~= nil and boss ~= nil and (root.Position - boss.root.Position).Magnitude <= Bugs.BossRange
 end
 
+-- Water blaster: sprays the boss if it is within `range` of `from`.
+-- Returns where it was hit, or nil.
+function BossService.blast(player, from, range, amount)
+	if not boss or (boss.root.Position - from).Magnitude > range + Bugs.BossSize then
+		return nil
+	end
+	local position = boss.root.Position
+	hurt(amount, player)
+	return position
+end
+
 -- A Meteor Shower used while the boss is out lands on the boss.
 -- Returns true when it was used.
 function BossService.meteor(player)

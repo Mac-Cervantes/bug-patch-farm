@@ -23,6 +23,8 @@ local WildsService = require(Services.WildsService)
 local LevelService = require(Services.LevelService)
 local CosmeticsService = require(Services.CosmeticsService)
 local SeasonService = require(Services.SeasonService)
+local BlasterService = require(Services.BlasterService)
+local GnomeService = require(Services.GnomeService)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
@@ -50,6 +52,8 @@ local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local PickPet = remote("RemoteFunction", "PickPet") -- client -> server: pet name; returns "granted" or a product id
 local SetSkin = remote("RemoteEvent", "SetSkin") -- client -> server: skin name (tap again to take it off)
 local ToggleWear = remote("RemoteEvent", "ToggleWear") -- client -> server: outfit piece name
+local BuyGnome = remote("RemoteEvent", "BuyGnome") -- client -> server: one Gnome Crate for Coins
+local UpgradeBlaster = remote("RemoteEvent", "UpgradeBlaster") -- client -> server
 local ChooseGarden = remote("RemoteEvent", "ChooseGarden") -- server -> client: friends to start beside, seconds to choose
 local GardenChosen = remote("RemoteEvent", "GardenChosen") -- client -> server: friend's user id, or 0 for anywhere
 local PetPicked = remote("RemoteEvent", "PetPicked") -- server -> client: pet name, to play the reveal
@@ -94,6 +98,8 @@ local function snapshot(player)
 		level = LevelService.view(player),
 		store = StoreService.view(player),
 		season = SeasonService.view(player),
+		blaster = BlasterService.view(player),
+		gnomes = GnomeService.view(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
@@ -159,12 +165,23 @@ WeatherService.start(deps, function()
 end)
 BugService.start(deps, PlotService, PetService)
 BossService.start(deps, PetService, BugService)
+BlasterService.start(deps, BugService, BossService)
+UpgradeBlaster.OnServerEvent:Connect(function(player)
+	BlasterService.upgrade(player)
+end)
 BugService.bossMeteor = BossService.meteor
 FenceService.start(deps, PlotService)
 BugService.fence = FenceService
 StoreService.fence = FenceService
 JarService.start(deps, PlotService)
-BugService.onDefeat = JarService.onDefeat
+GnomeService.start(deps, PlotService, BugService)
+BugService.onDefeat = function(player, ...)
+	JarService.onDefeat(player, ...)
+	GnomeService.onDefeat(player)
+end
+BuyGnome.OnServerEvent:Connect(function(player)
+	GnomeService.buyCrate(player)
+end)
 MerchantService.start(deps)
 WildsService.start(deps, PetService)
 LevelService.start(deps, PetService)
@@ -368,6 +385,8 @@ local function onPlayerAdded(player)
 		return
 	end
 	FenceService.addPlayer(player)
+	BlasterService.addPlayer(player)
+	GnomeService.refresh(player)
 	JarService.addPlayer(player)
 	CosmeticsService.applySkin(player)
 	PetService.refreshFollowers(player) -- now that outfits can be read
@@ -402,6 +421,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	GnomeService.removePlayer(player)
 	CosmeticsService.removePlayer(player) -- before the garden is released, to put its plain look back
 	PlotService.release(player)
 	ShopService.removePlayer(player)

@@ -165,4 +165,14 @@ Bugs.TutorialMaxBugs = 40
 Bugs.TutorialAutoRescue = 75 -- seconds until a free rescue if the player does nothing
 Bugs.TutorialReward = 150 -- Coins
 
+-- Water blaster: every player holds one and it sprays the nearest attacker
+-- by itself, twice a second. Upgrades cost Coins only.
+Bugs.BlasterTick = 0.5
+Bugs.Blasters = {
+	{ name = "Water Blaster", cost = 0, damage = 1, range = 24, color = Color3.fromRGB(60, 160, 255) },
+	{ name = "Super Soaker", cost = 1500, damage = 2, range = 28, color = Color3.fromRGB(70, 220, 110) },
+	{ name = "Hydro Cannon", cost = 20000, damage = 4, range = 32, color = Color3.fromRGB(255, 150, 40) },
+	{ name = "Tsunami Blaster", cost = 200000, damage = 8, range = 36, color = Color3.fromRGB(200, 90, 255) },
+}
+
 return Bugs

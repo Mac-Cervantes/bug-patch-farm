@@ -870,6 +870,48 @@ local function nearest(wave, position, hitsFlying, exclude)
 	return best
 end
 
+-- Water blaster: hurts the attacker nearest to `from` within `range`, in
+-- anyone's garden. Returns where it was hit, or nil if nothing is in reach.
+function BugService.blast(player, from, range, amount)
+	local bestOwner, bestWave, best, bestDistance = nil, nil, nil, range
+	for owner, wave in waves do
+		for _, bug in wave.bugs do
+			local d = (bug.part.Position - from).Magnitude
+			if d <= bestDistance then
+				bestOwner, bestWave, best, bestDistance = owner, wave, bug, d
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	local position = best.part.Position
+	damage(bestOwner, bestWave, best, amount, player)
+	return position
+end
+
+-- Garden gnomes: hurts the attacker in `owner`'s garden nearest to `from`.
+-- Returns where it was hit, or nil when that garden is not under attack.
+function BugService.gnomeStrike(owner, from, amount)
+	local wave = waves[owner]
+	if not wave or wave.paused then
+		return nil
+	end
+	local best, bestDistance = nil, 90
+	for _, bug in wave.bugs do
+		local d = (bug.part.Position - from).Magnitude
+		if d < bestDistance then
+			best, bestDistance = bug, d
+		end
+	end
+	if not best then
+		return nil
+	end
+	local position = best.part.Position
+	damage(owner, wave, best, amount, owner)
+	return position
+end
+
 -- Robots that are switched on right now, for the boss fight.
 function BugService.robotShooters()
 	local list = {}
