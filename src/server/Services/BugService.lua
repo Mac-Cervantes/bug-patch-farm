@@ -98,6 +98,7 @@ local function endWave(player, message)
 	if wave.ring then
 		wave.ring:Destroy()
 	end
+	PlotService.setAttacked(player, false)
 	for _, bug in wave.bugs do
 		bug.part:Destroy()
 	end
@@ -277,6 +278,7 @@ local function startWave(player, tutorial)
 	end
 	local wave = { bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {} }
 	wave.ring = makeRing(player)
+	PlotService.setAttacked(player, true)
 	waves[player] = wave
 	return wave
 end

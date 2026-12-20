@@ -2,6 +2,7 @@
 -- (including offline growth, since timers use os.time()) and harvesting.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
@@ -466,6 +467,35 @@ function PlotService.assign(player)
 		end
 	end
 	return nil
+end
+
+-- The floating face badge turns red (and pulses) while the garden is attacked.
+local GOLD, RED = Color3.fromRGB(255, 215, 0), Color3.fromRGB(255, 30, 30)
+function PlotService.setAttacked(player, attacked)
+	local plot = plotOf[player]
+	local face = plot and plot.model.Base:FindFirstChild("OwnerFace")
+	local ring = face and face:FindFirstChildWhichIsA("UIStroke", true)
+	if not ring then
+		return
+	end
+	local pulse = ring:FindFirstChild("Pulse")
+	if pulse then
+		pulse:Destroy()
+	end
+	ring.Color = attacked and RED or GOLD
+	ring.Thickness = attacked and 10 or 6
+	ring.Transparency = 0
+	if attacked then
+		-- A marker object keeps the tween findable so it can be stopped later.
+		local marker = Instance.new("BoolValue")
+		marker.Name = "Pulse"
+		marker.Parent = ring
+		local tween = TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 18 })
+		tween:Play()
+		marker.Destroying:Connect(function()
+			tween:Cancel()
+		end)
+	end
 end
 
 function PlotService.release(player)
