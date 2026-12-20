@@ -27,6 +27,7 @@ local folder
 --              startedAt = t, spawning = bool }
 local waves = {}
 local nextWaveAt = 0
+local lastAttacked = {} -- [Player] = os.clock() of their last wave, for taking turns
 
 local function plotCenter(player)
 	local plot = PlotService.getPlot(player)
@@ -59,10 +60,42 @@ local function pickTarget(player, wave, bug)
 	bug.target = randomPointOnPlot(player)
 end
 
+-- A pulsing red ring around a garden that is under attack.
+local function makeRing(player)
+	local plot = PlotService.getPlot(player)
+	if not plot then
+		return nil
+	end
+	local base = plot.model.Base
+	local diameter = math.sqrt(base.Size.X ^ 2 + base.Size.Z ^ 2) + 8
+	local ring = Instance.new("Part")
+	ring.Name = "AttackRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.4, diameter, diameter)
+	ring.CFrame = CFrame.new(base.Position.X, 0.25, base.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(255, 30, 30)
+	ring.Transparency = 0.2
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 40, 40)
+	light.Range = 60
+	light.Brightness = 3
+	light.Parent = ring
+	ring.Parent = folder
+	TweenService:Create(ring, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.75 }):Play()
+	return ring
+end
+
 local function endWave(player, message)
 	local wave = waves[player]
 	if not wave then
 		return
+	end
+	if wave.ring then
+		wave.ring:Destroy()
 	end
 	for _, bug in wave.bugs do
 		bug.part:Destroy()
@@ -241,6 +274,7 @@ local function startWave(player, tutorial)
 		return nil
 	end
 	local wave = { bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {} }
+	wave.ring = makeRing(player)
 	waves[player] = wave
 	return wave
 end
@@ -412,10 +446,14 @@ function BugService.view(player)
 end
 
 function BugService.removePlayer(player)
+	lastAttacked[player] = nil
 	local wave = waves[player]
 	if wave then
 		for _, bug in wave.bugs do
 			bug.part:Destroy()
+		end
+		if wave.ring then
+			wave.ring:Destroy()
 		end
 		waves[player] = nil
 	end
@@ -614,10 +652,34 @@ function BugService.start(deps, plotService, petService)
 		while true do
 			task.wait(math.max(1, nextWaveAt - os.time()))
 			local weekend = GameConfig.isSwarmWeekend(os.time())
-			nextWaveAt = os.time() + (weekend and Bugs.WaveEvery or Bugs.RaidEvery)
-			announce(weekend and "SWARM INCOMING! Defend your gardens!" or "Bug raid incoming! Defend your gardens!", Color3.fromRGB(255, 90, 90))
-			for _, player in Players:GetPlayers() do
-				startWeekendWave(player, (not weekend) and Bugs.RaidScale or nil)
+			-- One garden is attacked at a time and players take turns, so
+			-- everyone else is free to run over and help. More players means
+			-- shorter gaps, so each garden still gets attacked regularly.
+			local everyone = Players:GetPlayers()
+			local gap = (weekend and Bugs.WaveEvery or Bugs.RaidEvery) / math.max(1, #everyone)
+			nextWaveAt = os.time() + math.max(Bugs.MinWaveGap, math.floor(gap))
+
+			local target = nil
+			table.sort(everyone, function(a, b)
+				return (lastAttacked[a] or 0) < (lastAttacked[b] or 0)
+			end)
+			for _, player in everyone do
+				local data = DataService.get(player)
+				if data and data.tutorialDone and not waves[player] and PlotService.getPlot(player) then
+					target = player
+					break
+				end
+			end
+			if target then
+				lastAttacked[target] = os.clock()
+				startWeekendWave(target, (not weekend) and Bugs.RaidScale or nil)
+				for _, player in everyone do
+					if player ~= target then
+						notify(player, ("%s's garden is under attack! Look for the red ring and go help for Bug Shells."):format(target.DisplayName), Color3.fromRGB(255, 120, 90), true)
+					end
+				end
+			end
+			for _, player in everyone do
 				onChanged(player)
 			end
 		end

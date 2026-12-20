@@ -116,7 +116,7 @@ local function updateSwarmTimer()
 		return
 	end
 	local left = math.max(0, (swarm.nextWaveAt or 0) - (os.time() + clockOffset))
-	local what = state.swarmWeekend and "SWARM WEEKEND: next swarm in" or "Next bug raid in"
+	local what = state.swarmWeekend and "SWARM WEEKEND: next attack in" or "Next bug raid in"
 	weekendBanner.Text = ("%s %d:%02d"):format(what, left // 60, left % 60)
 	weekendBanner.TextColor3 = left <= 30 and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(255, 190, 90)
 end
