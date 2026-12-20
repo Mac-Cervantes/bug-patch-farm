@@ -375,6 +375,28 @@ local boostButton = button({
 	boostWindow.Visible = not boostWindow.Visible
 end)
 
+-- Invite friends: Roblox's own invite window. A friend who joins is put on
+-- your team by the server.
+local SocialService = game:GetService("SocialService")
+button({
+	Size = UDim2.fromOffset(150, 44),
+	Position = UDim2.new(0, 10, 0.5, 238),
+	BackgroundColor3 = Color3.fromRGB(70, 160, 235),
+	Text = "👥 Invite team",
+	Parent = gui,
+}, function()
+	task.spawn(function()
+		local ok, canInvite = pcall(function()
+			return SocialService:CanSendGameInviteAsync(player)
+		end)
+		if ok and canInvite then
+			pcall(function()
+				SocialService:PromptGameInvite(player)
+			end)
+		end
+	end)
+end)
+
 -- Time left on running boosts, on each row and on the Boosts button.
 task.spawn(function()
 	while true do

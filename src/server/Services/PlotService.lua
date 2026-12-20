@@ -440,6 +440,7 @@ end
 -- Friend bonus ---------------------------------------------------------------
 -- Looked up once per pair of players (it is a web call) and remembered.
 local friendsOf = {} -- [Player] = { [Player] = true }
+local rebuildTeams -- defined below, under Teams
 
 local function refreshFriends(player)
 	friendsOf[player] = friendsOf[player] or {}
@@ -454,8 +455,9 @@ local function refreshFriends(player)
 					friendsOf[player][other] = true
 					friendsOf[other] = friendsOf[other] or {}
 					friendsOf[other][player] = true
+					rebuildTeams()
 					if first then
-						local text = ("Friend bonus! +%d%% Coins while %s is here.")
+						local text = ("You are on a team! Friend bonus: +%d%% Coins while %s is here.")
 						notify(player, text:format(GameConfig.FriendBonus * 100, other.DisplayName), Color3.fromRGB(120, 255, 160))
 						notify(other, text:format(GameConfig.FriendBonus * 100, player.DisplayName), Color3.fromRGB(120, 255, 160))
 					end
@@ -465,11 +467,109 @@ local function refreshFriends(player)
 	end
 end
 
+-- Teams ----------------------------------------------------------------------
+-- Roblox friends on the same server are put on a team together by
+-- themselves (an invited friend is a friend, so invites team up too). A team
+-- shows as a coloured group in Roblox's player list and as a coloured banner
+-- on each member's giant face badge. Perks can hang off player.Team later.
+local Teams = game:GetService("Teams")
+local TEAM_COLORS = { "Bright blue", "Bright red", "Bright green", "Bright violet", "Bright orange", "Hot pink" }
+
+local function teamBanner(player)
+	local plot = plotOf[player]
+	local face = plot and plot.model.Base:FindFirstChild("OwnerFace")
+	if not face then
+		return
+	end
+	local banner = face:FindFirstChild("Team")
+	local team = player.Team
+	if not team then
+		if banner then
+			banner:Destroy()
+		end
+		return
+	end
+	if not banner then
+		banner = Instance.new("TextLabel")
+		banner.Name = "Team"
+		banner.Size = UDim2.fromScale(1.1, 0.2)
+		banner.Position = UDim2.fromScale(-0.05, -0.26)
+		banner.Font = Enum.Font.FredokaOne
+		banner.TextScaled = true
+		banner.TextColor3 = Color3.new(1, 1, 1)
+		banner.TextStrokeTransparency = 0
+		banner.ZIndex = 4
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.4, 0)
+		round.Parent = banner
+		banner.Parent = face
+	end
+	banner.BackgroundColor3 = team.TeamColor.Color
+	banner.Text = team.Name
+end
+
+function rebuildTeams()
+	local players = Players:GetPlayers()
+	local seen = {}
+	local used = {}
+	for _, start in players do
+		if seen[start] then
+			continue
+		end
+		-- Everyone linked to `start` through friends (friends of friends count).
+		local group, queue = {}, { start }
+		seen[start] = true
+		while #queue > 0 do
+			local current = table.remove(queue)
+			table.insert(group, current)
+			for other in friendsOf[current] or {} do
+				if other.Parent and not seen[other] then
+					seen[other] = true
+					table.insert(queue, other)
+				end
+			end
+		end
+		if #group < 2 then
+			start.Team = nil
+			start.Neutral = true
+			continue
+		end
+		table.sort(group, function(a, b)
+			return a.UserId < b.UserId
+		end)
+		local name = "Team " .. group[1].DisplayName
+		local team = Teams:FindFirstChild(name)
+		if not team then
+			team = Instance.new("Team")
+			team.Name = name
+			team.AutoAssignable = false
+			local plot = plotOf[group[1]]
+			local index = plot and table.find(plots, plot) or 1
+			team.TeamColor = BrickColor.new(TEAM_COLORS[(index - 1) % #TEAM_COLORS + 1])
+			team.Parent = Teams
+		end
+		used[team] = true
+		for _, member in group do
+			member.Neutral = false
+			member.Team = team
+		end
+	end
+	for _, team in Teams:GetChildren() do
+		if team:IsA("Team") and not used[team] then
+			team:Destroy()
+		end
+	end
+	for _, player in players do
+		pcall(teamBanner, player)
+	end
+end
+
 local function forgetFriends(player)
 	friendsOf[player] = nil
 	for _, list in friendsOf do
 		list[player] = nil
 	end
+	task.defer(rebuildTeams)
 end
 
 function PlotService.friendBonus(player)
