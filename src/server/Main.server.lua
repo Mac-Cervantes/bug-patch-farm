@@ -74,6 +74,7 @@ local function snapshot(player)
 		swarm = BugService.view(player),
 		store = StoreService.view(player),
 		guide = GuideService.get(player),
+		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
 	}
 end

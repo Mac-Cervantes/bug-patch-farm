@@ -103,6 +103,24 @@ local function nextGoal()
 	return state.guide and state.guide.text or ""
 end
 
+-- Countdown to the next swarm (weekends) or raid (weekdays).
+local clockOffset = 0
+local function updateSwarmTimer()
+	local swarm = state and state.swarm
+	if not swarm then
+		return
+	end
+	if swarm.active then
+		weekendBanner.Text = swarm.tutorial and "BUGS ARE INVADING!" or "SWARM! Defend your garden!"
+		weekendBanner.TextColor3 = Color3.fromRGB(255, 70, 70)
+		return
+	end
+	local left = math.max(0, (swarm.nextWaveAt or 0) - (os.time() + clockOffset))
+	local what = state.swarmWeekend and "SWARM WEEKEND: next swarm in" or "Next bug raid in"
+	weekendBanner.Text = ("%s %d:%02d"):format(what, left // 60, left % 60)
+	weekendBanner.TextColor3 = left <= 30 and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(255, 190, 90)
+end
+
 -- Seed hotbar -----------------------------------------------------------
 local hotbar = make("Frame", {
 	Size = UDim2.new(1, -20, 0, 76),
@@ -258,7 +276,9 @@ local function render()
 	end
 	coinsLabel.Text = short(state.coins) .. " Coins"
 	bagLabel.Text = ("Bag %d/%d  (%s)"):format(state.backpackCount, state.backpackMax, short(state.backpackValue))
-	weekendBanner.Visible = state.swarmWeekend
+	weekendBanner.Visible = true
+	clockOffset = (state.now or os.time()) - os.time()
+	updateSwarmTimer()
 	goalLabel.Text = nextGoal()
 	renderHotbar()
 	if shop.Visible then
@@ -284,6 +304,9 @@ end)
 
 task.spawn(function()
 	while true do
+		if state then
+			updateSwarmTimer()
+		end
 		if state and shop.Visible then
 			local left = math.max(0, state.shop.restockAt - os.time())
 			restockLabel.Text = ("New seeds in %d:%02d"):format(left // 60, left % 60)

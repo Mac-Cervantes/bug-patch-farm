@@ -11,7 +11,10 @@ Bugs.Types = {
 }
 
 -- Weekend waves
-Bugs.WaveEvery = 30 * 60 -- seconds between waves on Swarm Weekends
+Bugs.WaveEvery = 10 * 60 -- seconds between full swarms on Swarm Weekends
+Bugs.RaidEvery = 20 * 60 -- seconds between small raids on weekdays
+Bugs.RaidScale = 0.5 -- a weekday raid has half the bugs of a weekend swarm
+Bugs.PerfectBonus = 10 -- extra Bug Shells when no plant gets eaten
 Bugs.FirstWaveDelay = 3 * 60 -- after the server starts
 Bugs.WaveLength = 180 -- bugs leave after this long
 Bugs.WaveHpScale = 4 -- weekend bugs are tougher than tutorial bugs

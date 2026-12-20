@@ -20,7 +20,7 @@ local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local BugService = {}
 
 local rng = Random.new()
-local DataService, PlotService, PetService, onChanged, notify, announce
+local DataService, PlotService, PetService, onChanged, notify, announce, track
 local folder
 
 -- [Player] = { bugs = {}, tutorial = bool, eaten = n, shells = n, paused = bool,
@@ -68,6 +68,13 @@ local function endWave(player, message)
 		bug.part:Destroy()
 	end
 	waves[player] = nil
+	if not wave.tutorial and wave.eaten == 0 and wave.shells > 0 then
+		local data = DataService.get(player)
+		if data then
+			data.bugShells = (data.bugShells or 0) + Bugs.PerfectBonus
+			notify(player, ("Perfect defense! No plants eaten. +%d bonus Bug Shells."):format(Bugs.PerfectBonus), Color3.fromRGB(255, 215, 0))
+		end
+	end
 	local names = {}
 	for helper, kills in wave.helpers do
 		if helper.Parent then
@@ -108,6 +115,10 @@ local function killBug(player, wave, bug, by)
 	end
 	table.remove(wave.bugs, index)
 	bug.part:Destroy()
+	local credit = (by and by.Parent) and by or player
+	if not wave.tutorial then
+		track(credit, "bugs", 1)
+	end
 	if not wave.tutorial then
 		local data = DataService.get(player)
 		if data then
@@ -281,7 +292,7 @@ function BugService.startTutorial(player)
 end
 
 -- Weekend waves ------------------------------------------------------------
-local function startWeekendWave(player)
+local function startWeekendWave(player, scale)
 	local data = DataService.get(player)
 	if not data or not data.tutorialDone then
 		return
@@ -291,11 +302,11 @@ local function startWeekendWave(player)
 		return
 	end
 	for kind, count in Bugs.Wave do
-		for _ = 1, count do
+		for _ = 1, math.ceil(count * (scale or 1)) do
 			spawnBug(player, wave, kind)
 		end
 	end
-	notify(player, "A bug swarm is attacking your garden! Swat them and let your pets fight!", Color3.fromRGB(255, 90, 90), true)
+	notify(player, (scale and "A bug raid" or "A bug SWARM") .. " is attacking your garden! Tap the bugs and let your pets fight!", Color3.fromRGB(255, 90, 90), true)
 	onChanged(player)
 	task.delay(Bugs.WaveLength, function()
 		if waves[player] == wave then
@@ -396,7 +407,7 @@ function BugService.view(player)
 		active = wave ~= nil,
 		tutorial = wave ~= nil and wave.tutorial or false,
 		meteors = data and data.meteors or 0,
-		nextWaveAt = GameConfig.isSwarmWeekend(os.time()) and nextWaveAt or nil,
+		nextWaveAt = nextWaveAt,
 	}
 end
 
@@ -579,6 +590,7 @@ function BugService.start(deps, plotService, petService)
 	onChanged = deps.onChanged
 	notify = deps.notify
 	announce = deps.announce
+	track = deps.track
 	PlotService = plotService
 	PetService = petService
 
@@ -601,12 +613,12 @@ function BugService.start(deps, plotService, petService)
 	task.spawn(function()
 		while true do
 			task.wait(math.max(1, nextWaveAt - os.time()))
-			nextWaveAt = os.time() + Bugs.WaveEvery
-			if GameConfig.isSwarmWeekend(os.time()) then
-				announce("SWARM INCOMING! Defend your gardens!", Color3.fromRGB(255, 90, 90))
-				for _, player in Players:GetPlayers() do
-					startWeekendWave(player)
-				end
+			local weekend = GameConfig.isSwarmWeekend(os.time())
+			nextWaveAt = os.time() + (weekend and Bugs.WaveEvery or Bugs.RaidEvery)
+			announce(weekend and "SWARM INCOMING! Defend your gardens!" or "Bug raid incoming! Defend your gardens!", Color3.fromRGB(255, 90, 90))
+			for _, player in Players:GetPlayers() do
+				startWeekendWave(player, (not weekend) and Bugs.RaidScale or nil)
+				onChanged(player)
 			end
 		end
 	end)
