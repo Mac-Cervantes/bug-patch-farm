@@ -4,8 +4,9 @@
 -- stays, the tougher the wolves get. Pets fight the wolves. If the wolves
 -- win, the player respawns and cannot forage again for a while.
 --
--- A lost run costs nothing that was already earned: seeds picked up are kept,
--- and pets, Coins and crops are never touched.
+-- Seeds are carried until the player walks home. If the wolves win, the
+-- player keeps the Common seeds and one better seed type from that run and
+-- drops the rest. Pets, Coins, crops and banked seeds are never touched.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -182,12 +183,41 @@ local function zap(from, to, color)
 	Debris:AddItem(beam, 0.15)
 end
 
+-- Moves a run's seeds into the player's inventory. After a defeat only the
+-- Common seeds and one better seed type (the rarest one found) are kept.
+local function bank(player, run, defeated)
+	local data = DataService.get(player)
+	if not data or not next(run.haul) then
+		return 0, 0
+	end
+	local keepType, keepRank = nil, 1
+	for name in run.haul do
+		local rank = table.find(Seeds.Rarities, Seeds.ByName[name].rarity) or 1
+		if rank > keepRank then
+			keepType, keepRank = name, rank
+		end
+	end
+	local kept, lost = 0, 0
+	for name, amount in run.haul do
+		if not defeated or Seeds.ByName[name].rarity == "Common" or name == keepType then
+			data.seeds[name] = (data.seeds[name] or 0) + amount
+			kept += amount
+		else
+			lost += amount
+		end
+	end
+	run.haul = {}
+	onChanged(player)
+	return kept, lost
+end
+
 local function endRun(player)
 	local run = runs[player]
 	if not run then
 		return
 	end
 	runs[player] = nil
+	bank(player, run, false) -- anything still carried (for example on leaving the game) is kept
 	for _, wolf in run.wolves do
 		wolf.part:Destroy()
 	end
@@ -235,7 +265,8 @@ local function tick(dt)
 		if run and (humanoid ~= run.humanoid or humanoid.Health <= 0) then
 			if run.hunted then
 				data.forageUntil = now + W.Cooldown
-				notify(player, ("The wolves got you! You can forage again in %s."):format(clock(W.Cooldown)), Color3.fromRGB(255, 110, 90), true)
+				local kept, lost = bank(player, run, true)
+				notify(player, ("The wolves got you! Kept %d seeds, dropped %d. Forage again in %s."):format(kept, lost, clock(W.Cooldown)), Color3.fromRGB(255, 110, 90), true)
 			end
 			endRun(player)
 			continue
@@ -244,15 +275,16 @@ local function tick(dt)
 		local inWilds = distance > W.Inner and humanoid.Health > 0
 		if not inWilds then
 			if run then
-				if run.time > 5 then
-					notify(player, "Safe! You made it back from the Wilds.", Color3.fromRGB(120, 255, 140))
+				local kept = bank(player, run, false)
+				if kept > 0 then
+					notify(player, ("Safe! You brought home %d seeds."):format(kept), Color3.fromRGB(120, 255, 140), true)
 				end
 				endRun(player)
 			end
 			continue
 		end
 		if not run then
-			run = { time = 0, wolves = {}, nextWolf = W.FirstWolf, humanoid = humanoid, hunted = false }
+			run = { time = 0, wolves = {}, nextWolf = W.FirstWolf, humanoid = humanoid, hunted = false, haul = {}, carried = 0 }
 			runs[player] = run
 		end
 		meter(player, run, root)
@@ -270,11 +302,11 @@ local function tick(dt)
 		end
 		if not run.told then
 			run.told = true
-			notify(player, "THE WILDS! Grab the glowing seeds. Wolves get tougher the longer you stay.", Color3.fromRGB(255, 200, 90), true)
+			notify(player, "THE WILDS! Grab glowing seeds, then walk home to keep them. Wolves get tougher the longer you stay.", Color3.fromRGB(255, 200, 90), true)
 		end
 		run.time += dt
 		local danger = level(run)
-		run.label.Text = ("WILDS  Danger %d"):format(danger)
+		run.label.Text = ("Danger %d   Seeds %d"):format(danger, run.carried)
 		run.label.TextColor3 = Color3.fromRGB(120, 255, 140):Lerp(Color3.fromRGB(255, 50, 50), math.min(danger - 1, 6) / 6)
 
 		-- Pick up seeds by walking into them.
@@ -283,10 +315,11 @@ local function tick(dt)
 			if (pickup.position - root.Position).Magnitude < 5 then
 				table.remove(pickups, i)
 				pickup.part:Destroy()
-				data.seeds[pickup.seed] = (data.seeds[pickup.seed] or 0) + 1
+				-- Carried, not banked: it only counts once you walk home.
+				run.haul[pickup.seed] = (run.haul[pickup.seed] or 0) + 1
+				run.carried += 1
 				local info = Seeds.ByName[pickup.seed]
-				notify(player, ("Found a %s seed!"):format(pickup.seed), Seeds.RarityColors[info.rarity])
-				onChanged(player)
+				notify(player, ("Found a %s seed! Walk home to keep it."):format(pickup.seed), Seeds.RarityColors[info.rarity])
 				task.delay(W.SeedRespawn, spawnPickup)
 			end
 		end
