@@ -61,7 +61,8 @@ local function nextStep(player, data)
 	elseif bag > 0 then
 		return { text = "Follow the arrow to the Market and tap Sell to get Coins.", target = market }
 	elseif tiles.growing then
-		return { text = "Your plants are growing. Wait for the sparkles, then harvest!", target = tiles.growing }
+		-- Nothing to tap yet, so no arrow: it only ever points at something you can use.
+		return { text = "Your plants are growing. Wait for the sparkles, then harvest!" }
 	elseif pets > 0 and data.coins >= 10000 and next(data.powerIndex or {}) == nil then
 		return { text = "Give your pet a Power! Follow the arrow to the Power Capsule.", target = eggPosition("Power Capsule") }
 	end
