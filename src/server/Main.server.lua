@@ -184,6 +184,11 @@ SetPower.OnServerEvent:Connect(function(player, petId, powerName)
 	PetService.setPower(player, petId, powerName)
 end)
 
+-- The Pet Shop counter opens the starter egg, so new players have one obvious place to go.
+world.petPrompt.Triggered:Connect(function(player)
+	OpenEgg:FireClient(player, require(ReplicatedStorage.Shared.Pets).Eggs[1].name)
+end)
+
 world.shopPrompt.Triggered:Connect(function(player)
 	OpenShop:FireClient(player)
 	onChanged(player)

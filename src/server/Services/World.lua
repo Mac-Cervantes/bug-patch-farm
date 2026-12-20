@@ -193,21 +193,25 @@ function World.build()
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(8, 1, 8)
-		spawn.Position = Vector3.new(0, 0.5, 20)
+		spawn.Position = Vector3.new(0, 0.5, 58)
 		spawn.Transparency = 0.5
 		spawn.Neutral = true
 		spawn.Parent = workspace
 	end
 
 	-- Town plaza in the middle of the map.
-	part({ Name = "Plaza", Size = Vector3.new(76, 0.2, 44), Position = Vector3.new(0, 0.1, 6), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
+	part({ Name = "Plaza", Size = Vector3.new(80, 0.2, 64), Position = Vector3.new(0, 0.1, 22), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
 	local rgb = Color3.fromRGB
-	local shopPrompt = stand("SeedShop", Vector3.new(-18, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
+	local shopPrompt = stand("SeedShop", Vector3.new(-25, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
 		{ rgb(255, 140, 0), rgb(120, 220, 90), rgb(250, 220, 70), rgb(230, 50, 40), rgb(255, 120, 20) })
-	local marketPrompt = stand("Market", Vector3.new(18, 0, 0), rgb(220, 160, 60), "Market", "Sell all crops", "Trader Tilly",
+	local marketPrompt = stand("Market", Vector3.new(25, 0, 0), rgb(220, 160, 60), "Market", "Sell all crops", "Trader Tilly",
 		{ rgb(255, 215, 0), rgb(255, 215, 0), rgb(200, 200, 210), rgb(255, 215, 0), rgb(205, 127, 50) })
 
-	-- Egg pedestals, one per egg in Pets.Eggs.
+	-- The Pet Shop sits in the middle, between the Seed Shop and the Market.
+	local petPrompt = stand("PetShop", Vector3.new(0, 0, 0), rgb(170, 90, 220), "Pet Shop", "Hatch a pet", "Keeper Pip",
+		{ rgb(140, 220, 120), rgb(120, 200, 255), rgb(255, 200, 60) })
+
+	-- Eggs and capsules line both sides of the aisle leading up to the Pet Shop.
 	local Shared = game:GetService("ReplicatedStorage").Shared
 	local Pets = require(Shared.Pets)
 	local Powers = require(Shared.Powers)
@@ -216,23 +220,20 @@ function World.build()
 	eggsModel.Name = "Eggs"
 	local openables = {}
 	for _, egg in Pets.Eggs do
-		table.insert(openables, { item = egg, z = -30 })
+		table.insert(openables, { item = egg })
 	end
 	for _, c in Powers.Capsules do
-		table.insert(openables, { item = c, z = -52, capsule = true })
+		table.insert(openables, { item = c, capsule = true })
 	end
-	local rowCounts = {}
-	for _, o in openables do
-		rowCounts[o.z] = (rowCounts[o.z] or 0) + 1
-	end
-	local rowIndex = {}
-	for _, o in openables do
-		rowIndex[o.z] = (rowIndex[o.z] or 0) + 1
+	for i, o in openables do
 		local egg = o.item
-		local x = (rowIndex[o.z] - (rowCounts[o.z] + 1) / 2) * 13
+		-- Cheapest eggs are nearest the shop counter; odd ones left, even ones right.
+		local x = (i % 2 == 1) and -9 or 9
+		local z = 13 + ((i - 1) // 2) * 7
+		o.z = z
 		local pedestal = part({
 			Name = egg.name,
-			Size = Vector3.new(6, 3, 6),
+			Size = Vector3.new(5, 3, 5),
 			Position = Vector3.new(x, 1.5, o.z),
 			Color = Color3.fromRGB(230, 225, 210),
 			Material = Enum.Material.Marble,
@@ -249,7 +250,7 @@ function World.build()
 		})
 		eggPart.Parent = eggsModel
 		local cost = egg.currency == "Coins" and (egg.cost .. " Coins") or (egg.cost .. " Bug Shells")
-		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5, 9, 2.6, 45)
+		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.2, 6.5, 2, 32)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = o.capsule and "See odds and open" or "See odds and hatch"
 		prompt.ObjectText = egg.name
@@ -265,7 +266,7 @@ function World.build()
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, plotsFolder = plots, eggPrompts = eggPrompts }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, plotsFolder = plots, eggPrompts = eggPrompts }
 end
 
 return World

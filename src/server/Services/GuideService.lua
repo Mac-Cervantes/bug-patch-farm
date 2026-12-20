@@ -14,7 +14,8 @@ end
 local function eggPosition(name)
 	local eggs = workspace:FindFirstChild("Eggs")
 	local pedestal = eggs and eggs:FindFirstChild(name)
-	return pedestal and (pedestal.Position + Vector3.new(0, 0, 5))
+	-- Stand in the aisle beside the pedestal (the aisle runs along x = 0).
+	return pedestal and Vector3.new(pedestal.Position.X * 0.45, pedestal.Position.Y, pedestal.Position.Z)
 end
 
 local function seedCount(data)
