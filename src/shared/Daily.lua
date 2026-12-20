@@ -41,7 +41,8 @@ Daily.AllQuestsBonus = { label = "Free Power Capsule", capsule = "Power Capsule"
 Daily.WeatherEvery = 15 * 60
 Daily.WeatherLength = 4 * 60
 Daily.Weathers = {
-	{ name = "Rain", chance = 45, text = "Rain! Big crops are 3x more likely.", color = Color3.fromRGB(110, 160, 255), mutationBoost = { Big = 3 } },
+	{ name = "Blizzard", chance = 12, text = "Blizzard! Frozen crops are 8x more likely.", color = Color3.fromRGB(170, 225, 255), mutationBoost = { Frozen = 8 } },
+	{ name = "Rain", chance = 33, text = "Rain! Big crops are 3x more likely.", color = Color3.fromRGB(110, 160, 255), mutationBoost = { Big = 3 } },
 	{ name = "Thunderstorm", chance = 30, text = "Thunderstorm! Shocked crops are 5x more likely.", color = Color3.fromRGB(120, 200, 255), mutationBoost = { Shocked = 5 } },
 	{ name = "Golden Hour", chance = 20, text = "Golden Hour! Golden crops are 3x more likely.", color = Color3.fromRGB(255, 200, 60), mutationBoost = { Golden = 3 } },
 	{ name = "Rainbow", chance = 5, text = "RAINBOW! Rainbow crops are 10x more likely!", color = Color3.fromRGB(255, 120, 230), mutationBoost = { Rainbow = 10 } },

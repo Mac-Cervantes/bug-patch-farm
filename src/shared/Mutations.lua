@@ -1,5 +1,6 @@
 --!strict
--- Harvest mutations. Each one rolls independently on every harvest, and their
+-- Crop mutations. Each one rolls independently when a crop finishes growing
+-- (so you can see it glowing in the garden before you pick it), and their
 -- multipliers stack (Golden + Rainbow = x20 * x50). Harvest mutations are earned
 -- by playing, so they are not paid random items under Roblox policy.
 
@@ -18,7 +19,10 @@ Mutations.List = {
 	{ name = "Shocked", chance = 0.02, multiplier = 5, color = Color3.fromRGB(120, 200, 255) },
 	{ name = "Golden", chance = 0.01, multiplier = 20, color = Color3.fromRGB(255, 215, 0) },
 	{ name = "Crystal", chance = 0.005, multiplier = 15, color = Color3.fromRGB(180, 240, 255), swarmOnly = true },
+	{ name = "Frozen", chance = 0.004, multiplier = 10, color = Color3.fromRGB(150, 220, 255) },
 	{ name = "Rainbow", chance = 0.001, multiplier = 50, color = Color3.fromRGB(255, 100, 255) },
+	-- A house-sized crop. Everyone on the server hears about it.
+	{ name = "Giant", chance = 0.003, multiplier = 100, color = Color3.fromRGB(255, 150, 60) },
 } :: { MutationInfo }
 
 Mutations.ByName = {} :: { [string]: MutationInfo }
@@ -45,6 +49,18 @@ function Mutations.roll(rng: Random, isSwarmWeekend: boolean, bonus: { [string]:
 		end
 	end
 	return got, total
+end
+
+-- Combined sell multiplier for a list of mutation names.
+function Mutations.multiplier(names: { string }): number
+	local total = 1
+	for _, name in names do
+		local m = Mutations.ByName[name]
+		if m then
+			total *= m.multiplier
+		end
+	end
+	return total
 end
 
 return Mutations

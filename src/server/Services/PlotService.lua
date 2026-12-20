@@ -1,6 +1,7 @@
 -- Garden plots: assigns one plot per player, handles planting, growing
 -- (including offline growth, since timers use os.time()) and harvesting.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -124,6 +125,9 @@ local function updateVisual(entry, tileData, now)
 	end
 	-- Grows from a sprout to full size. Only rescale when it visibly changed.
 	local scale = math.floor((0.25 + progress * 0.75) * 40 + 0.5) / 40
+	if tileData.mutations and table.find(tileData.mutations, "Giant") then
+		scale = 5
+	end
 	if plant:GetAttribute("Scale") ~= scale then
 		plant:SetAttribute("Scale", scale)
 		plant:ScaleTo(scale)
@@ -131,12 +135,59 @@ local function updateVisual(entry, tileData, now)
 	end
 
 	local timer = plant.Root.Timer.Text
+	-- Mutations are rolled the moment the crop is ripe, so they show in the
+	-- garden: a coloured glow, and Giant crops swell to the size of a house.
+	if progress >= 1 and not tileData.mutations and entry.owner then
+		local luck = table.clone(PlotService.getBoosts(entry.owner).luck)
+		for name, mult in PlotService.weatherBoost() or {} do
+			luck[name] = (luck[name] or 1) * mult
+		end
+		tileData.mutations = (Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck))
+		if table.find(tileData.mutations, "Giant") then
+			announce(("A GIANT %s is growing in %s's garden!"):format(tileData.seed, entry.owner.DisplayName), Mutations.ByName.Giant.color)
+		end
+	end
+	local mutated = tileData.mutations and #tileData.mutations > 0
+	if mutated and not plant.Root:FindFirstChild("Mutation") then
+		local best = Mutations.ByName[tileData.mutations[#tileData.mutations]]
+		for _, name in tileData.mutations do
+			if Mutations.ByName[name].multiplier > best.multiplier then
+				best = Mutations.ByName[name]
+			end
+		end
+		local glow = Instance.new("PointLight")
+		glow.Name = "Mutation"
+		glow.Color = best.color
+		glow.Brightness = 2.5
+		glow.Range = 12
+		glow.Parent = plant.Root
+		local shimmer = Instance.new("ParticleEmitter")
+		shimmer.Color = ColorSequence.new(best.color)
+		shimmer.LightEmission = 1
+		shimmer.Rate = 14
+		shimmer.Lifetime = NumberRange.new(0.8, 1.4)
+		shimmer.Speed = NumberRange.new(1, 3)
+		shimmer.SpreadAngle = Vector2.new(180, 180)
+		shimmer.Size = NumberSequence.new(0.5, 0)
+		shimmer.Parent = plant.Root
+		local highlight = Instance.new("Highlight")
+		highlight.FillColor = best.color
+		highlight.FillTransparency = 0.45
+		highlight.OutlineColor = best.color
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.Parent = plant
+		if table.find(tileData.mutations, "Giant") then
+			plant:SetAttribute("Scale", 5)
+			plant:ScaleTo(5)
+			plant.Root.Timer.StudsOffset = Vector3.new(0, 34, 0)
+		end
+	end
 	if progress >= 1 then
 		if entry.prompt.ActionText ~= "Harvest" and entry.owner then
 			onChanged(entry.owner)
 		end
-		timer.Text = tileData.seed .. "  Ready!"
-		timer.TextColor3 = Color3.fromRGB(120, 255, 120)
+		timer.Text = (mutated and (table.concat(tileData.mutations, " ") .. " ") or "") .. tileData.seed .. "  Ready!"
+		timer.TextColor3 = mutated and Mutations.ByName[tileData.mutations[1]].color or Color3.fromRGB(120, 255, 120)
 		entry.prompt.ActionText = "Harvest"
 		-- Ripe plants get sparkles, not a blinding glow.
 		if not plant.Root:FindFirstChild("Ripe") then
@@ -245,12 +296,16 @@ local function harvest(player, data, entry, tileData)
 	end
 
 	local size = GameConfig.SizeMin + rng:NextNumber() * (GameConfig.SizeMax - GameConfig.SizeMin)
-	-- Pet luck and weather boosts multiply together.
-	local luck = table.clone(PlotService.getBoosts(player).luck)
-	for name, mult in PlotService.weatherBoost() or {} do
-		luck[name] = (luck[name] or 1) * mult
+	-- Normally rolled already, when the crop ripened (see updateVisual).
+	local mutations = tileData.mutations
+	if not mutations then
+		local luck = table.clone(PlotService.getBoosts(player).luck)
+		for name, mult in PlotService.weatherBoost() or {} do
+			luck[name] = (luck[name] or 1) * mult
+		end
+		mutations = (Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck))
 	end
-	local mutations, multiplier = Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck)
+	local multiplier = Mutations.multiplier(mutations)
 	local value = math.floor(info.sellValue * size * multiplier)
 	table.insert(data.backpack, {
 		seed = tileData.seed,
@@ -361,15 +416,180 @@ function PlotService.sellAll(player)
 	for _, crop in data.backpack do
 		total += crop.value
 	end
-	-- Pet Abilities like Coin Sniffer raise the sale price.
+	-- Pet Abilities like Coin Sniffer raise the sale price. So do Prestige
+	-- levels and having Roblox friends on the server.
 	local bonus = PlotService.getBoosts(player).sell or 0
-	total = math.floor(total * (1 + bonus))
+	local prestige = (data.prestige or 0) * GameConfig.PrestigeCoinBonus
+	local friends = PlotService.friendBonus(player)
+	total = math.floor(total * (1 + bonus) * (1 + prestige) * (1 + friends))
 	data.coins += total
 	data.stats.earned += total
 	table.clear(data.backpack)
 	track(player, "sell", total)
 	onChanged(player)
-	notify(player, ("Sold for %s Coins!"):format(total), Color3.fromRGB(255, 215, 0))
+	local extras = {}
+	if prestige > 0 then
+		table.insert(extras, ("+%d%% Prestige"):format(prestige * 100))
+	end
+	if friends > 0 then
+		table.insert(extras, ("+%d%% friends"):format(math.floor(friends * 100 + 0.5)))
+	end
+	notify(player, ("Sold for %s Coins!%s"):format(total, #extras > 0 and ("  (" .. table.concat(extras, ", ") .. ")") or ""), Color3.fromRGB(255, 215, 0))
+end
+
+-- Friend bonus ---------------------------------------------------------------
+-- Looked up once per pair of players (it is a web call) and remembered.
+local friendsOf = {} -- [Player] = { [Player] = true }
+
+local function refreshFriends(player)
+	friendsOf[player] = friendsOf[player] or {}
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			task.spawn(function()
+				local ok, isFriend = pcall(function()
+					return player:IsFriendsWith(other.UserId)
+				end)
+				if ok and isFriend and player.Parent and other.Parent then
+					local first = not friendsOf[player][other]
+					friendsOf[player][other] = true
+					friendsOf[other] = friendsOf[other] or {}
+					friendsOf[other][player] = true
+					if first then
+						local text = ("Friend bonus! +%d%% Coins while %s is here.")
+						notify(player, text:format(GameConfig.FriendBonus * 100, other.DisplayName), Color3.fromRGB(120, 255, 160))
+						notify(other, text:format(GameConfig.FriendBonus * 100, player.DisplayName), Color3.fromRGB(120, 255, 160))
+					end
+				end
+			end)
+		end
+	end
+end
+
+local function forgetFriends(player)
+	friendsOf[player] = nil
+	for _, list in friendsOf do
+		list[player] = nil
+	end
+end
+
+function PlotService.friendBonus(player)
+	local count = 0
+	for other in friendsOf[player] or {} do
+		if other.Parent then
+			count += 1
+		end
+	end
+	return math.min(GameConfig.FriendBonusMax, count * GameConfig.FriendBonus)
+end
+
+-- Prestige --------------------------------------------------------------------
+-- An emblem on the corner of the giant face badge: a coloured diamond with
+-- the Prestige level on it. Original art, built from plain UI shapes.
+local function updateEmblem(player)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	local face = plot and plot.model.Base:FindFirstChild("OwnerFace")
+	if not face or not data then
+		return
+	end
+	local old = face:FindFirstChild("Prestige")
+	if old then
+		old:Destroy()
+	end
+	local level = data.prestige or 0
+	if level < 1 then
+		return
+	end
+	local color = GameConfig.PrestigeColors[math.min(level, #GameConfig.PrestigeColors)]
+	local holder = Instance.new("Frame")
+	holder.Name = "Prestige"
+	holder.Size = UDim2.fromScale(0.42, 0.42)
+	holder.Position = UDim2.fromScale(0.66, 0.66)
+	holder.BackgroundTransparency = 1
+	holder.ZIndex = 3
+	local wings = Instance.new("Frame") -- a wide bar behind the diamond, like wings
+	wings.Size = UDim2.fromScale(1.25, 0.26)
+	wings.AnchorPoint = Vector2.new(0.5, 0.5)
+	wings.Position = UDim2.fromScale(0.5, 0.5)
+	wings.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.35)
+	wings.BorderSizePixel = 0
+	wings.ZIndex = 3
+	local wingRound = Instance.new("UICorner")
+	wingRound.CornerRadius = UDim.new(0.5, 0)
+	wingRound.Parent = wings
+	wings.Parent = holder
+	local diamond = Instance.new("Frame")
+	diamond.Size = UDim2.fromScale(0.7, 0.7)
+	diamond.AnchorPoint = Vector2.new(0.5, 0.5)
+	diamond.Position = UDim2.fromScale(0.5, 0.5)
+	diamond.Rotation = 45
+	diamond.BackgroundColor3 = color
+	diamond.BorderSizePixel = 0
+	diamond.ZIndex = 4
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 4
+	edge.Color = Color3.new(1, 1, 1)
+	edge.Parent = diamond
+	local shine = Instance.new("UIGradient")
+	shine.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150))
+	shine.Rotation = 45
+	shine.Parent = diamond
+	diamond.Parent = holder
+	local number = Instance.new("TextLabel")
+	number.Size = UDim2.fromScale(0.6, 0.6)
+	number.AnchorPoint = Vector2.new(0.5, 0.5)
+	number.Position = UDim2.fromScale(0.5, 0.5)
+	number.BackgroundTransparency = 1
+	number.Font = Enum.Font.FredokaOne
+	number.TextScaled = true
+	number.TextColor3 = Color3.new(1, 1, 1)
+	number.TextStrokeTransparency = 0
+	number.Text = tostring(level)
+	number.ZIndex = 5
+	number.Parent = holder
+	holder.Parent = face
+	plot.sign.Text.Text = ("%s's Garden\nPrestige %d (%s)"):format(player.DisplayName, level, GameConfig.PrestigeNames[math.min(level, #GameConfig.PrestigeNames)])
+end
+
+local prestigeAsked = {}
+function PlotService.prestige(player)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	if not plot or not data then
+		return
+	end
+	local level = data.prestige or 0
+	if level >= GameConfig.PrestigeMax then
+		notify(player, "You are at the top Prestige. Amazing!", Color3.fromRGB(255, 215, 0))
+		return
+	end
+	if (data.soil or 1) < #plot.tiles then
+		notify(player, ("Unlock all %d soil tiles to Prestige. You have %d."):format(#plot.tiles, data.soil or 1), Color3.fromRGB(255, 200, 120), true)
+		return
+	end
+	-- Ask twice, because Prestige resets Coins and soil.
+	if os.clock() - (prestigeAsked[player] or -100) > 12 then
+		prestigeAsked[player] = os.clock()
+		notify(player, ("PRESTIGE %d? Your Coins and soil start over. You KEEP pets and seeds, and earn +%d%% Coins forever. Tap again to confirm."):format(level + 1, GameConfig.PrestigeCoinBonus * 100), Color3.fromRGB(255, 215, 0), true)
+		return
+	end
+	prestigeAsked[player] = nil
+	data.prestige = level + 1
+	data.coins = GameConfig.StartingCoins
+	data.soil = GameConfig.StartingSoil
+	for key in data.tiles do
+		if (tonumber(key) or 0) > data.soil then
+			data.tiles[key] = nil
+		end
+	end
+	if not next(data.seeds) then
+		data.seeds = table.clone(GameConfig.StartingSeeds) -- never start over with nothing to plant
+	end
+	PlotService.refreshPlot(plot)
+	updateEmblem(player)
+	onChanged(player)
+	local name = GameConfig.PrestigeNames[math.min(level + 1, #GameConfig.PrestigeNames)]
+	announce(("%s reached PRESTIGE %d (%s)!"):format(player.DisplayName, level + 1, name), GameConfig.PrestigeColors[math.min(level + 1, #GameConfig.PrestigeColors)])
 end
 
 -- For the guide arrow: one ripe tile, one empty tile, and the plant that
@@ -461,6 +681,9 @@ function PlotService.eatTile(player, index)
 	if not plot or not tileData then
 		return nil
 	end
+	if tileData.mutations and table.find(tileData.mutations, "Giant") then
+		return nil -- attackers cannot eat a Giant crop
+	end
 	data.tiles[tostring(index)] = nil
 	clearVisual(plot.tiles[index])
 	onChanged(player)
@@ -501,6 +724,8 @@ function PlotService.assign(player)
 			image.Parent = face
 			face.Parent = plot.model.Base
 			PlotService.refreshPlot(plot)
+			updateEmblem(player)
+			refreshFriends(player)
 			return plot
 		end
 	end
@@ -543,6 +768,8 @@ function PlotService.release(player)
 	end
 	plot.owner = nil
 	plotOf[player] = nil
+	forgetFriends(player)
+	prestigeAsked[player] = nil
 	plot.sign.Text.Text = "Empty plot"
 	local face = plot.model.Base:FindFirstChild("OwnerFace")
 	if face then
@@ -568,6 +795,29 @@ function PlotService.start(deps, plotsFolder)
 	notify = deps.notify
 	announce = deps.announce
 	track = deps.track
+
+	-- Prestige statue, in the plaza between the pet vendors.
+	local pedestal = World.part({ Name = "PrestigeStatue", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 5, 5), CFrame = CFrame.new(0, 1.7, -6) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(90, 90, 105), Material = Enum.Material.Marble })
+	pedestal.Parent = workspace
+	local gem = World.part({ Name = "Gem", Size = Vector3.new(2.6, 2.6, 2.6), CFrame = CFrame.new(0, 5.4, -6) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, CanCollide = false })
+	gem.Parent = pedestal
+	World.label(gem, "PRESTIGE", Color3.fromRGB(255, 215, 0), 3, 10, 2.2, 90)
+	local prestigePrompt = Instance.new("ProximityPrompt")
+	prestigePrompt.ActionText = "Prestige"
+	prestigePrompt.ObjectText = "Start over, earn more"
+	prestigePrompt.HoldDuration = 0.5
+	prestigePrompt.MaxActivationDistance = 12
+	prestigePrompt.RequiresLineOfSight = false
+	prestigePrompt.Parent = gem
+	prestigePrompt.Triggered:Connect(function(player)
+		PlotService.prestige(player)
+	end)
+	task.spawn(function()
+		while true do
+			gem.CFrame = gem.CFrame * CFrame.Angles(0, math.rad(3), 0)
+			task.wait(0.05)
+		end
+	end)
 
 	local radius = 75
 	for i = 1, GameConfig.PlotCount do

@@ -14,6 +14,21 @@ local GameConfig = {
 	StartingSoil = 1,
 	SoilCosts = { 0, 100, 500, 2500, 10000, 40000, 150000, 500000, 1500000, 5000000, 15000000, 50000000 },
 
+	-- Prestige: once every soil tile is unlocked, a player can start over
+	-- (Coins and soil reset, pets and seeds stay) for a permanent Coin bonus
+	-- and an emblem on the giant face badge over their garden.
+	PrestigeMax = 10,
+	PrestigeCoinBonus = 0.5, -- +50% sale price per Prestige level
+	PrestigeNames = { "Bronze", "Silver", "Gold", "Diamond", "Ruby", "Emerald", "Amethyst", "Star", "Legend", "Master" },
+	PrestigeColors = {
+		Color3.fromRGB(190, 120, 60), Color3.fromRGB(200, 205, 215), Color3.fromRGB(255, 200, 40), Color3.fromRGB(120, 220, 255), Color3.fromRGB(235, 50, 70),
+		Color3.fromRGB(50, 205, 110), Color3.fromRGB(175, 90, 255), Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 120, 30), Color3.fromRGB(255, 60, 200),
+	},
+
+	-- Friend bonus: extra Coins when selling while Roblox friends are on the server.
+	FriendBonus = 0.10, -- per friend
+	FriendBonusMax = 0.50,
+
 	RestockSeconds = 300, -- Seed Shop restock interval
 	AutosaveSeconds = 60,
 
