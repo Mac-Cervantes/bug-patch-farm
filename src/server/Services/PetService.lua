@@ -469,10 +469,14 @@ function PetService.view(player)
 	end
 	local boosts = PetService.getBoosts(player)
 	local shopItems = {}
+	-- Every egg is listed. Ones that did not roll into this restock show as sold out.
 	for _, egg in Pets.Eggs do
-		if eggStock[egg.name] then
-			table.insert(shopItems, { name = egg.name, left = (eggLeft[player] and eggLeft[player][egg.name]) or 0 })
-		end
+		local inStock = eggStock[egg.name] ~= nil
+		table.insert(shopItems, {
+			name = egg.name,
+			inStock = inStock,
+			left = inStock and (eggLeft[player] and eggLeft[player][egg.name]) or 0,
+		})
 	end
 	return {
 		shop = { items = shopItems, restockAt = eggRestockAt },

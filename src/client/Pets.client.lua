@@ -221,10 +221,20 @@ local function shopRow(order, item, isCapsule, left)
 		Parent = row,
 	}, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 	text({ Size = UDim2.new(1, -190, 0, 28), Position = UDim2.fromOffset(66, 6), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	-- Rarity tag in its colour, then stock.
+	local tier = not isCapsule and Pets.EggTier[item.name] or nil
+	local tierColor = tier and Seeds.RarityColors[tier] or Color3.fromRGB(230, 210, 180)
+	if tier then
+		make("UIStroke", { Thickness = 2, Color = tierColor, Transparency = soldOut and 0.5 or 0, Parent = row })
+		text({ Size = UDim2.fromOffset(92, 20), Position = UDim2.fromOffset(66, 36), Text = tier, TextColor3 = tierColor, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	end
 	local sub = isCapsule and "Gives your pet a Power" or (soldOut and "SOLD OUT" or ("%d left"):format(left or 0))
+	if soldOut and item.weekendOnly and not (state and state.swarmWeekend) then
+		sub = "WEEKENDS ONLY"
+	end
 	text({
-		Size = UDim2.new(1, -190, 0, 20),
-		Position = UDim2.fromOffset(66, 36),
+		Size = tier and UDim2.new(1, -286, 0, 20) or UDim2.new(1, -190, 0, 20),
+		Position = UDim2.fromOffset(tier and 162 or 66, 36),
 		Text = sub,
 		TextColor3 = soldOut and Color3.fromRGB(255, 120, 120) or Color3.fromRGB(230, 210, 180),
 		TextXAlignment = Enum.TextXAlignment.Left,

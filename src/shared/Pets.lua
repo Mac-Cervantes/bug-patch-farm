@@ -171,6 +171,19 @@ Pets.Stock = {
 	["Queen's Egg"] = { 1, 2, 3 }, -- Swarm Weekends only
 } :: { [string]: { number } }
 
+-- Shown on each egg in the shop menu, so players can see the rare ones exist
+-- even when they are not in stock.
+Pets.EggTier = {
+	["Garden Egg"] = "Common",
+	["Farm Egg"] = "Uncommon",
+	["Forest Egg"] = "Rare",
+	["Bug Hunter Egg"] = "Rare",
+	["Jungle Egg"] = "Epic",
+	["Arctic Egg"] = "Legendary",
+	["Mythic Egg"] = "Mythic",
+	["Queen's Egg"] = "Mythic",
+} :: { [string]: string }
+
 Pets.EggByName = {} :: { [string]: EggInfo }
 for _, e in Pets.Eggs do
 	Pets.EggByName[e.name] = e
