@@ -71,11 +71,65 @@ function PetService.getBoosts(player)
 end
 
 local BASE_WALK_SPEED = 16
+-- Riding: Legendary and Mythic pets grow giant and carry their owner.
+local RIDE_RARITIES = { Legendary = true, Mythic = true }
+local RIDE_SCALE = 3
+local RIDE_LIFT = 4 -- studs the rider is raised
+local RIDE_SPEED = 1.5 -- walk speed multiplier while riding
+local riding = {} -- [Player] = { follower, humanoid, hipHeight }
+
 local function applySpeed(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		humanoid.WalkSpeed = BASE_WALK_SPEED * (1 + PetService.getBoosts(player).speed)
+		local ride = riding[player]
+		humanoid.WalkSpeed = BASE_WALK_SPEED * (1 + PetService.getBoosts(player).speed) * ((ride and ride.humanoid == humanoid) and RIDE_SPEED or 1)
 	end
+end
+
+local function resize(follower, scale)
+	-- The pet is one root part with welded pieces; scale it as a model.
+	local ok, err = pcall(function()
+		follower.model:ScaleTo(scale)
+	end)
+	if not ok then
+		warn("[Pets] could not resize pet:", err)
+	end
+end
+
+local function stopRiding(player)
+	local ride = riding[player]
+	if not ride then
+		return
+	end
+	riding[player] = nil
+	if ride.humanoid.Parent then
+		ride.humanoid.HipHeight = ride.hipHeight
+	end
+	if ride.follower.part.Parent then
+		resize(ride.follower, 1)
+		ride.follower.prompt.ActionText = "Ride"
+	end
+	applySpeed(player)
+end
+
+local function toggleRide(player, follower)
+	local ride = riding[player]
+	if ride then
+		local same = ride.follower == follower
+		stopRiding(player)
+		if same then
+			return
+		end
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	riding[player] = { follower = follower, humanoid = humanoid, hipHeight = humanoid.HipHeight }
+	humanoid.HipHeight += RIDE_LIFT
+	resize(follower, RIDE_SCALE)
+	follower.prompt.ActionText = "Hop off"
+	applySpeed(player)
 end
 
 -- Rancher Roy's rotating egg stock --------------------------------------
@@ -120,8 +174,9 @@ end
 
 -- Followers ------------------------------------------------------------
 local function clearFollowers(player)
+	stopRiding(player)
 	for _, f in followers[player] or {} do
-		f.part:Destroy()
+		f.model:Destroy()
 	end
 	followers[player] = nil
 end
@@ -177,8 +232,31 @@ local function buildFollowers(player)
 			aura.Size = NumberSequence.new(0.4, 0)
 			aura.Parent = part
 		end
-		part.Parent = folder
-		table.insert(list, { part = part, angle = (i - 1) / math.max(1, #equipped) * math.pi * 2 })
+		-- Wrapped in a model so a ridden pet can be scaled up as one piece.
+		local model = Instance.new("Model")
+		model.Name = part.Name
+		part.Parent = model
+		model.PrimaryPart = part
+		model.Parent = folder
+		local follower = { part = part, model = model, angle = (i - 1) / math.max(1, #equipped) * math.pi * 2 }
+		if RIDE_RARITIES[info.rarity] then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Ride"
+			prompt.ObjectText = pet.name
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 12
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = part
+			follower.prompt = prompt
+			prompt.Triggered:Connect(function(who)
+				if who == player then
+					toggleRide(player, follower)
+				else
+					notify(who, "Only the owner can ride this pet.")
+				end
+			end)
+		end
+		table.insert(list, follower)
 	end
 	followers[player] = list
 	applySpeed(player) -- equipped pets changed, so the walk-speed bonus may have too
@@ -536,8 +614,20 @@ function PetService.start(deps)
 		for player, list in followers do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local ride = riding[player]
+			if ride and (not root or ride.humanoid.Parent ~= character or ride.humanoid.Health <= 0) then
+				stopRiding(player) -- the rider respawned
+				ride = nil
+			end
 			if root then
 				for i, f in list do
+					if ride and ride.follower == f then
+						-- The ridden pet runs along underneath its owner.
+						local flat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+						local under = root.Position - Vector3.new(0, RIDE_LIFT + 0.5, 0)
+						f.part.CFrame = CFrame.lookAt(under, under + (flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)))
+						continue
+					end
 					local angle = f.angle + t * 0.6
 					local bob = math.sin(t * 3 + i) * 0.4
 					local target = root.Position + Vector3.new(math.cos(angle) * 5, 0.5 + bob, math.sin(angle) * 5)

@@ -122,6 +122,20 @@ Bugs.BossEscapeShells = 15 -- if it gets away
 Bugs.BossPetChance = 0.15 -- free drop chance per win
 Bugs.BossPetPity = 5 -- guaranteed by this many wins against the same boss
 
+-- Garden fences, weakest to strongest. `cost` upgrades to that fence,
+-- `repair` is the Coin price to fix it from fully broken, `laser` is the
+-- damage per second it deals to anything chewing on it.
+Bugs.Fences = {
+	{ name = "Wood", hp = 40, cost = 0, repair = 50, color = rgb(150, 105, 65), material = Enum.Material.Wood },
+	{ name = "Stone", hp = 120, cost = 2000, repair = 300, color = rgb(150, 150, 155), material = Enum.Material.Slate },
+	{ name = "Steel", hp = 300, cost = 25000, repair = 2000, color = rgb(190, 200, 215), material = Enum.Material.Metal },
+	{ name = "Laser", hp = 500, cost = 250000, repair = 10000, color = rgb(255, 50, 50), material = Enum.Material.Neon, laser = 1.5 },
+} :: { any }
+Bugs.FenceChew = 1 -- fence health each attacker chews off per second
+
+-- Trophy jars: chance that a defeated attacker is caught in a jar.
+Bugs.JarChance = 0.04
+
 -- Weekend waves
 Bugs.WaveEvery = 10 * 60 -- seconds between full swarms on Swarm Weekends
 Bugs.RaidEvery = 20 * 60 -- seconds between small raids on weekdays

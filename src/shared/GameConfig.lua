@@ -29,6 +29,13 @@ local GameConfig = {
 	FriendBonus = 0.10, -- per friend
 	FriendBonusMax = 0.50,
 
+	-- Mystery Merchant: a hooded trader who visits the plaza at random.
+	MerchantFirstDelay = 4 * 60, -- after the server starts
+	MerchantGapMin = 10 * 60, -- seconds between visits
+	MerchantGapMax = 18 * 60,
+	MerchantSeconds = 120, -- how long each visit lasts
+	MerchantLimit = 2, -- seeds per player per visit
+
 	RestockSeconds = 300, -- Seed Shop restock interval
 	AutosaveSeconds = 60,
 

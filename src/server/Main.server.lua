@@ -16,6 +16,9 @@ local DailyService = require(Services.DailyService)
 local WeatherService = require(Services.WeatherService)
 local BugService = require(Services.BugService)
 local BossService = require(Services.BossService)
+local FenceService = require(Services.FenceService)
+local JarService = require(Services.JarService)
+local MerchantService = require(Services.MerchantService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
 
@@ -142,6 +145,11 @@ end)
 BugService.start(deps, PlotService, PetService)
 BossService.start(deps, PetService, BugService)
 BugService.bossMeteor = BossService.meteor
+FenceService.start(deps, PlotService)
+BugService.fence = FenceService
+JarService.start(deps, PlotService)
+BugService.onDefeat = JarService.onDefeat
+MerchantService.start(deps)
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
 local winterOn = require(Services.WinterService).start() -- December only
@@ -280,6 +288,8 @@ local function onPlayerAdded(player)
 		player:Kick("This server is full. Please join another one!")
 		return
 	end
+	FenceService.addPlayer(player)
+	JarService.addPlayer(player)
 
 	local data = DataService.get(player)
 	for _, name in Seeds.Order do
@@ -316,6 +326,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PetService.removePlayer(player)
 	StoreService.removePlayer(player)
 	BugService.removePlayer(player)
+	JarService.removePlayer(player)
 	BossService.removePlayer(player)
 	watchingAd[player] = nil
 	lastHatch[player] = nil

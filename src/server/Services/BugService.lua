@@ -178,6 +178,11 @@ local function killBug(player, wave, bug, by)
 	local credit = (by and by.Parent) and by or player
 	if not wave.tutorial then
 		track(credit, "bugs", 1)
+		if BugService.onDefeat and bug.kind then
+			-- Trophy jars: whoever landed the last hit may catch it.
+			local look = wave.theme.looks[bug.kind]
+			task.spawn(BugService.onDefeat, credit, wave.theme.name, bug.kind, look and look.name or bug.kind)
+		end
 	end
 	if not wave.tutorial then
 		local data = DataService.get(player)
@@ -311,6 +316,7 @@ local function spawnBug(player, wave, kind)
 	part.CFrame = CFrame.lookAt(start, Vector3.new(center.X, start.Y, center.Z))
 
 	local bug = {
+		kind = kind,
 		part = part,
 		material = part.Material,
 		info = info,
@@ -872,6 +878,11 @@ local function fightTick(now)
 			if bug.dotUntil > now then
 				damage(player, wave, bug, bug.dot * FIGHT_TICK)
 			end
+			if bug.zapped and bug.zapped > 0 and waves[player] == wave and table.find(wave.bugs, bug) then
+				local amount = bug.zapped
+				bug.zapped = 0
+				damage(player, wave, bug, amount)
+			end
 		end
 		if waves[player] ~= wave then
 			continue
@@ -988,6 +999,15 @@ local function moveBugs(dt, now)
 			end
 			bug.part.Material = bug.material
 			local position = bug.part.Position
+			-- Ground attackers have to chew through the garden fence first.
+			local fence = BugService.fence
+			if fence and not wave.tutorial and not bug.info.flying and fence.blocks(player, position) then
+				local bite = fence.chew(player, dt)
+				if bite > 0 then
+					bug.zapped = (bug.zapped or 0) + bite -- the Laser Fence bites back (applied in fightTick)
+				end
+				continue
+			end
 			local goal = Vector3.new(bug.target.X, bug.height, bug.target.Z)
 			local offset = goal - position
 			local speed = bug.info.speed * (now < bug.slowUntil and bug.slowFactor or 1)
