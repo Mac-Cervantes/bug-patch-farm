@@ -56,6 +56,19 @@ local GameConfig = {
 		Cooldown = 5 * 60, -- no foraging for this long after the wolves win
 	},
 
+	-- Player level (see LevelService). XP needed for the next level is
+	-- BaseXp + XpPerLevel for each level already gained.
+	Levels = {
+		Max = 100,
+		BaseXp = 40,
+		XpPerLevel = 30,
+		Xp = { plant = 1, harvest = 3, sell = 0.5, hatch = 15, capsule = 10, bugs = 2, mutation = 6, rare = 6 },
+		SellXpMax = 60, -- most XP one trip to the Market can give
+		CoinsPerLevel = 100, -- times the new level
+		EggEvery = 5, -- a free egg every this many levels
+		Eggs = { "Garden Egg", "Garden Egg", "Farm Egg", "Farm Egg", "Forest Egg", "Forest Egg", "Jungle Egg" },
+	},
+
 	RestockSeconds = 300, -- Seed Shop restock interval
 	AutosaveSeconds = 60,
 

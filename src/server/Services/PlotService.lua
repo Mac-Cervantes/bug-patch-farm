@@ -551,6 +551,43 @@ local function updateEmblem(player)
 	plot.sign.Text.Text = ("%s's Garden\nPrestige %d (%s)"):format(player.DisplayName, level, GameConfig.PrestigeNames[math.min(level, #GameConfig.PrestigeNames)])
 end
 
+-- The player's level, in a blue circle on the other corner of the face badge.
+local function updateLevelBadge(player)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	local face = plot and plot.model.Base:FindFirstChild("OwnerFace")
+	if not face or not data then
+		return
+	end
+	local badge = face:FindFirstChild("Level")
+	if not badge then
+		badge = Instance.new("TextLabel")
+		badge.Name = "Level"
+		badge.Size = UDim2.fromScale(0.36, 0.36)
+		badge.Position = UDim2.fromScale(-0.04, 0.68)
+		badge.BackgroundColor3 = Color3.fromRGB(40, 120, 230)
+		badge.Font = Enum.Font.FredokaOne
+		badge.TextScaled = true
+		badge.TextColor3 = Color3.new(1, 1, 1)
+		badge.TextStrokeTransparency = 0
+		badge.ZIndex = 4
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = badge
+		local edge = Instance.new("UIStroke")
+		edge.Thickness = 4
+		edge.Color = Color3.new(1, 1, 1)
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Parent = badge
+		badge.Parent = face
+	end
+	badge.Text = tostring(data.level or 1)
+end
+
+function PlotService.refreshBadge(player)
+	updateLevelBadge(player)
+end
+
 local prestigeAsked = {}
 function PlotService.prestige(player)
 	local plot = plotOf[player]
@@ -725,6 +762,7 @@ function PlotService.assign(player)
 			face.Parent = plot.model.Base
 			PlotService.refreshPlot(plot)
 			updateEmblem(player)
+			updateLevelBadge(player)
 			refreshFriends(player)
 			return plot
 		end

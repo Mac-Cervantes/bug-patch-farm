@@ -20,6 +20,7 @@ local FenceService = require(Services.FenceService)
 local JarService = require(Services.JarService)
 local MerchantService = require(Services.MerchantService)
 local WildsService = require(Services.WildsService)
+local LevelService = require(Services.LevelService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
 
@@ -83,6 +84,7 @@ local function snapshot(player)
 		weather = WeatherService.view(),
 		swarm = BugService.view(player),
 		boss = BossService.view(),
+		level = LevelService.view(player),
 		store = StoreService.view(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
@@ -127,6 +129,7 @@ local deps = {
 	announce = announce,
 	track = function(player, kind, amount)
 		DailyService.track(player, kind, amount)
+		LevelService.track(player, kind, amount)
 		if kind == "sell" then
 			StoreService.onSale(player)
 		end
@@ -155,6 +158,10 @@ JarService.start(deps, PlotService)
 BugService.onDefeat = JarService.onDefeat
 MerchantService.start(deps)
 WildsService.start(deps, PetService)
+LevelService.start(deps, PetService)
+LevelService.onLevelChanged = function(player)
+	PlotService.refreshBadge(player)
+end
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
 local winterOn = require(Services.WinterService).start() -- December only

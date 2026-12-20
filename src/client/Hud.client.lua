@@ -496,10 +496,25 @@ function toast(message, color, big)
 	end)
 end
 
+-- Level: a small pill beside the coins with the level and an XP bar.
+local levelPill = make("Frame", {
+	Size = UDim2.fromOffset(96, 24),
+	Position = UDim2.new(0.5, 121, 0, 11), -- just right of the coin pill
+	BackgroundColor3 = Color3.fromRGB(30, 34, 50),
+	BackgroundTransparency = 0.2,
+	Parent = gui,
+}, { corner(11), outline(2) })
+local levelFill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(60, 150, 255), BorderSizePixel = 0, Parent = levelPill }, { corner(11) })
+local levelLabel = text({ Size = UDim2.new(1, -8, 1, -2), Position = UDim2.fromOffset(4, 1), Text = "Level 1", ZIndex = 2, Parent = levelPill })
+
 -- Wiring ----------------------------------------------------------------
 local function render()
 	if not state then
 		return
+	end
+	if state.level then
+		levelLabel.Text = ("Level %d"):format(state.level.level)
+		levelFill.Size = UDim2.fromScale(math.clamp(state.level.xp / math.max(1, state.level.need), 0, 1), 1)
 	end
 	coinsLabel.Text = short(state.coins)
 	bagLabel.Text = ("🎒 %d/%d"):format(state.backpackCount, state.backpackMax)
