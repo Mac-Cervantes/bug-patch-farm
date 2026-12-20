@@ -53,15 +53,26 @@ end
 local gui = make("ScreenGui", { Name = "FarmHud", ResetOnSpawn = false, IgnoreGuiInset = false })
 
 -- Top bar ---------------------------------------------------------------
+-- A small pill: a gold coin with a number, and a bag with a count.
 local topBar = make("Frame", {
-	Size = UDim2.new(0, 420, 0, 50),
-	Position = UDim2.new(0.5, -210, 0, 8),
+	Size = UDim2.new(0, 230, 0, 34),
+	Position = UDim2.new(0.5, -115, 0, 6),
 	BackgroundColor3 = Color3.fromRGB(40, 40, 50),
-	BackgroundTransparency = 0.2,
+	BackgroundTransparency = 0.35,
 	Parent = gui,
-}, { corner(), stroke() })
-local coinsLabel = text({ Size = UDim2.new(0.5, -10, 1, -10), Position = UDim2.fromOffset(10, 5), Text = "0 Coins", TextColor3 = Color3.fromRGB(255, 215, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = topBar })
-local bagLabel = text({ Size = UDim2.new(0.5, -10, 1, -10), Position = UDim2.new(0.5, 0, 0, 5), Text = "Bag 0/50", TextXAlignment = Enum.TextXAlignment.Right, Parent = topBar })
+}, { corner(17) })
+make("Frame", {
+	Size = UDim2.fromOffset(24, 24),
+	Position = UDim2.fromOffset(8, 5),
+	BackgroundColor3 = Color3.fromRGB(255, 205, 40),
+	Parent = topBar,
+}, {
+	corner(12),
+	make("UIStroke", { Thickness = 2, Color = Color3.fromRGB(190, 130, 0) }),
+	text({ Size = UDim2.fromScale(1, 1), Text = "$", TextColor3 = Color3.fromRGB(150, 95, 0) }),
+})
+local coinsLabel = text({ Size = UDim2.new(0, 90, 1, -8), Position = UDim2.fromOffset(38, 4), Text = "0", TextColor3 = Color3.fromRGB(255, 215, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = topBar })
+local bagLabel = text({ Size = UDim2.new(0, 88, 1, -8), Position = UDim2.new(1, -96, 0, 4), Text = "🎒 0/50", TextXAlignment = Enum.TextXAlignment.Right, Parent = topBar })
 
 local homeButton = make("TextButton", {
 	Size = UDim2.fromOffset(110, 44),
@@ -78,8 +89,8 @@ homeButton.Activated:Connect(function()
 end)
 
 local weekendBanner = text({
-	Size = UDim2.new(0, 420, 0, 28),
-	Position = UDim2.new(0.5, -210, 0, 62),
+	Size = UDim2.new(0, 340, 0, 22),
+	Position = UDim2.new(0.5, -170, 0, 44),
 	Text = "SWARM WEEKEND: bugs are coming!",
 	TextColor3 = Color3.fromRGB(255, 90, 90),
 	Visible = false,
@@ -292,12 +303,14 @@ local function render()
 	if not state then
 		return
 	end
-	coinsLabel.Text = short(state.coins) .. " Coins"
-	bagLabel.Text = ("Bag %d/%d  (%s)"):format(state.backpackCount, state.backpackMax, short(state.backpackValue))
+	coinsLabel.Text = short(state.coins)
+	bagLabel.Text = ("🎒 %d/%d"):format(state.backpackCount, state.backpackMax)
+	bagLabel.TextColor3 = state.backpackCount >= state.backpackMax and Color3.fromRGB(255, 110, 110) or Color3.new(1, 1, 1)
 	weekendBanner.Visible = true
 	clockOffset = (state.now or os.time()) - os.time()
 	updateSwarmTimer()
 	goalLabel.Text = nextGoal()
+	goalLabel.Visible = goalLabel.Text ~= "" and player:GetAttribute("GuideVisible") ~= false
 	renderHotbar()
 	if shop.Visible then
 		renderShop()
@@ -307,6 +320,11 @@ end
 Remotes.StateChanged.OnClientEvent:Connect(function(newState)
 	state = newState
 	render()
+end)
+
+-- The hint text and the arrow always show and hide together.
+player:GetAttributeChangedSignal("GuideVisible"):Connect(function()
+	goalLabel.Visible = goalLabel.Text ~= "" and player:GetAttribute("GuideVisible") ~= false
 end)
 
 Remotes.Notify.OnClientEvent:Connect(function(message, color, big)

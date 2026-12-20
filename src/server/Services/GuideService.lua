@@ -34,9 +34,9 @@ end
 local function nextStep(player, data)
 	local swarm = BugService.view(player)
 	if swarm.tutorial then
-		return { text = "Tap the orange FREE METEOR SHOWER button on the right!" }
+		return { text = "Tap the orange FREE METEOR SHOWER button on the right!", always = true }
 	elseif swarm.active then
-		return { text = "Bugs! Tap them to squash them, or use a Meteor Shower." }
+		return { text = "Bugs! Tap them to squash them, or use a Meteor Shower.", always = true }
 	end
 
 	local tiles = PlotService.guideTiles(player)

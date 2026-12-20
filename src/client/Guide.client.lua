@@ -63,7 +63,8 @@ local target = nil
 local experienced = false
 local idleFor = 0 -- seconds the player has been standing still
 local helping = false -- an experienced player stood still, so the arrow is back
-local IDLE_SECONDS = 20
+local IDLE_SECONDS = 8
+local always = false -- urgent steps (bug attacks) show for everyone
 
 local function attachToCharacter(character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -90,31 +91,31 @@ Remotes.StateChanged.OnClientEvent:Connect(function(state)
 	end
 	target = newTarget
 	experienced = guide ~= nil and guide.experienced == true
-	marker.Parent = (target and (helping or not experienced)) and workspace or nil
+	always = guide ~= nil and guide.always == true
 end)
 
 local t = 0
 RunService.RenderStepped:Connect(function(dt)
-	if not target then
-		return
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.MoveDirection.Magnitude < 0.05 then
+		idleFor += dt
+	else
+		idleFor = 0
 	end
-	if experienced then
-		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-		if humanoid and humanoid.MoveDirection.Magnitude < 0.05 then
-			idleFor += dt
-		else
-			idleFor = 0
-		end
-		if not helping and idleFor >= IDLE_SECONDS then
-			helping = true
-		end
-		local show = helping
-		if (marker.Parent ~= nil) ~= show then
-			marker.Parent = show and workspace or nil
-		end
-		if not show then
-			return
-		end
+	if experienced and not helping and idleFor >= IDLE_SECONDS then
+		helping = true
+	end
+	-- New players always get help. Experienced ones only after standing still.
+	local visible = always or helping or not experienced
+	if player:GetAttribute("GuideVisible") ~= visible then
+		player:SetAttribute("GuideVisible", visible)
+	end
+	local show = visible and target ~= nil
+	if (marker.Parent ~= nil) ~= show then
+		marker.Parent = show and workspace or nil
+	end
+	if not show then
+		return
 	end
 	t += dt
 	marker.Position = target + Vector3.new(0, 0.6, 0)
