@@ -117,8 +117,12 @@ local function updateSwarmTimer()
 	end
 	local left = math.max(0, (swarm.nextWaveAt or 0) - (os.time() + clockOffset))
 	local what = state.swarmWeekend and "SWARM WEEKEND: next attack in" or "Next bug raid in"
+	if swarm.nextIsMega then
+		what = "MEGA SWARM on every garden in"
+	end
 	weekendBanner.Text = ("%s %d:%02d"):format(what, left // 60, left % 60)
-	weekendBanner.TextColor3 = left <= 30 and Color3.fromRGB(255, 70, 70) or Color3.fromRGB(255, 190, 90)
+	weekendBanner.TextColor3 = left <= 30 and Color3.fromRGB(255, 70, 70)
+		or (swarm.nextIsMega and Color3.fromRGB(255, 110, 220) or Color3.fromRGB(255, 190, 90))
 end
 
 -- Seed hotbar -----------------------------------------------------------

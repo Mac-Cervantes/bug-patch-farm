@@ -27,6 +27,7 @@ local folder
 --              startedAt = t, spawning = bool }
 local waves = {}
 local nextWaveAt = 0
+local attackCount = 0
 local lastAttacked = {} -- [Player] = os.clock() of their last wave, for taking turns
 
 local function plotCenter(player)
@@ -155,15 +156,16 @@ local function killBug(player, wave, bug, by)
 	if not wave.tutorial then
 		local data = DataService.get(player)
 		if data then
-			data.bugShells = (data.bugShells or 0) + bug.info.shells
-			wave.shells += bug.info.shells
+			local shells = bug.info.shells * (wave.mult or 1)
+			data.bugShells = (data.bugShells or 0) + shells
+			wave.shells += shells
 		end
 	end
 	if by and by ~= player and by.Parent then
 		wave.helpers[by] = (wave.helpers[by] or 0) + 1
 		local helperData = DataService.get(by)
 		if helperData and not wave.tutorial then
-			helperData.bugShells = (helperData.bugShells or 0) + bug.info.shells
+			helperData.bugShells = (helperData.bugShells or 0) + bug.info.shells * (wave.mult or 1)
 			onChanged(by)
 		end
 	end
@@ -326,7 +328,7 @@ function BugService.startTutorial(player)
 end
 
 -- Weekend waves ------------------------------------------------------------
-local function startWeekendWave(player, scale)
+local function startWeekendWave(player, scale, mega)
 	local data = DataService.get(player)
 	if not data or not data.tutorialDone then
 		return
@@ -340,7 +342,8 @@ local function startWeekendWave(player, scale)
 			spawnBug(player, wave, kind)
 		end
 	end
-	notify(player, (scale and "A bug raid" or "A bug SWARM") .. " is attacking your garden! Tap the bugs and let your pets fight!", Color3.fromRGB(255, 90, 90), true)
+	wave.mult = mega and Bugs.MegaShellMultiplier or 1
+	notify(player, (mega and "MEGA SWARM! Double Bug Shells! Bugs are" or scale and "A bug raid is" or "A bug SWARM is") .. " attacking your garden! Tap the bugs and let your pets fight!", Color3.fromRGB(255, 90, 90), true)
 	onChanged(player)
 	task.delay(Bugs.WaveLength, function()
 		if waves[player] == wave then
@@ -442,6 +445,7 @@ function BugService.view(player)
 		tutorial = wave ~= nil and wave.tutorial or false,
 		meteors = data and data.meteors or 0,
 		nextWaveAt = nextWaveAt,
+		nextIsMega = (attackCount + 1) % Bugs.MegaEvery == 0,
 	}
 end
 
@@ -658,6 +662,17 @@ function BugService.start(deps, plotService, petService)
 			local everyone = Players:GetPlayers()
 			local gap = (weekend and Bugs.WaveEvery or Bugs.RaidEvery) / math.max(1, #everyone)
 			nextWaveAt = os.time() + math.max(Bugs.MinWaveGap, math.floor(gap))
+
+			attackCount += 1
+			if attackCount % Bugs.MegaEvery == 0 then
+				-- MEGA SWARM: every garden at once, double Bug Shells.
+				announce("MEGA SWARM! Every garden is under attack! Double Bug Shells!", Color3.fromRGB(255, 60, 200))
+				for _, player in everyone do
+					startWeekendWave(player, (not weekend) and Bugs.RaidScale or nil, true)
+					onChanged(player)
+				end
+				continue
+			end
 
 			local target = nil
 			table.sort(everyone, function(a, b)
