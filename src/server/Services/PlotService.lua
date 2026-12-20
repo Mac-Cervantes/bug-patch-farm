@@ -323,6 +323,25 @@ function PlotService.assign(player)
 			plot.owner = player
 			plotOf[player] = plot
 			plot.sign.Text.Text = player.DisplayName .. "'s Garden"
+			-- The owner's giant face floats over their garden, visible map-wide.
+			local face = Instance.new("BillboardGui")
+			face.Name = "OwnerFace"
+			face.Size = UDim2.fromScale(16, 16)
+			face.StudsOffset = Vector3.new(0, 24, 0)
+			face.MaxDistance = 600
+			local image = Instance.new("ImageLabel")
+			image.Size = UDim2.fromScale(1, 1)
+			image.BackgroundColor3 = Color3.fromRGB(255, 240, 190)
+			image.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=420&h=420"):format(player.UserId)
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0.5, 0)
+			round.Parent = image
+			local ring = Instance.new("UIStroke")
+			ring.Thickness = 6
+			ring.Color = Color3.fromRGB(255, 215, 0)
+			ring.Parent = image
+			image.Parent = face
+			face.Parent = plot.model.Base
 			PlotService.refreshPlot(plot)
 			return plot
 		end
@@ -338,6 +357,10 @@ function PlotService.release(player)
 	plot.owner = nil
 	plotOf[player] = nil
 	plot.sign.Text.Text = "Empty plot"
+	local face = plot.model.Base:FindFirstChild("OwnerFace")
+	if face then
+		face:Destroy()
+	end
 	for _, entry in plot.tiles do
 		clearVisual(entry)
 	end
