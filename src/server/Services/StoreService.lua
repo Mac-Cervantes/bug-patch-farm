@@ -39,6 +39,7 @@ grants[Products.StarterPack] = function(player, data)
 	PetService.grantPower(player, pack.power)
 	BugService.grantMeteors(player, pack.meteors)
 	data.starterBought = true
+	data.confetti = true -- the Confetti Blaster; switch to it in the Shop or at the defense store
 	notify(player, "Starter Pack unlocked! Check your Pets menu to give your Bee its Laser Eyes.", Color3.fromRGB(255, 215, 0), true)
 end
 
@@ -81,6 +82,10 @@ grants[Products.SillyMeteors] = function(player, data)
 	data.packsOwned = data.packsOwned or {}
 	data.packsOwned.SillyMeteors = true
 	notify(player, "Silly Meteor Pack unlocked! Your meteors are now rubber ducks. Change them in the Shop.", Color3.fromRGB(255, 215, 0), true)
+end
+
+grants[Products.ConfettiBlaster] = function(player)
+	StoreService.blaster.grantConfetti(player)
 end
 
 -- Winter Pass Premium: fixed, listed rewards (see shared/Season.lua).

@@ -800,6 +800,8 @@ local function hireWithCoins(player)
 	end
 end
 
+BugService.hireRobot = hireWithCoins -- the defense store's button
+
 -- Uses one saved Robux pass if the robot is free (or already this player's).
 local function usePass(player)
 	local data = DataService.get(player)

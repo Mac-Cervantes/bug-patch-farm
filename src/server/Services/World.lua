@@ -317,6 +317,85 @@ local function trainer(position)
 	return prompt
 end
 
+-- The Department of Garden Defense: a serious little bunker run by a very
+-- serious agent in a black suit, sunglasses and an earpiece. Everything for
+-- defending a garden is sold here. Faces +Z (toward the spawn).
+local function defenseStore(position)
+	local model = Instance.new("Model")
+	model.Name = "DefenseStore"
+	local navy = Color3.fromRGB(35, 45, 70)
+	local steel = Color3.fromRGB(120, 128, 140)
+	local gold = Color3.fromRGB(235, 195, 70)
+	part({ Name = "Floor", Size = Vector3.new(22, 0.2, 16), Position = position + Vector3.new(0, 0.1, 1), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Concrete }).Parent = model
+	local counter = part({ Name = "Counter", Size = Vector3.new(14, 3.5, 3), Position = position + Vector3.new(0, 1.75, 2), Color = navy, Material = Enum.Material.Metal })
+	counter.Parent = model
+	part({ Name = "CounterTop", Size = Vector3.new(14.6, 0.3, 3.6), Position = position + Vector3.new(0, 3.65, 2), Color = steel, Material = Enum.Material.Metal }).Parent = model
+	part({ Name = "BackWall", Size = Vector3.new(18, 11, 1), Position = position + Vector3.new(0, 5.5, -4), Color = navy, Material = Enum.Material.Concrete }).Parent = model
+	for _, x in { -8.5, 8.5 } do
+		part({ Size = Vector3.new(1, 11, 6), Position = position + Vector3.new(x, 5.5, -1.5), Color = navy, Material = Enum.Material.Concrete }).Parent = model
+	end
+	part({ Name = "Roof", Size = Vector3.new(19, 0.8, 9), Position = position + Vector3.new(0, 11.4, -0.5), Color = steel, Material = Enum.Material.Metal }).Parent = model
+	-- Gold star seal on the back wall, and flashing light on the roof.
+	part({ Name = "Seal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4, 4), Color = gold, Material = Enum.Material.Metal, CanCollide = false, CFrame = CFrame.new(position + Vector3.new(0, 7, -3.4)) * CFrame.Angles(0, math.pi / 2, 0) }).Parent = model
+	local beacon = part({ Name = "Beacon", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 1.4), Position = position + Vector3.new(0, 12.4, 2), Color = Color3.fromRGB(255, 50, 50), Material = Enum.Material.Neon, CanCollide = false })
+	beacon.Parent = model
+	-- Crates of toy blasters on the counter.
+	for i, color in { Color3.fromRGB(60, 160, 255), Color3.fromRGB(255, 200, 40), Color3.fromRGB(255, 70, 90) } do
+		part({ Size = Vector3.new(1.6, 0.6, 0.8), Position = position + Vector3.new(-6 + i * 3, 4.1, 2), Color = color, CanCollide = false }).Parent = model
+	end
+	local sign = part({ Name = "Sign", Size = Vector3.new(18, 3, 0.5), Position = position + Vector3.new(0, 13.4, 3.6), Color = Color3.fromRGB(20, 25, 40), Material = Enum.Material.Metal })
+	sign.Parent = model
+	for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
+		local surface = Instance.new("SurfaceGui")
+		surface.Face = face
+		surface.CanvasSize = Vector2.new(720, 120)
+		local signText = Instance.new("TextLabel")
+		signText.Size = UDim2.fromScale(1, 1)
+		signText.BackgroundTransparency = 1
+		signText.Font = Enum.Font.FredokaOne
+		signText.TextScaled = true
+		signText.TextColor3 = gold
+		signText.Text = "★ DEPARTMENT OF GARDEN DEFENSE ★"
+		signText.Parent = surface
+		surface.Parent = sign
+	end
+
+	local black = Color3.fromRGB(20, 20, 25)
+	humanoidVendor(model, position + Vector3.new(0, 0.3, -1), black, black, "Agent Thorn", function(rig)
+		for _, name in { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperArm", "LeftLowerArm", "RightUpperArm", "RightLowerArm" } do
+			local limb = rig:FindFirstChild(name)
+			if limb and limb:IsA("BasePart") then
+				limb.Color = black -- black suit, sleeves and all
+			end
+		end
+		local head = rig:FindFirstChild("Head")
+		local torso = rig:FindFirstChild("UpperTorso")
+		if head then
+			local at = head.Position
+			-- Sunglasses (he faces +Z), and an earpiece with a curly wire.
+			part({ Name = "Sunglasses", Size = Vector3.new(head.Size.X * 0.95, 0.3, 0.15), Position = at + Vector3.new(0, head.Size.Y * 0.12, head.Size.Z * 0.5), Color = Color3.fromRGB(5, 5, 8), Material = Enum.Material.Glass, CanCollide = false }).Parent = model
+			part({ Name = "Earpiece", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), Position = at + Vector3.new(head.Size.X * 0.52, 0, 0), Color = Color3.fromRGB(245, 245, 245), CanCollide = false }).Parent = model
+			part({ Name = "Wire", Size = Vector3.new(0.08, 0.9, 0.08), Position = at + Vector3.new(head.Size.X * 0.52, -0.5, -0.1), Color = Color3.fromRGB(245, 245, 245), CanCollide = false }).Parent = model
+		end
+		if torso then
+			-- White shirt front and a thin black tie.
+			part({ Name = "Shirt", Size = Vector3.new(0.7, torso.Size.Y * 0.8, 0.06), Position = torso.Position + Vector3.new(0, 0.1, torso.Size.Z * 0.5 + 0.02), Color = Color3.fromRGB(245, 245, 245), CanCollide = false }).Parent = model
+			part({ Name = "Tie", Size = Vector3.new(0.22, torso.Size.Y * 0.7, 0.06), Position = torso.Position + Vector3.new(0, 0.05, torso.Size.Z * 0.5 + 0.06), Color = black, CanCollide = false }).Parent = model
+		end
+	end)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Defense gear"
+	prompt.ObjectText = "Agent Thorn"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	model.PrimaryPart = counter
+	model.Parent = workspace
+	return prompt
+end
+
 function World.build()
 	if not workspace:FindFirstChild("FarmGround") then
 		part({
@@ -350,11 +429,15 @@ function World.build()
 	-- Next to him, the Pet Gym, where Coach Flex retrains a pet's Ability.
 	local gymPrompt = trainer(Vector3.new(13, 0, 0))
 
+	-- Beside the plaza, the Department of Garden Defense: blasters, fences,
+	-- gnomes and robots.
+	local defensePrompt = defenseStore(Vector3.new(64, 0, 18))
+
 	local plots = Instance.new("Folder")
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, plotsFolder = plots }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, defensePrompt = defensePrompt, plotsFolder = plots }
 end
 
 return World

@@ -242,6 +242,19 @@ function BlasterService.confetti(player)
 	onChanged(player)
 end
 
+-- Bought with Robux: the same blaster as the Coin one.
+function BlasterService.grantConfetti(player)
+	local data = DataService.get(player)
+	if not data then
+		error("no data")
+	end
+	data.confetti = true
+	data.weapon = "confetti"
+	equip(player)
+	notify(player, "Confetti Blaster unlocked! Get close to attackers and POP!", Color3.fromRGB(255, 200, 40), true)
+	onChanged(player)
+end
+
 function BlasterService.removePlayer(player)
 	lastBurst[player] = nil
 end
@@ -262,6 +275,10 @@ function BlasterService.view(player)
 end
 
 function BlasterService.addPlayer(player)
+	local data = DataService.get(player)
+	if data and data.starterBought then
+		data.confetti = true -- the Starter Pack includes the Confetti Blaster, also for earlier buyers
+	end
 	player.CharacterAppearanceLoaded:Connect(function()
 		equip(player)
 	end)

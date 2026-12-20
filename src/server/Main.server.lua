@@ -48,6 +48,8 @@ local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
 local OpenPetShop = remote("RemoteEvent", "OpenPetShop") -- server -> client
 local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
+local OpenDefense = remote("RemoteEvent", "OpenDefense") -- server -> client: Agent Thorn's store
+local DefenseBuy = remote("RemoteEvent", "DefenseBuy") -- client -> server: "fence" or "robot"
 local TrainPet = remote("RemoteFunction", "TrainPet") -- client -> server: pet id
 local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
 local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
@@ -139,6 +141,7 @@ local function snapshot(player)
 		blaster = BlasterService.view(player),
 		gnomes = GnomeService.view(player),
 		holiday = HolidayService.view(),
+		fence = FenceService.view(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
@@ -246,6 +249,7 @@ StoreService.cosmetics = CosmeticsService
 BugService.meteorLook = CosmeticsService.meteorLook
 SeasonService.start(deps, PetService, BugService, CosmeticsService)
 StoreService.season = SeasonService
+StoreService.blaster = BlasterService
 NightService.start(deps)
 PlotService.isNight = NightService.isNight
 BugService.isNight = NightService.isNight
@@ -378,6 +382,19 @@ world.petPrompt.Triggered:Connect(function(player)
 	OpenPetShop:FireClient(player)
 end)
 
+world.defensePrompt.Triggered:Connect(function(player)
+	OpenDefense:FireClient(player)
+end)
+DefenseBuy.OnServerEvent:Connect(function(player, what)
+	if tooFast(player, "DefenseBuy") then
+		return
+	end
+	if what == "fence" then
+		FenceService.upgrade(player)
+	elseif what == "robot" then
+		BugService.hireRobot(player)
+	end
+end)
 world.gymPrompt.Triggered:Connect(function(player)
 	OpenGym:FireClient(player)
 end)

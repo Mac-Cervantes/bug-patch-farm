@@ -199,8 +199,9 @@ Bugs.Blasters = {
 }
 
 -- Confetti Blaster: a toy party cannon. Short range, wide burst that hits
--- several attackers at once, then a short reload. Bought once with Coins;
+-- several attackers at once, then a short reload. Bought once with Coins
+-- or Robux (Products.ConfettiBlaster), and included in the Starter Pack;
 -- the player switches between it and the water blaster in the Shop.
-Bugs.Confetti = { name = "Confetti Blaster", cost = 10000, damage = 3, range = 15, targets = 5, reload = 1.5 }
+Bugs.Confetti = { name = "Confetti Blaster", cost = 50000, damage = 3, range = 15, targets = 5, reload = 1.5 }
 
 return Bugs

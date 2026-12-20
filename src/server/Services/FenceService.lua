@@ -203,6 +203,28 @@ function FenceService.addPlayer(player)
 	refreshLook(player)
 end
 
+-- The defense store's button: fixes the player's own fence if it is hurt,
+-- otherwise builds the next fence up. Same as the post beside the garden.
+function FenceService.upgrade(player)
+	onPrompt(player, player)
+end
+
+function FenceService.view(player)
+	local data = DataService.get(player)
+	if not data then
+		return nil
+	end
+	local fence, info = state(data)
+	local nextInfo = Bugs.Fences[fence.tier + 1]
+	return {
+		name = info.name,
+		hurt = fence.hp < info.hp,
+		repair = fence.hp < info.hp and repairCost(fence, info) or 0,
+		nextName = nextInfo and nextInfo.name or nil,
+		nextCost = nextInfo and nextInfo.cost or nil,
+	}
+end
+
 function FenceService.removePlayer(player)
 	local built = fences[player]
 	if built then

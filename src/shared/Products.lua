@@ -18,6 +18,7 @@ local Products = {
 	PartyBunnyPack = { id = 3748959294, price = 99, name = "Party Bunny Pack" },
 	WinterPass = { id = 3748961569, price = 299, name = "Winter Pass Premium" }, -- December season pass, premium track
 	SillyMeteors = { id = 3748966417, price = 99, name = "Silly Meteor Pack" }, -- looks only
+	ConfettiBlaster = { id = 3748969089, price = 79, name = "Confetti Blaster" }, -- also sold for Coins (Bugs.Confetti.cost)
 	Robot = { id = 3748675505, price = 25, name = "Personal Robot" }, -- 15 minutes of the Personal Robot
 
 	-- Boosts: optional ways to speed the game up. Each has a fixed, stated effect.
@@ -63,7 +64,7 @@ Products.PickAbility = { grow = "Green Thumb", luck = "Lucky", guard = "Speedy" 
 -- StoreService, then add a line here. `lines` is exactly what the buyer gets.
 -- `once` packs can be bought one time per player (ownedFlag is the saved field).
 Products.Packs = {
-	{ key = "StarterPack", once = true, ownedFlag = "starterBought", lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower" } },
+	{ key = "StarterPack", once = true, ownedFlag = "starterBought", lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower", "Confetti Blaster" } },
 	{ key = "DefenderPack", once = true, ownedFlag = "defenderBought", lines = { "Puppy guard pet", "Freeze Beam Power (slows attackers)", "3 Meteor Showers", "1 hour of the Personal Robot", "Stone Fence for your garden" } },
 	{ key = "RoyalPupPack", once = true, lines = { "Puppy guard pet", "Crown for your pets", "Cape for your pets" } },
 	{ key = "PartyBunnyPack", once = true, lines = { "Bunny pet", "Party Hat for your pets", "Sunglasses for your pets" } },
@@ -90,7 +91,7 @@ Products.StarterPackContents = {
 	pet = "Bee",
 	power = "Laser Eyes",
 	meteors = 1,
-	lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower" },
+	lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower", "Confetti Blaster" },
 }
 
 return Products

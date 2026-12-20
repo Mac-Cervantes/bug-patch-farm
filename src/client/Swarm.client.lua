@@ -275,6 +275,7 @@ end)
 -- inside), then boosts. Only products that exist are listed, and Roblox's own
 -- confirm prompt always comes before any purchase.
 local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
+local Bugs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Bugs"))
 local boostWindow = make("Frame", {
 	Size = UDim2.fromOffset(440, 470),
 	Position = UDim2.new(0.5, -220, 0.5, -235),
@@ -386,6 +387,38 @@ local function renderPass()
 	end
 end
 
+-- Agent Thorn's store (Department of Garden Defense): everything for
+-- defending a garden, all for Coins. Opens at his counter beside the plaza.
+local defenseWindow = make("Frame", {
+	Size = UDim2.fromOffset(440, 470),
+	Position = UDim2.new(0.5, -220, 0.5, -235),
+	BackgroundColor3 = Color3.fromRGB(25, 32, 52),
+	Visible = false,
+	ZIndex = 6,
+	Parent = gui,
+}, { corner(18), make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(235, 195, 70) }) })
+window(defenseWindow, Color3.fromRGB(45, 60, 100))
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "★ Garden Defense", TextColor3 = Color3.fromRGB(235, 195, 70), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = defenseWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 6, Parent = defenseWindow }, function()
+	defenseWindow.Visible = false
+end)
+local defenseList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -16, 1, -64),
+	Position = UDim2.fromOffset(8, 56),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	ZIndex = 6,
+	Parent = defenseWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+Remotes:WaitForChild("OpenDefense").OnClientEvent:Connect(function()
+	defenseWindow.Visible = true
+end)
+local mainShopList = shopList
+shopList = defenseList -- the rows below are built into Agent Thorn's window
+
 -- Water blaster: held by everyone, sprays attackers by itself. Coins only.
 shopHeader("WATER BLASTER")
 local blasterRow = shopRow(64, Color3.fromRGB(35, 90, 140), Color3.fromRGB(110, 200, 255))
@@ -394,11 +427,16 @@ local blasterNote = text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fr
 local blasterButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "UPGRADE", ZIndex = 6, Parent = blasterRow }, function()
 	Remotes:WaitForChild("UpgradeBlaster"):FireServer()
 end)
+local confettiCoins = "🪙 " .. tostring(Bugs.Confetti.cost):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 local confettiRow = shopRow(64, Color3.fromRGB(120, 50, 110), Color3.fromRGB(255, 200, 40))
 text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🎉 Confetti Blaster", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = confettiRow })
 text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Get close: one POP hits 5 attackers.", TextColor3 = Color3.fromRGB(255, 225, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = confettiRow })
-local confettiButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 10,000", ZIndex = 6, Parent = confettiRow }, function()
+local confettiButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = confettiCoins, ZIndex = 6, Parent = confettiRow }, function()
 	Remotes:WaitForChild("UpgradeBlaster"):FireServer("confetti")
+end)
+-- The same blaster for Robux, shown until it is owned.
+local confettiRobux = button({ Size = UDim2.fromOffset(124, 26), Position = UDim2.new(1, -134, 0, 34), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("or %d Robux"):format(Products.ConfettiBlaster.price), Visible = false, ZIndex = 6, Parent = confettiRow }, function()
+	MarketplaceService:PromptProductPurchase(player, Products.ConfettiBlaster.id)
 end)
 local function renderBlaster()
 	local b = state and state.blaster
@@ -408,9 +446,15 @@ local function renderBlaster()
 	if b.confettiOwned then
 		confettiButton.Text = b.confettiOn and "ON (tap: water)" or "USE"
 		confettiButton.BackgroundColor3 = b.confettiOn and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+		confettiButton.Size = UDim2.fromOffset(124, 48)
+		confettiButton.Position = UDim2.new(1, -134, 0.5, -24)
+		confettiRobux.Visible = false
 	else
-		confettiButton.Text = "🪙 10,000"
-		confettiButton.BackgroundColor3 = (state.coins or 0) >= 10000 and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
+		confettiButton.Text = confettiCoins
+		confettiButton.Size = UDim2.fromOffset(124, 26)
+		confettiButton.Position = UDim2.new(1, -134, 0, 5)
+		confettiRobux.Visible = Products.ConfettiBlaster.id ~= 0
+		confettiButton.BackgroundColor3 = (state.coins or 0) >= Bugs.Confetti.cost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 	end
 	blasterTitle.Text = ("🔫 %s  (power %d)"):format(b.name, b.damage)
 	if b.nextName then
@@ -446,6 +490,50 @@ local function renderGnomes()
 	end
 	gnomeTitle.Text = ("🧙 Gnome Crate  (%d of %d found)"):format(have, #Gnomes.List)
 	gnomeButton.BackgroundColor3 = (state.coins or 0) >= Gnomes.CrateCost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
+end
+
+-- Fence and robot, also at Agent Thorn's.
+local function coinsText(n)
+	return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+shopHeader("FENCE")
+local fenceRow = shopRow(64, Color3.fromRGB(80, 70, 55), Color3.fromRGB(210, 180, 130))
+local fenceTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🧱 Fence", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = fenceRow })
+local fenceNote = text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "", TextColor3 = Color3.fromRGB(240, 225, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = fenceRow })
+local fenceButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "", ZIndex = 6, Parent = fenceRow }, function()
+	Remotes:WaitForChild("DefenseBuy"):FireServer("fence")
+end)
+shopHeader("ROBOT")
+local robotRow = shopRow(64, Color3.fromRGB(60, 65, 80), Color3.fromRGB(255, 90, 90))
+text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🤖 Personal Robot", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = robotRow })
+text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Guards your garden for 15 minutes.", TextColor3 = Color3.fromRGB(220, 225, 240), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = robotRow })
+button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 " .. coinsText(Bugs.PersonalCost), ZIndex = 6, Parent = robotRow }, function()
+	Remotes:WaitForChild("DefenseBuy"):FireServer("robot")
+end)
+local function renderFence()
+	local f = state and state.fence
+	if not f then
+		return
+	end
+	fenceTitle.Text = ("🧱 %s Fence"):format(f.name)
+	if f.hurt then
+		fenceNote.Text = "Your fence is damaged."
+		fenceButton.Text = "FIX 🪙 " .. coinsText(f.repair)
+	elseif f.nextName then
+		fenceNote.Text = ("Next: %s Fence"):format(f.nextName)
+		fenceButton.Text = "🪙 " .. coinsText(f.nextCost)
+	else
+		fenceNote.Text = "The strongest fence there is!"
+		fenceButton.Text = "MAX"
+	end
+end
+shopList = mainShopList
+
+-- In the Shop, one line pointing at the store.
+shopHeader("DEFENSE")
+do
+	local row = shopRow(44, Color3.fromRGB(35, 45, 70), Color3.fromRGB(235, 195, 70))
+	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "★ Blasters, gnomes, fences, robots: see Agent Thorn by the plaza", TextColor3 = Color3.fromRGB(240, 225, 170), ZIndex = 6, Parent = row })
 end
 
 -- Packs
@@ -612,6 +700,7 @@ task.spawn(function()
 		renderPass()
 		renderBlaster()
 		renderGnomes()
+		renderFence()
 		local cosmetics = store and store.cosmetics
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true
