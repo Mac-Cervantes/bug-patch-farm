@@ -1,4 +1,4 @@
-# Bug Patch Farm
+# Swarm Garden
 
 A Roblox garden farming simulator: grow crops, chase rare mutations, and defend your garden from bug monster swarms every weekend.
 
