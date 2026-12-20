@@ -225,30 +225,247 @@ local revealEgg = make("Frame", { Size = UDim2.fromOffset(160, 200), AnchorPoint
 local revealName = text({ Size = UDim2.fromOffset(500, 50), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.45, 120), ZIndex = 11, Text = "", Parent = reveal })
 local revealSub = text({ Size = UDim2.fromOffset(500, 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.45, 172), ZIndex = 11, Text = "", Parent = reveal })
 
+-- Sounds for the reveal. Every ID was checked against Roblox's audio library:
+--   1842251033 Snare Drum Roll (APMOfficial)      9113966034 Crash Cymbal (ProSoundEffects)
+--   9113959332 Crack Egg Crunchy 9 (ProSoundEffects)  1844584698 Winner fanfare (APMOfficial)
+--   9116395089 Magic chimes (ProSoundEffects)      9117240797 Party Horn 6 (ProSoundEffects)
+--   9112766176 Crowd Cheer And Applause 1 (ProSoundEffects)
+local SoundService = game:GetService("SoundService")
+local function revealSound(id, volume)
+	local sound = Instance.new("Sound")
+	pcall(function()
+		sound.SoundId = "rbxassetid://" .. id
+		sound.Volume = volume
+		sound.Parent = SoundService
+	end)
+	return sound
+end
+local hatchSounds = {
+	drumroll = revealSound(1842251033, 0.6),
+	cymbal = revealSound(9113966034, 0.6),
+	crack = revealSound(9113959332, 0.7),
+	fanfare = revealSound(1844584698, 0.55),
+	chimes = revealSound(9116395089, 0.6),
+	horn = revealSound(9117240797, 0.6),
+	cheer = revealSound(9112766176, 0.5),
+}
+local function playSound(name)
+	pcall(function()
+		hatchSounds[name].TimePosition = 0
+		hatchSounds[name]:Play()
+	end)
+end
+local function fadeOut(name, seconds)
+	local sound = hatchSounds[name]
+	local volume = sound.Volume
+	local tween = TweenService:Create(sound, TweenInfo.new(seconds), { Volume = 0 })
+	tween:Play()
+	tween.Completed:Connect(function()
+		sound:Stop()
+		sound.Volume = volume
+	end)
+end
+
+-- Extra layers for the big moments.
+local revealRays = make("Frame", { Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), BackgroundTransparency = 1, Visible = false, ZIndex = 10, Parent = reveal })
+for i = 1, 12 do
+	make("Frame", {
+		Size = UDim2.fromOffset(26, 900),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Rotation = i * 15,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.8,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+		Parent = revealRays,
+	})
+end
+local revealFlash = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 14, Parent = reveal })
+local revealBanner = text({ Size = UDim2.fromOffset(640, 76), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.45, -130), ZIndex = 13, Text = "", Visible = false, Parent = reveal })
+local bannerScale = make("UIScale", { Scale = 1, Parent = revealBanner })
+local cracks = {}
+for i, spec in { { 0.5, 0.3, 70, 25 }, { 0.42, 0.45, 60, -35 }, { 0.6, 0.55, 64, 40 }, { 0.48, 0.68, 54, -20 } } do
+	cracks[i] = make("Frame", {
+		Size = UDim2.fromOffset(spec[3], 5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(spec[1], spec[2]),
+		Rotation = spec[4],
+		BackgroundColor3 = Color3.fromRGB(30, 20, 20),
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 12,
+		Parent = revealEgg,
+	})
+end
+local skipReveal = false
+reveal.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		skipReveal = true -- a tap closes the celebration early
+	end
+end)
+
+local CONFETTI_COLORS = {
+	Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 200, 60), Color3.fromRGB(90, 220, 110),
+	Color3.fromRGB(80, 160, 255), Color3.fromRGB(220, 110, 255), Color3.fromRGB(255, 255, 255),
+}
+local confettiRng = Random.new()
+local function confetti(count, accent)
+	for i = 1, count do
+		local piece = Instance.new("Frame")
+		piece.Size = UDim2.fromOffset(confettiRng:NextInteger(8, 16), confettiRng:NextInteger(10, 22))
+		piece.AnchorPoint = Vector2.new(0.5, 0.5)
+		piece.Position = UDim2.fromScale(0.5, 0.45)
+		piece.Rotation = confettiRng:NextInteger(0, 360)
+		piece.BackgroundColor3 = (i % 4 == 0 and accent) or CONFETTI_COLORS[confettiRng:NextInteger(1, #CONFETTI_COLORS)]
+		piece.BorderSizePixel = 0
+		piece.ZIndex = 12
+		piece.Parent = reveal
+		-- Burst outward, then flutter down off the screen.
+		local angle = confettiRng:NextNumber() * math.pi * 2
+		local reach = confettiRng:NextNumber(0.12, 0.5)
+		local burst = UDim2.fromScale(0.5 + math.cos(angle) * reach, 0.45 + math.sin(angle) * reach * 0.8 - 0.1)
+		local out = TweenService:Create(piece, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = burst, Rotation = piece.Rotation + confettiRng:NextInteger(-200, 200) })
+		out:Play()
+		out.Completed:Connect(function()
+			local fall = TweenService:Create(piece, TweenInfo.new(confettiRng:NextNumber(1.6, 3), Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
+				Position = UDim2.fromScale(burst.X.Scale + confettiRng:NextNumber(-0.08, 0.08), 1.15),
+				Rotation = piece.Rotation + confettiRng:NextInteger(-360, 360),
+			})
+			fall:Play()
+			fall.Completed:Connect(function()
+				piece:Destroy()
+			end)
+		end)
+	end
+end
+
+local RARITY_RANK = {}
+for i, rarity in Seeds.Rarities do
+	RARITY_RANK[rarity] = i
+end
+
+-- The hatch moment scales with what came out:
+--   Common / Uncommon: a quick wobble and pop.
+--   Rare / Epic: drumroll, cracks, a flash, cymbal and confetti.
+--   Legendary / Mythic / Shiny: longer drumroll, light rays, a huge double
+--   burst of confetti, party horn and a cheering crowd.
 local function playReveal(egg, result)
+	local rank = RARITY_RANK[result.rarity] or 1
+	if result.shiny then
+		rank = math.max(rank, 5)
+	end
+	local tier = rank >= 5 and 3 or (rank >= 3 and 2 or 1)
+	local info = result.kind == "power" and Powers.ByName[result.name] or Pets.ByName[result.name]
+	local rarityColor = Seeds.RarityColors[result.rarity] or Color3.new(1, 1, 1)
+
+	skipReveal = false
 	reveal.Visible = true
+	revealRays.Visible = false
+	revealBanner.Visible = false
+	revealFlash.BackgroundTransparency = 1
 	revealEgg.BackgroundColor3 = egg.color
 	revealEgg.Rotation = 0
+	revealEgg.Size = UDim2.fromOffset(160, 200)
 	revealName.Text = ""
 	revealSub.Text = ""
-	-- Wobble faster and faster, then pop.
-	for i = 1, 6 do
-		local angle = (i % 2 == 0) and 15 or -15
-		local tween = TweenService:Create(revealEgg, TweenInfo.new(0.32 - i * 0.04), { Rotation = angle })
+	for _, crack in cracks do
+		crack.Visible = false
+	end
+
+	-- Wobble faster and faster. Bigger moments wobble for longer and crack.
+	local wobbles = ({ 4, 10, 16 })[tier]
+	if tier >= 2 then
+		playSound("drumroll")
+	end
+	for i = 1, wobbles do
+		local progress = i / wobbles
+		local angle = ((i % 2 == 0) and 1 or -1) * (10 + progress * 14)
+		local tween = TweenService:Create(revealEgg, TweenInfo.new(0.3 - progress * 0.2), { Rotation = angle })
 		tween:Play()
 		tween.Completed:Wait()
+		if tier >= 2 then
+			local showing = math.floor(progress * #cracks + 0.001)
+			for c = 1, showing do
+				if not cracks[c].Visible then
+					cracks[c].Visible = true
+					playSound("crack")
+				end
+			end
+		end
+		if tier == 3 then -- the egg swells as it gets ready to burst
+			revealEgg.Size = UDim2.fromOffset(160 + progress * 50, 200 + progress * 60)
+		end
 	end
 	revealEgg.Rotation = 0
-	local info = result.kind == "power" and Powers.ByName[result.name] or Pets.ByName[result.name]
+	for _, crack in cracks do
+		crack.Visible = false
+	end
+
+	-- The reveal.
+	if tier >= 2 then
+		fadeOut("drumroll", 0.25)
+		playSound("cymbal")
+		revealFlash.BackgroundTransparency = 0
+		TweenService:Create(revealFlash, TweenInfo.new(tier == 3 and 0.9 or 0.5), { BackgroundTransparency = 1 }):Play()
+	else
+		playSound("crack")
+	end
+	playSound("chimes")
+	if tier >= 2 then
+		playSound("fanfare")
+	end
 	revealEgg.BackgroundColor3 = info.color
-	local rarityColor = Seeds.RarityColors[result.rarity] or Color3.new(1, 1, 1)
 	revealName.Text = (result.shiny and "SHINY " or "") .. result.name
 	revealName.TextColor3 = result.shiny and Color3.fromRGB(255, 240, 120) or rarityColor
 	revealSub.Text = ("%s%s  |  %s"):format(result.isNew and "NEW!  " or "", result.rarity, result.describe)
 	revealSub.TextColor3 = rarityColor
 	revealEgg.Size = UDim2.fromOffset(60, 60)
-	TweenService:Create(revealEgg, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(170, 170) }):Play()
-	task.wait(2.2)
+	local finalSize = ({ 170, 200, 240 })[tier]
+	TweenService:Create(revealEgg, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(finalSize, finalSize) }):Play()
+
+	local spin
+	if tier >= 2 then
+		revealBanner.Text = (result.shiny and "SHINY " or "") .. string.upper(result.rarity) .. "!"
+		revealBanner.TextColor3 = rarityColor
+		revealBanner.Visible = true
+		bannerScale.Scale = 0.2
+		TweenService:Create(bannerScale, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Scale = tier == 3 and 1.25 or 1 }):Play()
+		confetti(tier == 3 and 90 or 50, rarityColor)
+	end
+	if tier == 3 then
+		playSound("horn")
+		playSound("cheer")
+		revealRays.Visible = true
+		revealRays.Rotation = 0
+		for _, ray in revealRays:GetChildren() do
+			ray.BackgroundColor3 = rarityColor
+		end
+		spin = TweenService:Create(revealRays, TweenInfo.new(8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 })
+		spin:Play()
+		task.delay(0.7, function()
+			if reveal.Visible then
+				confetti(70, rarityColor)
+				playSound("horn")
+			end
+		end)
+	end
+
+	-- Hold so the player can enjoy it; a tap skips ahead.
+	local hold = ({ 1.6, 3, 4.5 })[tier]
+	local waited = 0
+	skipReveal = false
+	while waited < hold and not skipReveal do
+		waited += task.wait(0.05)
+	end
+	if spin then
+		spin:Cancel()
+	end
+	if tier == 3 then
+		fadeOut("cheer", 0.6)
+	end
+	revealRays.Visible = false
+	revealBanner.Visible = false
 	reveal.Visible = false
 end
 
@@ -294,12 +511,20 @@ hatchButton = button({
 		return
 	end
 	hatching = true
+	-- Tells the sound script that this hatch has its own soundtrack.
+	player:SetAttribute("HatchRevealBusy", true)
 	local ok, result = Remotes.HatchEgg:InvokeServer(currentEgg)
 	if ok then
 		eggWindow.Visible = false
-		playReveal(Pets.EggByName[currentEgg] or Powers.CapsuleByName[currentEgg], result)
+		local played, err = pcall(playReveal, Pets.EggByName[currentEgg] or Powers.CapsuleByName[currentEgg], result)
+		if not played then
+			warn("[Pets] Hatch reveal failed:", err)
+			reveal.Visible = false
+		end
 		eggWindow.Visible = true
+		player:SetAttribute("HatchRevealBusy", false)
 	else
+		player:SetAttribute("HatchRevealBusy", false)
 		hatchButton.Text = tostring(result)
 		task.delay(1.5, renderEgg)
 	end

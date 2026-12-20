@@ -319,7 +319,8 @@ local function onState(state)
 			local full = math.clamp(cur.backpack / math.max(num(state.backpackMax), 1), 0, 1)
 			play("pop", 0.9 + full * 0.4, 0.04)
 		end
-		if cur.pets > last.pets then
+		-- The egg window plays its own drumroll and fanfare for hatches made there.
+		if cur.pets > last.pets and not player:GetAttribute("HatchRevealBusy") then
 			play("eggCrack")
 			task.delay(0.3, play, "sparkle")
 			task.delay(0.5, play, "fanfare")
