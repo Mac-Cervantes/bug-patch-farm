@@ -23,6 +23,8 @@ local function label(parent, text, color, height, width, tall, range)
 	gui.StudsOffset = Vector3.new(0, height or 6, 0)
 	gui.AlwaysOnTop = false
 	gui.MaxDistance = range or 150
+	-- Stop growing when the camera gets close, so a sign never fills the screen.
+	gui.DistanceLowerLimit = 18
 	local t = Instance.new("TextLabel")
 	t.Name = "Text"
 	t.Size = UDim2.fromScale(1, 1)
@@ -247,7 +249,7 @@ function World.build()
 		})
 		eggPart.Parent = eggsModel
 		local cost = egg.currency == "Coins" and (egg.cost .. " Coins") or (egg.cost .. " Bug Shells")
-		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5, 10, 3, 70)
+		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5, 9, 2.6, 45)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = o.capsule and "See odds and open" or "See odds and hatch"
 		prompt.ObjectText = egg.name

@@ -62,7 +62,7 @@ local function snapshot(player)
 	return {
 		coins = data.coins,
 		seeds = data.seeds,
-		selected = player:GetAttribute("SelectedSeed"),
+		selected = PlotService.ensureSeed(player, data),
 		backpackCount = #data.backpack,
 		backpackMax = PlotService.backpackSize(player),
 		backpackValue = backpackValue,

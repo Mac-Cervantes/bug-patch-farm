@@ -165,6 +165,14 @@ local function renderHotbar()
 				text({ Size = UDim2.new(1, -6, 0, 18), Position = UDim2.new(0, 3, 0, 38), Text = name, TextColor3 = selected and Color3.new(0, 0, 0) or Color3.new(1, 1, 1) }),
 				text({ Size = UDim2.new(1, -6, 0, 16), Position = UDim2.new(0, 3, 0, 56), Text = "x" .. count, TextColor3 = selected and Color3.new(0, 0, 0) or Color3.fromRGB(200, 200, 200) }),
 			})
+			if selected then
+				-- The seed that will be planted glows and pulses, so nobody has to read.
+				local stroke = button:FindFirstChildOfClass("UIStroke")
+				stroke.Color = Color3.fromRGB(255, 255, 255)
+				TweenService:Create(stroke, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Thickness = 9, Color = Color3.fromRGB(255, 200, 0) }):Play()
+				local scale = make("UIScale", { Scale = 1, Parent = button })
+				TweenService:Create(scale, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.15 }):Play()
+			end
 			button.Activated:Connect(function()
 				Remotes.SelectSeed:FireServer(name)
 			end)
@@ -256,7 +264,12 @@ local toastHolder = make("Frame", {
 }, { make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Top }) })
 
 local toastCount = 0
+local showing = {} -- messages on screen now, so the same one never stacks up
 function toast(message, color, big)
+	if showing[message] then
+		return
+	end
+	showing[message] = true
 	toastCount += 1
 	local label = text({
 		Size = UDim2.new(1, 0, 0, big and 40 or 28),
@@ -269,6 +282,7 @@ function toast(message, color, big)
 	task.delay(big and 5 or 3, function()
 		TweenService:Create(label, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		task.wait(0.5)
+		showing[message] = nil
 		label:Destroy()
 	end)
 end

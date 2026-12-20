@@ -109,8 +109,7 @@ local function updateVisual(entry, tileData, now)
 			Color = info.color,
 			Material = Enum.Material.SmoothPlastic,
 		})
-		local gui = World.label(plant, "", Color3.new(1, 1, 1), 3, 7, 1.4, 45)
-		gui.AlwaysOnTop = true -- small, close-range, and must show through the plant
+		local gui = World.label(plant, "", Color3.new(1, 1, 1), 3, 5, 1, 40)
 		gui.Name = "Timer"
 		plant.Parent = entry.part
 	end
@@ -150,10 +149,28 @@ function PlotService.refreshPlot(plot)
 	end
 end
 
-local function plant(player, data, entry)
+-- Players never have to pick a seed by hand: if nothing valid is selected,
+-- the first seed they own is selected for them.
+function PlotService.ensureSeed(player, data)
 	local seedName = player:GetAttribute("SelectedSeed")
-	if not seedName or (data.seeds[seedName] or 0) <= 0 then
-		notify(player, "Pick a seed from your hotbar first, or buy some at the Seed Shop.")
+	if seedName and (data.seeds[seedName] or 0) > 0 then
+		return seedName
+	end
+	seedName = nil
+	for _, name in Seeds.Order do
+		if (data.seeds[name] or 0) > 0 then
+			seedName = name
+			break
+		end
+	end
+	player:SetAttribute("SelectedSeed", seedName)
+	return seedName
+end
+
+local function plant(player, data, entry)
+	local seedName = PlotService.ensureSeed(player, data)
+	if not seedName then
+		notify(player, "No seeds left! Buy more at the Seed Shop.", Color3.fromRGB(255, 200, 120))
 		return
 	end
 	data.seeds[seedName] -= 1
