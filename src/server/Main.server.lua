@@ -140,6 +140,7 @@ end)
 BugService.start(deps, PlotService, PetService)
 StoreService.start(deps, PetService, BugService, OfferStarter)
 GuideService.start(deps, PlotService, BugService)
+require(Services.WinterService).start() -- December only
 PlotService.getBoosts = PetService.getBoosts
 PlotService.weatherBoost = WeatherService.mutationBoost
 

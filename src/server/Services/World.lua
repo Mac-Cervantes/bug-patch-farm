@@ -331,14 +331,14 @@ function World.build()
 		local spawn = Instance.new("SpawnLocation")
 		spawn.Anchored = true
 		spawn.Size = Vector3.new(8, 1, 8)
-		spawn.Position = Vector3.new(0, 0.5, 22)
+		spawn.Position = Vector3.new(0, 0.5, 36)
 		spawn.Transparency = 0.5
 		spawn.Neutral = true
 		spawn.Parent = workspace
 	end
 
 	-- Town plaza in the middle of the map.
-	part({ Name = "Plaza", Size = Vector3.new(100, 0.2, 44), Position = Vector3.new(0, 0.1, 8), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
+	part({ Name = "Plaza", Size = Vector3.new(100, 0.2, 54), Position = Vector3.new(0, 0.1, 13), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
 	local rgb = Color3.fromRGB
 	local shopPrompt = stand("SeedShop", Vector3.new(-38, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
 		{ rgb(255, 140, 0), rgb(120, 220, 90), rgb(250, 220, 70), rgb(230, 50, 40), rgb(255, 120, 20) })
