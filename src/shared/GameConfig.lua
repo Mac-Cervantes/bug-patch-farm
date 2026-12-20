@@ -3,7 +3,7 @@
 
 local GameConfig = {
 	StartingCoins = 50,
-	StartingSeeds = { Carrot = 3 },
+	StartingSeeds = { Carrot = 6 },
 
 	TilesPerPlot = 12, -- 3 columns x 4 rows
 	PlotCount = 6, -- max players per server

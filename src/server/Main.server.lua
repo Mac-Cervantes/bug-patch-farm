@@ -14,6 +14,8 @@ local PlotService = require(Services.PlotService)
 local PetService = require(Services.PetService)
 local DailyService = require(Services.DailyService)
 local WeatherService = require(Services.WeatherService)
+local BugService = require(Services.BugService)
+local StoreService = require(Services.StoreService)
 
 -- Remotes ---------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -37,6 +39,9 @@ local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet 
 local SetPower = remote("RemoteEvent", "SetPower") -- client -> server: pet id, power name or nil
 local ClaimDaily = remote("RemoteFunction", "ClaimDaily") -- client -> server
 local ClaimQuest = remote("RemoteFunction", "ClaimQuest") -- client -> server: quest index
+local UseMeteor = remote("RemoteFunction", "UseMeteor") -- client -> server
+local WatchAd = remote("RemoteFunction", "WatchAd") -- client -> server
+local OfferStarter = remote("RemoteEvent", "OfferStarter") -- server -> client
 remotes.Parent = ReplicatedStorage
 
 -- State sync ------------------------------------------------------------
@@ -65,6 +70,8 @@ local function snapshot(player)
 		pets = PetService.view(player),
 		daily = DailyService.view(player),
 		weather = WeatherService.view(),
+		swarm = BugService.view(player),
+		store = StoreService.view(player),
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
 	}
 end
@@ -91,8 +98,8 @@ local function onChanged(player)
 	end)
 end
 
-local function notify(player, text, color)
-	Notify:FireClient(player, text, color)
+local function notify(player, text, color, big)
+	Notify:FireClient(player, text, color, big)
 end
 
 local function announce(text, color)
@@ -106,6 +113,9 @@ local deps = {
 	announce = announce,
 	track = function(player, kind, amount)
 		DailyService.track(player, kind, amount)
+		if kind == "sell" then
+			StoreService.onSale(player)
+		end
 	end,
 }
 
@@ -121,9 +131,24 @@ WeatherService.start(deps, function()
 		onChanged(player)
 	end
 end)
+BugService.start(deps, PlotService, PetService)
+StoreService.start(deps, PetService, BugService, OfferStarter)
 PlotService.getBoosts = PetService.getBoosts
 PlotService.weatherBoost = WeatherService.mutationBoost
 
+UseMeteor.OnServerInvoke = function(player)
+	return BugService.useMeteor(player)
+end
+local watchingAd = {}
+WatchAd.OnServerInvoke = function(player)
+	if watchingAd[player] then
+		return false
+	end
+	watchingAd[player] = true
+	local ok = StoreService.watchAd(player)
+	watchingAd[player] = nil
+	return ok
+end
 ClaimDaily.OnServerInvoke = function(player)
 	return DailyService.claimLogin(player)
 end
@@ -224,6 +249,7 @@ local function onPlayerAdded(player)
 	end
 
 	onChanged(player)
+	task.spawn(BugService.startTutorial, player)
 	local warning = player:GetAttribute("DataWarning")
 	if warning then
 		notify(player, warning, Color3.fromRGB(255, 120, 120))
@@ -239,6 +265,8 @@ Players.PlayerRemoving:Connect(function(player)
 	PlotService.release(player)
 	ShopService.removePlayer(player)
 	PetService.removePlayer(player)
+	BugService.removePlayer(player)
+	watchingAd[player] = nil
 	lastHatch[player] = nil
 	DataService.release(player)
 	lastHome[player] = nil

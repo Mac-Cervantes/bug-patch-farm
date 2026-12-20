@@ -35,6 +35,22 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 - Weather every 15 minutes (Rain, Thunderstorm, Golden Hour, rare Rainbow) that boosts mutations server-wide
 - Days reset at 00:00 UTC. Tune it all in `src/shared/Daily.lua`
 
+## Bug swarms, Meteor Shower and store
+
+- **Opening invasion:** a new player's garden is swarmed in the first seconds. They get one free Meteor Shower to wipe the bugs out. Opening bugs never eat anything, and if the player does nothing the bugs leave after 75 seconds.
+- **Weekend waves:** every 30 minutes on Saturday and Sunday (UTC), Aphids, Beetles, Locusts and flying Hornets attack every online player's plot. Tap bugs to swat them; equipped Guard pets and combat Powers (lasers, freeze, fire, chain lightning) fight automatically. Kills pay Bug Shells.
+- **Fair-play limits:** a wave eats at most 3 plants per plot and never Legendary or Mythic plants.
+- **Meteor Shower:** clears a whole wave. Sold for Robux, with an optional rewarded ad button when Roblox has an ad available.
+- **Starter Pack:** offered once after the first sale; fixed contents, no random rolls.
+- A goal hint above the hotbar always tells players what to do next, and the HUD scales down on phones.
+
+### Turning on the store
+
+1. Publish the game, then open Creator Dashboard > your game > Monetization > Developer Products.
+2. Create **Meteor Shower** (49 Robux) and **Starter Pack** (99 Robux).
+3. Paste each product's ID into `src/shared/Products.lua`. While an ID is 0, that purchase stays hidden.
+4. Rewarded ads need 2,000+ monthly visitors, ID verification and 2-step verification on the publisher account. The ad button appears by itself once Roblox reports an ad is available.
+
 ## Run it in Roblox Studio
 
 You need [Roblox Studio](https://create.roblox.com/) and [Rojo](https://rojo.space/), which syncs these files into Studio.
@@ -64,13 +80,17 @@ Controls: click a seed in the bottom hotbar, walk to a soil tile and press **E**
 | `src/server/Services/DailyService.lua` | ServerScriptService.Server | Login calendar and daily quests |
 | `src/server/Services/WeatherService.lua` | ServerScriptService.Server | Weather events |
 | `src/client/Daily.client.lua` | StarterPlayerScripts.Client | Daily menu and weather banner |
+| `src/shared/Bugs.lua`, `src/shared/Products.lua` | ReplicatedStorage.Shared | Bug and wave tuning; Robux product IDs |
+| `src/server/Services/BugService.lua` | ServerScriptService.Server | Invasion opening, weekend waves, pet combat, Meteor Shower |
+| `src/server/Services/StoreService.lua` | ServerScriptService.Server | Purchases and rewarded ads |
+| `src/client/Swarm.client.lua` | StarterPlayerScripts.Client | Bug counter, Meteor button, Starter Pack offer |
 | `src/client/Pets.client.lua` | StarterPlayerScripts.Client | Egg odds window, hatch reveal, My Pets window |
 
 To rebalance the game, edit `Seeds.lua`, `Mutations.lua` and `GameConfig.lua`.
 
 ## Next milestones
 
-2. Progression: land expansion, sprinklers, Collection book UI and bonuses
-3. Swarm Weekend: bugs that attack plots, swatter, turrets, Bug Shells, Bug Queen boss
-4. Store: gamepasses and developer products, with odds shown on any paid random item and PolicyService checks, per Roblox's [paid random items policy](https://create.roblox.com/docs/production/monetization/paid-random-items)
-5. Polish: phone controls, tutorial, sounds, icon and thumbnail
+1. Bug Queen boss and the Bug Shell event shop
+2. Gamepasses (Fast Grow, Auto-Sell, pet slots) and a Robux egg with an odds screen and PolicyService checks, per Roblox's [paid random items policy](https://create.roblox.com/docs/production/monetization/paid-random-items)
+3. Land expansion, sprinklers, Collection book UI
+4. Real 3D models, sounds, icon and thumbnail

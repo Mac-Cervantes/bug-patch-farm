@@ -86,6 +86,36 @@ local weekendBanner = text({
 	Parent = gui,
 })
 
+-- Next-goal hint, so new players always know what to do ------------------
+local goalLabel = text({
+	Size = UDim2.new(0, 560, 0, 26),
+	Position = UDim2.new(0.5, -280, 1, -118),
+	Text = "",
+	TextColor3 = Color3.fromRGB(255, 240, 170),
+	TextStrokeTransparency = 0.3,
+	Parent = gui,
+})
+
+local function nextGoal()
+	local swarm, pets = state.swarm, state.pets
+	if swarm and swarm.tutorial then
+		return "Goal: tap FREE Meteor Shower to save your garden!"
+	elseif swarm and swarm.active then
+		return "Goal: tap bugs to swat them. Your pets fight too!"
+	elseif state.collected == 0 then
+		return "Goal: pick Carrot below, then press E on a soil tile to plant it"
+	elseif state.backpackCount > 0 and state.coins < 30 then
+		return "Goal: sell your crops at the Market in the middle of the map"
+	elseif pets and #pets.list == 0 then
+		return ("Goal: hatch your first pet from the Garden Egg (%s/1,000 Coins)"):format(short(math.min(state.coins, 1000)))
+	elseif pets and pets.powerIndexCount == 0 then
+		return ("Goal: give a pet a Power from a Power Capsule (%s/10K Coins)"):format(short(math.min(state.coins, 10000)))
+	elseif pets then
+		return ("Goal: complete your Pet Index (%d/%d)"):format(pets.indexCount, pets.indexTotal)
+	end
+	return ""
+end
+
 -- Seed hotbar -----------------------------------------------------------
 local hotbar = make("Frame", {
 	Size = UDim2.new(1, -20, 0, 76),
@@ -242,6 +272,7 @@ local function render()
 	coinsLabel.Text = short(state.coins) .. " Coins"
 	bagLabel.Text = ("Bag %d/%d  (%s)"):format(state.backpackCount, state.backpackMax, short(state.backpackValue))
 	weekendBanner.Visible = state.swarmWeekend
+	goalLabel.Text = nextGoal()
 	renderHotbar()
 	if shop.Visible then
 		renderShop()
@@ -273,5 +304,21 @@ task.spawn(function()
 		task.wait(1)
 	end
 end)
+
+-- Shrink the whole HUD on small screens (phones).
+do
+	local uiScale = Instance.new("UIScale")
+	uiScale.Parent = gui
+	local function fit()
+		local camera = workspace.CurrentCamera
+		if camera then
+			uiScale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.45, 1)
+		end
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+end
 
 gui.Parent = player:WaitForChild("PlayerGui")

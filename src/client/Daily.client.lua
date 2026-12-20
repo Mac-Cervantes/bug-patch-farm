@@ -199,4 +199,20 @@ task.spawn(function()
 	end
 end)
 
+-- Shrink the whole HUD on small screens (phones).
+do
+	local uiScale = Instance.new("UIScale")
+	uiScale.Parent = gui
+	local function fit()
+		local camera = workspace.CurrentCamera
+		if camera then
+			uiScale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.45, 1)
+		end
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+end
+
 gui.Parent = player:WaitForChild("PlayerGui")

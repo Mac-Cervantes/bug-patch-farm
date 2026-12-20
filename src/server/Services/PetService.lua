@@ -289,6 +289,48 @@ function PetService.setPower(player, petId, powerName)
 	end
 end
 
+-- Equipped pets that can fight, with the floating part for each.
+function PetService.getFighters(player)
+	local list = {}
+	local parts = followers[player] or {}
+	for i, pet in PetService.equipped(player) do
+		local fighter = Powers.totalBoosts({ pet }).fighters[1]
+		if fighter and parts[i] then
+			fighter.part = parts[i].part
+			table.insert(list, fighter)
+		end
+	end
+	return list
+end
+
+-- Adds a specific pet (Starter Pack, rewards). Skips the inventory cap.
+function PetService.grantPet(player, petName)
+	local data = DataService.get(player)
+	if not data or not Pets.ByName[petName] then
+		return
+	end
+	ensureData(data)
+	local pet = { id = HttpService:GenerateGUID(false), name = petName, shiny = false, equipped = false }
+	table.insert(data.pets, pet)
+	data.petIndex[petName] = true
+	if #PetService.equipped(player) < PetService.slots(player) then
+		pet.equipped = true
+		buildFollowers(player)
+	end
+	onChanged(player)
+end
+
+function PetService.grantPower(player, powerName)
+	local data = DataService.get(player)
+	if not data or not Powers.ByName[powerName] then
+		return
+	end
+	ensureData(data)
+	data.powers[powerName] = (data.powers[powerName] or 0) + 1
+	data.powerIndex[powerName] = true
+	onChanged(player)
+end
+
 function PetService.view(player)
 	local data = DataService.get(player)
 	if not data then

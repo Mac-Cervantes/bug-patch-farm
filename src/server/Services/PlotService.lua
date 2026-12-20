@@ -277,6 +277,41 @@ function PlotService.sellAll(player)
 	notify(player, ("Sold for %s Coins!"):format(total), Color3.fromRGB(255, 215, 0))
 end
 
+function PlotService.getPlot(player)
+	return plotOf[player]
+end
+
+-- Planted tiles on a player's plot: { index, position, rarity }.
+function PlotService.plantedTiles(player)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	local list = {}
+	if plot and data then
+		for _, entry in plot.tiles do
+			local tileData = data.tiles[tostring(entry.index)]
+			if tileData then
+				local info = Seeds.get(tileData.seed)
+				table.insert(list, { index = entry.index, position = entry.part.Position, rarity = info and info.rarity or "Common" })
+			end
+		end
+	end
+	return list
+end
+
+-- A bug finished eating a plant. Returns the seed name, or nil.
+function PlotService.eatTile(player, index)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	local tileData = data and data.tiles[tostring(index)]
+	if not plot or not tileData then
+		return nil
+	end
+	data.tiles[tostring(index)] = nil
+	clearVisual(plot.tiles[index])
+	onChanged(player)
+	return tileData.seed
+end
+
 function PlotService.assign(player)
 	for _, plot in plots do
 		if not plot.owner then
