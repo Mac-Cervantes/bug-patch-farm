@@ -63,8 +63,11 @@ end
 -- Garden skins and pet packs (looks only; see CosmeticsService).
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 for skinName, skin in Cosmetics.Skins do
-	grants[Products[skin.product]] = function(player)
-		StoreService.cosmetics.grantSkin(player, skinName)
+	local product = skin.product and Products[skin.product] -- earned skins have no product
+	if product then
+		grants[product] = function(player)
+			StoreService.cosmetics.grantSkin(player, skinName)
+		end
 	end
 end
 for key, pack in Products.PetPackContents do
