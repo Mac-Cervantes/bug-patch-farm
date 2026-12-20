@@ -398,6 +398,53 @@ local function defenseStore(position)
 	return prompt
 end
 
+-- Chef Crumb's food cart: a small snack cart with a striped umbrella and a
+-- cheerful chef. Faces +Z (toward the spawn).
+local function foodCart(position)
+	local model = Instance.new("Model")
+	model.Name = "FoodCart"
+	local red = Color3.fromRGB(225, 55, 55)
+	local white = Color3.fromRGB(250, 250, 250)
+	local counter = part({ Name = "Counter", Size = Vector3.new(8, 3, 3), Position = position + Vector3.new(0, 2, 2), Color = red })
+	counter.Parent = model
+	part({ Name = "CounterTop", Size = Vector3.new(8.6, 0.3, 3.6), Position = position + Vector3.new(0, 3.65, 2), Color = white }).Parent = model
+	for _, x in { -3, 3 } do -- wheels
+		part({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 1.8, 1.8), Position = position + Vector3.new(x, 0.9, 3.6), Color = Color3.fromRGB(40, 40, 45), CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(x, 0.9, 3.6)) * CFrame.Angles(0, math.pi / 2, 0) }).Parent = model
+	end
+	-- Umbrella: a pole and four striped rings.
+	part({ Name = "Pole", Size = Vector3.new(0.4, 11, 0.4), Position = position + Vector3.new(-3.2, 5.5, 0.4), Color = Color3.fromRGB(200, 200, 205), Material = Enum.Material.Metal }).Parent = model
+	for i, width in { 11, 8.5, 5.5, 2.5 } do
+		part({ Name = "Umbrella", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, width, width), Color = i % 2 == 1 and red or white, Material = Enum.Material.Fabric, CanCollide = false,
+			CFrame = CFrame.new(position + Vector3.new(-3.2, 10.4 + i * 0.45, 0.4)) * CFrame.Angles(0, 0, math.pi / 2) }).Parent = model
+	end
+	-- Snacks on the counter.
+	for i, color in { Color3.fromRGB(255, 210, 225), Color3.fromRGB(255, 235, 70), Color3.fromRGB(230, 50, 40), Color3.fromRGB(255, 130, 200) } do
+		part({ Name = "Snack", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.9, 0.9), Position = position + Vector3.new(-3.6 + i * 1.6, 4.25, 2.4), Color = color, CanCollide = false }).Parent = model
+	end
+	label(counter, "🍦 SNACKS", Color3.fromRGB(255, 235, 170), 12.5, 9, 2, 90)
+
+	humanoidVendor(model, position + Vector3.new(1.2, 0, -0.8), white, white, "Chef Crumb", function(rig)
+		local head = rig:FindFirstChild("Head")
+		if head then -- tall white chef's hat
+			local top = head.Position + Vector3.new(0, head.Size.Y * 0.5, 0)
+			part({ Name = "HatBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, 1.3, 1.3), Color = white, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.pi / 2) }).Parent = model
+			part({ Name = "HatPuff", Shape = Enum.PartType.Ball, Size = Vector3.new(1.7, 1.2, 1.7), Position = top + Vector3.new(0, 1.1, 0), Color = white, CanCollide = false }).Parent = model
+		end
+	end)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Snacks"
+	prompt.ObjectText = "Chef Crumb"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	model.PrimaryPart = counter
+	model.Parent = workspace
+	return prompt
+end
+
 function World.build()
 	if not workspace:FindFirstChild("FarmGround") then
 		part({
@@ -441,6 +488,8 @@ function World.build()
 	-- Upstairs in the mall, the Department of Garden Defense: blasters,
 	-- fences, gnomes and robots.
 	local defensePrompt = defenseStore(Mall.Defense)
+	-- The food court: Chef Crumb's snack cart on the plaza.
+	local foodPrompt = foodCart(Mall.FoodCart)
 	-- The mall itself: upper floor, ramps, balcony and window displays.
 	local ok, err = pcall(Mall.build)
 	if not ok then
@@ -451,7 +500,7 @@ function World.build()
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, defensePrompt = defensePrompt, boutiquePrompt = boutiquePrompt, decorPrompt = decorPrompt, plotsFolder = plots }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, defensePrompt = defensePrompt, boutiquePrompt = boutiquePrompt, decorPrompt = decorPrompt, foodPrompt = foodPrompt, plotsFolder = plots }
 end
 
 return World

@@ -604,6 +604,53 @@ local function renderDecor()
 	end
 end
 
+-- Chef Crumb's snack cart: silly looks-only effects for Coins.
+local SnackData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Snacks"))
+local snackWindow = make("Frame", {
+	Size = UDim2.fromOffset(420, 400),
+	Position = UDim2.new(0.5, -210, 0.5, -200),
+	BackgroundColor3 = Color3.fromRGB(110, 40, 40),
+	Visible = false,
+	ZIndex = 6,
+	Parent = gui,
+}, { corner(18), make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(255, 235, 170) }) })
+window(snackWindow, Color3.fromRGB(200, 60, 60))
+local snackTitle = text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "🍦 Snacks", TextColor3 = Color3.fromRGB(255, 240, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = snackWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 6, Parent = snackWindow }, function()
+	snackWindow.Visible = false
+end)
+local snackList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -16, 1, -64),
+	Position = UDim2.fromOffset(8, 56),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	ZIndex = 6,
+	Parent = snackWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+Remotes:WaitForChild("OpenSnacks").OnClientEvent:Connect(function()
+	snackWindow.Visible = true
+end)
+shopList = snackList
+for _, snack in SnackData.List do
+	local row = shopRow(54, Color3.fromRGB(140, 60, 55), snack.color)
+	text({ Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(6, 5), Text = snack.icon, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(56, 4), Text = snack.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -200, 0, 18), Position = UDim2.fromOffset(56, 30), Text = snack.effect .. " for 3 minutes", TextColor3 = Color3.fromRGB(255, 225, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	button({ Size = UDim2.fromOffset(124, 40), Position = UDim2.new(1, -134, 0, 7), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 " .. tostring(snack.cost), ZIndex = 6, Parent = row }, function()
+		Remotes:WaitForChild("BuySnack"):FireServer(snack.name)
+		snackWindow.Visible = false -- so you can see yourself
+	end)
+end
+shopList = mainShopList
+local function renderSnack()
+	local snack = state and state.snack
+	local left = snack and (snack.untilTime - (state.now or os.time())) or 0
+	snackTitle.Text = left > 0 and ("🍦 Snacks  (%s: %d:%02d)"):format(snack.name, left // 60, left % 60) or "🍦 Snacks"
+end
+
 -- Server Party: 2x Coins for everyone on the server.
 shopHeader("PARTY")
 local partyRow = shopRow(64, Color3.fromRGB(120, 60, 130), Color3.fromRGB(255, 215, 0))
@@ -812,6 +859,7 @@ task.spawn(function()
 		renderFence()
 		renderDecor()
 		renderParty()
+		renderSnack()
 		local cosmetics = store and store.cosmetics
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true

@@ -22,6 +22,7 @@ local Mutations = require(Shared.Mutations)
 local Pets = require(Shared.Pets)
 local Products = require(Shared.Products)
 local Seeds = require(Shared.Seeds)
+local Snacks = require(Shared.Snacks)
 
 local Mall = {}
 
@@ -30,6 +31,7 @@ Mall.Gym = Vector3.new(-36, 18, -8)
 Mall.Decor = Vector3.new(0, 18, -9)
 Mall.Defense = Vector3.new(36, 18, -7)
 Mall.Boutique = Vector3.new(13, 0, 0) -- ground floor, where the Pet Gym used to be
+Mall.FoodCart = Vector3.new(15, 0.2, 29) -- on the plaza, in front of the mall
 
 local rgb = Color3.fromRGB
 local CREAM = rgb(238, 232, 220)
@@ -227,6 +229,14 @@ local function decorItems()
 	return list
 end
 
+local function snackItems()
+	local list = {}
+	for _, snack in Snacks.List do
+		table.insert(list, { name = snack.icon .. " " .. snack.name, price = coins(snack.cost), color = snack.color, shape = "ball" })
+	end
+	return list
+end
+
 -- Building -------------------------------------------------------------------
 function Mall.build()
 	folder = Instance.new("Folder")
@@ -287,6 +297,7 @@ function Mall.build()
 	window(Vector3.new(-21, top, -4), gymItems())
 	window(Vector3.new(-13, top, -4), decorItems())
 	window(Vector3.new(19, top, -4), defenseItems())
+	window(Mall.FoodCart + Vector3.new(-7.5, -0.2, 0), snackItems())
 
 	-- One item at a time: every few seconds each window moves to its next.
 	task.spawn(function()
