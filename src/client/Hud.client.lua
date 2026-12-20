@@ -102,6 +102,8 @@ local function nextGoal()
 		return "Goal: tap FREE Meteor Shower to save your garden!"
 	elseif swarm and swarm.active then
 		return "Goal: tap bugs to swat them. Your pets fight too!"
+	elseif state.swarmWeekend and swarm and swarm.nextWaveAt and swarm.nextWaveAt - os.time() < 120 and swarm.nextWaveAt > os.time() then
+		return "A swarm is coming soon. Stand in a friend's garden to help defend it!"
 	elseif state.collected == 0 then
 		return "Goal: pick Carrot below, then press E on a soil tile to plant it"
 	elseif state.backpackCount > 0 and state.coins < 30 then

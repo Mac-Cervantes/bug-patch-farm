@@ -68,6 +68,21 @@ local function endWave(player, message)
 		bug.part:Destroy()
 	end
 	waves[player] = nil
+	local names = {}
+	for helper, kills in wave.helpers do
+		if helper.Parent then
+			table.insert(names, helper.DisplayName)
+			local helperData = DataService.get(helper)
+			if helperData then
+				helperData.coins += Bugs.HelpReward
+				onChanged(helper)
+			end
+			notify(helper, ("You helped defend %s's garden! %d bugs squashed, +%d Coins."):format(player.DisplayName, kills, Bugs.HelpReward), Color3.fromRGB(150, 255, 150))
+		end
+	end
+	if #names > 0 then
+		notify(player, "Thanks to your helpers: " .. table.concat(names, ", "), Color3.fromRGB(150, 220, 255))
+	end
 	if message then
 		notify(player, message, Color3.fromRGB(150, 255, 150))
 	end
@@ -84,7 +99,9 @@ local function finishTutorial(player, usedMeteor)
 		or ("The bugs gave up. +%d Coins. Your Meteor Shower is saved for later."):format(Bugs.TutorialReward))
 end
 
-local function killBug(player, wave, bug)
+-- `by` is whoever landed the kill. A helper earns the Bug Shells too, and
+-- the garden's owner still gets theirs, so helping never costs anyone.
+local function killBug(player, wave, bug, by)
 	local index = table.find(wave.bugs, bug)
 	if not index then
 		return
@@ -98,6 +115,14 @@ local function killBug(player, wave, bug)
 			wave.shells += bug.info.shells
 		end
 	end
+	if by and by ~= player and by.Parent then
+		wave.helpers[by] = (wave.helpers[by] or 0) + 1
+		local helperData = DataService.get(by)
+		if helperData and not wave.tutorial then
+			helperData.bugShells = (helperData.bugShells or 0) + bug.info.shells
+			onChanged(by)
+		end
+	end
 	if #wave.bugs == 0 and not wave.spawning then
 		if wave.tutorial then
 			finishTutorial(player, false)
@@ -109,10 +134,10 @@ local function killBug(player, wave, bug)
 	end
 end
 
-local function damage(player, wave, bug, amount)
+local function damage(player, wave, bug, amount, by)
 	bug.hp -= amount
 	if bug.hp <= 0 then
-		killBug(player, wave, bug)
+		killBug(player, wave, bug, by)
 	else
 		bug.part.Transparency = 0.35
 		task.delay(0.1, function()
@@ -160,9 +185,9 @@ local function spawnBug(player, wave, kind)
 	pickTarget(player, wave, bug)
 	table.insert(wave.bugs, bug)
 	-- Anyone can swat bugs, so friends can help defend.
-	click.MouseClick:Connect(function()
+	click.MouseClick:Connect(function(clicker)
 		if waves[player] == wave then
-			damage(player, wave, bug, Bugs.ClickDamage)
+			damage(player, wave, bug, Bugs.ClickDamage, clicker)
 		end
 	end)
 end
@@ -171,7 +196,7 @@ local function startWave(player, tutorial)
 	if waves[player] or not PlotService.getPlot(player) then
 		return nil
 	end
-	local wave = { bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false }
+	local wave = { bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {} }
 	waves[player] = wave
 	return wave
 end
@@ -193,6 +218,11 @@ function BugService.startTutorial(player)
 	data.meteors = math.max(data.meteors or 0, 1) -- the free one
 	wave.spawning = true
 	notify(player, "Bugs are invading your garden!", Color3.fromRGB(255, 90, 90), true)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			notify(other, ("%s's garden is being invaded! Run over and help squash bugs."):format(player.DisplayName), Color3.fromRGB(255, 200, 60))
+		end
+	end
 	onChanged(player)
 	task.delay(6, function()
 		if waves[player] == wave then
@@ -393,7 +423,20 @@ local function fightTick(now)
 		if waves[player] ~= wave then
 			continue
 		end
-		for _, fighter in PetService.getFighters(player) do
+		-- The owner's pets always fight. Other players' pets join in while
+		-- that player stands in or near the garden.
+		local fighters = {}
+		local center = plotCenter(player)
+		for _, other in Players:GetPlayers() do
+			local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+			if other == player or (root and center and (root.Position - center).Magnitude < Bugs.HelpRange) then
+				for _, fighter in PetService.getFighters(other) do
+					fighter.by = other
+					table.insert(fighters, fighter)
+				end
+			end
+		end
+		for _, fighter in fighters do
 			if waves[player] ~= wave then
 				break
 			end
@@ -452,11 +495,11 @@ local function fightTick(now)
 					if power.freeze then
 						bug.frozenUntil = now + power.freeze
 					end
-					damage(player, wave, bug, hit * 0.5)
+					damage(player, wave, bug, hit * 0.5, fighter.by)
 				end
 			end
 			if waves[player] == wave then
-				damage(player, wave, target, hit)
+				damage(player, wave, target, hit, fighter.by)
 			end
 		end
 	end
