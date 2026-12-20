@@ -74,11 +74,18 @@ Bugs.Themes = {
 	},
 }
 
--- Robot defender: hired with Coins at the pad beside each garden. It shoots
--- lasers at attackers so the player doesn't have to fight.
-Bugs.RobotCost = 2500
-Bugs.RobotSeconds = 15 * 60
-Bugs.RobotDamage = 5 -- per second, and it can hit flying attackers
+-- Two robots per server, both parked at the front of the plaza.
+-- Guardian Robot: everyone chips in Coins. When the pot is full it switches
+-- on and defends EVERY garden for a while.
+Bugs.GuardianGoal = 10000
+Bugs.GuardianDonation = 500 -- Coins per tap
+Bugs.GuardianSeconds = 10 * 60
+Bugs.GuardianDamage = 4 -- per second, in each garden under attack
+-- Personal Robot: works for one player at a time, at their garden. Very
+-- expensive in Coins, or cheap with Robux (Products.Robot).
+Bugs.PersonalCost = 250000
+Bugs.PersonalSeconds = 15 * 60
+Bugs.PersonalDamage = 8
 
 -- Weekend waves
 Bugs.WaveEvery = 10 * 60 -- seconds between full swarms on Swarm Weekends

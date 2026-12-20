@@ -138,10 +138,24 @@ WeatherService.start(deps, function()
 	end
 end)
 BugService.start(deps, PlotService, PetService)
-StoreService.start(deps, PetService, BugService, OfferStarter)
+StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
 require(Services.WinterService).start() -- December only
-PlotService.getBoosts = PetService.getBoosts
+-- Pet boosts, with any paid boosts the player has running stacked on top.
+PlotService.getBoosts = function(player)
+	local boosts = PetService.getBoosts(player)
+	local paid = StoreService.activeBoosts(player)
+	if paid.grow then
+		boosts.growSpeed = (1 + boosts.growSpeed) * 2 - 1
+	end
+	if paid.coins then
+		boosts.sell = (1 + (boosts.sell or 0)) * 2 - 1
+	end
+	if paid.luck then
+		boosts.luck.All = (boosts.luck.All or 1) * 2
+	end
+	return boosts
+end
 PlotService.weatherBoost = WeatherService.mutationBoost
 
 UseMeteor.OnServerInvoke = function(player)
@@ -246,6 +260,7 @@ local function onPlayerAdded(player)
 	end
 	ShopService.addPlayer(player)
 	PetService.addPlayer(player)
+	StoreService.addPlayer(player)
 	DailyService.addPlayer(player)
 	local plot = PlotService.assign(player)
 	if not plot then
@@ -286,6 +301,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PlotService.release(player)
 	ShopService.removePlayer(player)
 	PetService.removePlayer(player)
+	StoreService.removePlayer(player)
 	BugService.removePlayer(player)
 	watchingAd[player] = nil
 	lastHatch[player] = nil

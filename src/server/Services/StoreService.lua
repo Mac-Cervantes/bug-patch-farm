@@ -5,13 +5,15 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local AdService = game:GetService("AdService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Products = require(ReplicatedStorage.Shared.Products)
 
 local StoreService = {}
 
-local DataService, PetService, BugService, onChanged, notify
+local DataService, PetService, BugService, PlotService, onChanged, notify
+local randomRestricted = {} -- [Player] = true/false once Roblox has told us
 local offerRemote
 
 local grants = {}
@@ -19,6 +21,12 @@ local grants = {}
 grants[Products.MeteorShower] = function(player)
 	BugService.grantMeteors(player, 1)
 	notify(player, "You got a Meteor Shower!", Color3.fromRGB(255, 160, 60))
+end
+
+-- Fixed reward: one 15-minute shift of the Personal Robot. If the robot is
+-- busy with someone else the pass is kept and used as soon as it is free.
+grants[Products.Robot] = function(player)
+	BugService.grantRobotPass(player)
 end
 
 grants[Products.StarterPack] = function(player, data)
@@ -34,9 +42,38 @@ grants[Products.StarterPack] = function(player, data)
 	notify(player, "Starter Pack unlocked! Check your Pets menu to give your Bee its Laser Eyes.", Color3.fromRGB(255, 215, 0), true)
 end
 
+-- Timed boosts. data.boosts[kind] is the os.time() it runs out, so a boost
+-- keeps counting (and is not lost) if the player leaves and comes back.
+for _, key in { "GrowBoost", "CoinBoost", "LuckBoost" } do
+	local product = Products[key]
+	grants[product] = function(player, data)
+		data.boosts = data.boosts or {}
+		local now = os.time()
+		data.boosts[product.boost] = math.max(data.boosts[product.boost] or 0, now) + product.seconds
+		notify(player, ("%s is on for %d minutes!"):format(product.name, product.seconds // 60), Color3.fromRGB(255, 215, 0), true)
+	end
+end
+
+grants[Products.InstantGrow] = function(player)
+	local count = PlotService.finishAll(player)
+	notify(player, ("Instant Grow! %d plants are ready to harvest."):format(count), Color3.fromRGB(120, 255, 120), true)
+end
+
+-- Which boosts a player has running right now.
+function StoreService.activeBoosts(player)
+	local data = DataService.get(player)
+	local boosts = data and data.boosts or {}
+	local now = os.time()
+	return {
+		grow = (boosts.grow or 0) > now,
+		coins = (boosts.coins or 0) > now,
+		luck = (boosts.luck or 0) > now,
+	}
+end
+
 local function productFor(id)
-	for _, product in { Products.MeteorShower, Products.StarterPack } do
-		if product.id ~= 0 and product.id == id then
+	for _, product in Products do
+		if typeof(product) == "table" and product.id and product.id ~= 0 and product.id == id then
 			return product
 		end
 	end
@@ -103,15 +140,35 @@ function StoreService.view(player)
 		starterBought = data and data.starterBought or false,
 		starterId = Products.StarterPack.id,
 		meteorId = Products.MeteorShower.id,
+		boosts = data and data.boosts or {},
+		-- The Luck boost is only offered once Roblox confirms it is allowed here.
+		luckAllowed = randomRestricted[player] == false,
 	}
 end
 
-function StoreService.start(deps, petService, bugService, starterOfferRemote)
+function StoreService.addPlayer(player)
+	task.spawn(function()
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		randomRestricted[player] = not ok or info.ArePaidRandomItemsRestricted == true
+		if player.Parent then
+			onChanged(player)
+		end
+	end)
+end
+
+function StoreService.removePlayer(player)
+	randomRestricted[player] = nil
+end
+
+function StoreService.start(deps, petService, bugService, starterOfferRemote, plotService)
 	DataService = deps.DataService
 	onChanged = deps.onChanged
 	notify = deps.notify
 	PetService = petService
 	BugService = bugService
+	PlotService = plotService
 	offerRemote = starterOfferRemote
 	MarketplaceService.ProcessReceipt = processReceipt
 end

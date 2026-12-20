@@ -394,6 +394,28 @@ function PlotService.guideTiles(player)
 	return result
 end
 
+-- Instant Grow: every planted crop becomes ready to harvest.
+function PlotService.finishAll(player)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	if not plot or not data then
+		return 0
+	end
+	local now = os.time()
+	local count = 0
+	for _, tileData in data.tiles do
+		local info = Seeds.get(tileData.seed)
+		local growTime = tileData.growTime or (info and info.growTime) or 0
+		if now - tileData.plantedAt < growTime then
+			tileData.plantedAt = now - growTime
+			count += 1
+		end
+	end
+	PlotService.refreshPlot(plot)
+	onChanged(player)
+	return count
+end
+
 function PlotService.allPlots()
 	return plots
 end

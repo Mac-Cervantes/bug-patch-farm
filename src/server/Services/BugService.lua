@@ -13,7 +13,10 @@ local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MarketplaceService = game:GetService("MarketplaceService")
+
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 
@@ -30,7 +33,26 @@ local nextWaveAt = 0
 local attackCount = 0
 local lastAttacked = {} -- [Player] = os.clock() of their last wave, for taking turns
 local nextTheme = Bugs.Themes[1] -- what the next attack will be (shown on the countdown)
-local robots = {} -- [Player] = { model = Model, head = Part, label = TextLabel, untilTime = os.time() }
+-- The two server robots (see Bugs.lua). Built in BugService.start.
+local guardian = { pot = 0, untilTime = 0, donors = {} }
+local personal = { owner = nil, untilTime = 0 }
+local GUARDIAN_SPOT = Vector3.new(-28, 0.2, 32)
+local PERSONAL_SPOT = Vector3.new(28, 0.2, 32)
+
+local function coinText(n)
+	if n >= 1e6 then
+		return ("%gM"):format(n / 1e6)
+	elseif n >= 1e3 then
+		return ("%gK"):format(n / 1e3)
+	end
+	return tostring(n)
+end
+
+local function clock(seconds)
+	return ("%d:%02d"):format(seconds // 60, seconds % 60)
+end
+
+local releasePersonal -- defined with the robots below
 
 local function plotCenter(player)
 	local plot = PlotService.getPlot(player)
@@ -402,8 +424,10 @@ local function startWeekendWave(player, scale, mega, theme)
 	wave.mult = mega and Bugs.MegaShellMultiplier or 1
 	local title = wave.theme.title
 	notify(player, ((mega and "MEGA " or "") .. "%s! %s are attacking your garden! Tap them and let your pets fight!"):format(title, wave.theme.name), Color3.fromRGB(255, 90, 90), true)
-	if not robots[player] then
-		notify(player, ("Too busy to fight? Hire a robot at the pad beside your garden (%d Coins)."):format(Bugs.RobotCost), Color3.fromRGB(150, 220, 255))
+	if guardian.untilTime > os.time() then
+		notify(player, "The Guardian Robot is defending your garden!", Color3.fromRGB(90, 220, 255))
+	elseif personal.owner ~= player then
+		notify(player, ("Too busy to fight? Donate to the Guardian Robot at the plaza (%s / %s Coins)."):format(coinText(guardian.pot), coinText(Bugs.GuardianGoal)), Color3.fromRGB(150, 220, 255))
 	end
 	onChanged(player)
 	task.delay(Bugs.WaveLength, function()
@@ -509,13 +533,17 @@ function BugService.view(player)
 		nextIsMega = (attackCount + 1) % Bugs.MegaEvery == 0,
 		label = wave and wave.theme.name or "Bugs",
 		nextLabel = nextTheme.name,
-		robotUntil = robots[player] and robots[player].untilTime or 0,
+		robotUntil = personal.owner == player and personal.untilTime or 0,
+		guardianUntil = guardian.untilTime,
 	}
 end
 
 function BugService.removePlayer(player)
 	lastAttacked[player] = nil
-	removeRobot(player)
+	guardian.donors[player] = nil
+	if personal.owner == player then
+		releasePersonal()
+	end
 	local wave = waves[player]
 	if wave then
 		for _, bug in wave.bugs do
@@ -528,116 +556,276 @@ function BugService.removePlayer(player)
 	end
 end
 
--- Robot defender ------------------------------------------------------------
-local function padPosition(plot)
-	local base = plot.model.Base
-	return base.Position + Vector3.new(base.Size.X / 2 + 5, 0, base.Size.Z / 2 - 5)
-end
-
-local function removeRobot(player)
-	local robot = robots[player]
-	if robot then
-		robot.model:Destroy()
-		robots[player] = nil
-	end
-end
-
-local function buildRobot(player, plot)
-	local origin = padPosition(plot)
+-- Robots ---------------------------------------------------------------------
+-- Builds a robot standing at `origin`. `accent` is its glow colour.
+local function buildRobot(origin, accent, scale)
+	scale = scale or 1
 	local model = Instance.new("Model")
-	model.Name = "RobotDefender"
+	model.Name = "Robot"
 	local steel, darkSteel = Color3.fromRGB(170, 180, 195), Color3.fromRGB(80, 90, 105)
-	local function piece(size, offset, color, material, shape)
+	local glows = {}
+	local function piece(size, offset, color, glow, shape)
 		local p = Instance.new("Part")
 		p.Anchored = true
 		p.CanCollide = false
-		p.Size = size
+		p.Size = size * scale
 		p.Color = color
-		p.Material = material or Enum.Material.Metal
+		p.Material = glow and Enum.Material.Neon or Enum.Material.Metal
 		if shape then
 			p.Shape = shape
 		end
-		p.Position = origin + offset
+		p.Position = origin + offset * scale
 		p.Parent = model
+		if glow then
+			table.insert(glows, p)
+		end
 		return p
 	end
 	piece(Vector3.new(1, 2.2, 1), Vector3.new(-0.8, 1.6, 0), darkSteel) -- legs
 	piece(Vector3.new(1, 2.2, 1), Vector3.new(0.8, 1.6, 0), darkSteel)
 	piece(Vector3.new(3.2, 3, 2), Vector3.new(0, 4.2, 0), steel) -- body
-	piece(Vector3.new(1.2, 1.2, 0.3), Vector3.new(0, 4.4, 1.05), Color3.fromRGB(60, 220, 255), Enum.Material.Neon) -- chest light
+	piece(Vector3.new(1.2, 1.2, 0.3), Vector3.new(0, 4.4, 1.05), accent, true) -- chest light
 	piece(Vector3.new(0.8, 2.6, 0.8), Vector3.new(-2.1, 4.3, 0), darkSteel) -- arms
 	piece(Vector3.new(0.8, 2.6, 0.8), Vector3.new(2.1, 4.3, 0), darkSteel)
 	local head = piece(Vector3.new(2.2, 1.8, 2), Vector3.new(0, 6.7, 0), steel)
-	piece(Vector3.new(1.6, 0.4, 0.3), Vector3.new(0, 6.9, 1.05), Color3.fromRGB(255, 40, 40), Enum.Material.Neon) -- laser visor
+	piece(Vector3.new(1.6, 0.4, 0.3), Vector3.new(0, 6.9, 1.05), Color3.fromRGB(255, 40, 40), true) -- laser visor
 	piece(Vector3.new(0.2, 1.2, 0.2), Vector3.new(0, 8.2, 0), darkSteel) -- antenna
-	piece(Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 9, 0), Color3.fromRGB(255, 40, 40), Enum.Material.Neon, Enum.PartType.Ball)
+	piece(Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 9, 0), accent, true, Enum.PartType.Ball)
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(9, 1.6)
-	gui.StudsOffset = Vector3.new(0, 4, 0)
-	gui.MaxDistance = 90
-	gui.DistanceLowerLimit = 18
+	gui.Size = UDim2.fromScale(13, 3)
+	gui.StudsOffset = Vector3.new(0, 4.5 * scale, 0)
+	gui.MaxDistance = 110
+	gui.DistanceLowerLimit = 20
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(150, 230, 255)
-	label.TextStrokeTransparency = 0.3
+	label.TextColor3 = accent
+	label.TextStrokeTransparency = 0.2
 	label.Parent = gui
 	gui.Parent = head
 	model.Parent = folder
-	return { model = model, head = head, label = label }
+
+	local robot = { model = model, head = head, label = label }
+	-- Asleep robots are dull metal; awake ones glow.
+	function robot.setAwake(awake)
+		for _, p in glows do
+			p.Material = awake and Enum.Material.Neon or Enum.Material.Metal
+		end
+	end
+	return robot
 end
 
-local function hireRobot(player, plot)
-	if plot.owner ~= player then
-		notify(player, "That's not your robot pad.")
-		return
-	end
+local function pad(position, color, actionText, objectText, onTriggered)
+	local p = Instance.new("Part")
+	p.Name = "RobotPad"
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(0.5, 6, 6)
+	p.CFrame = CFrame.new(position + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	p.Anchored = true
+	p.Color = color
+	p.Material = Enum.Material.DiamondPlate
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = p
+	prompt.Triggered:Connect(onTriggered)
+	p.Parent = folder
+	return p
+end
+
+-- Guardian Robot: a shared pot. Anyone can donate; when it is full the robot
+-- wakes up and defends every garden.
+local function donate(player)
 	local data = DataService.get(player)
 	if not data then
 		return
 	end
-	if data.coins < Bugs.RobotCost then
-		notify(player, ("A robot costs %d Coins."):format(Bugs.RobotCost), Color3.fromRGB(255, 200, 120))
+	if guardian.untilTime > os.time() then
+		notify(player, "The Guardian Robot is already on duty!", Color3.fromRGB(150, 230, 255))
 		return
 	end
-	data.coins -= Bugs.RobotCost
-	local robot = robots[player]
-	if robot then
-		robot.untilTime += Bugs.RobotSeconds -- hiring again adds more time
-	else
-		robot = buildRobot(player, plot)
-		robot.untilTime = os.time() + Bugs.RobotSeconds
-		robots[player] = robot
+	local amount = math.min(Bugs.GuardianDonation, Bugs.GuardianGoal - guardian.pot, data.coins)
+	if amount <= 0 then
+		notify(player, "You have no Coins to donate.", Color3.fromRGB(255, 200, 120))
+		return
 	end
-	notify(player, ("Robot hired for %d minutes! It will zap anything that attacks your garden."):format(Bugs.RobotSeconds // 60), Color3.fromRGB(150, 230, 255), true)
+	data.coins -= amount
+	guardian.pot += amount
+	guardian.donors[player] = (guardian.donors[player] or 0) + amount
+	notify(player, ("You gave %d Coins to the Guardian Robot. Thank you!"):format(amount), Color3.fromRGB(150, 230, 255))
+	if guardian.pot >= Bugs.GuardianGoal then
+		local names = {}
+		for donor in guardian.donors do
+			if donor.Parent then
+				table.insert(names, donor.DisplayName)
+			end
+		end
+		guardian.pot = 0
+		guardian.donors = {}
+		guardian.untilTime = os.time() + Bugs.GuardianSeconds
+		guardian.robot.setAwake(true)
+		announce(("The GUARDIAN ROBOT is awake! It defends every garden for %d minutes. Thanks to %s!"):format(Bugs.GuardianSeconds // 60, table.concat(names, ", ")), Color3.fromRGB(90, 220, 255))
+	end
 	onChanged(player)
 end
 
--- One metal pad beside every garden, with the Hire prompt.
-local function buildPads()
-	for _, plot in PlotService.allPlots() do
-		local pad = Instance.new("Part")
-		pad.Name = "RobotPad"
-		pad.Shape = Enum.PartType.Cylinder
-		pad.Size = Vector3.new(0.5, 7, 7)
-		pad.CFrame = CFrame.new(padPosition(plot) + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-		pad.Anchored = true
-		pad.Color = Color3.fromRGB(90, 100, 115)
-		pad.Material = Enum.Material.DiamondPlate
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = ("Hire robot (%d Coins)"):format(Bugs.RobotCost)
-		prompt.ObjectText = "Robot Defender"
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 10
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = pad
-		prompt.Triggered:Connect(function(player)
-			hireRobot(player, plot)
-		end)
-		pad.Parent = plot.model
+-- Personal Robot: one player at a time. It walks off to stand at that
+-- player's garden.
+local function placePersonal(origin)
+	if personal.robot then
+		personal.robot.model:Destroy()
+	end
+	personal.robot = buildRobot(origin, Color3.fromRGB(255, 200, 60), 1)
+end
+
+function releasePersonal()
+	local owner = personal.owner
+	personal.owner = nil
+	personal.untilTime = 0
+	placePersonal(PERSONAL_SPOT)
+	personal.robot.setAwake(false)
+	if owner and owner.Parent then
+		notify(owner, "Your Personal Robot's shift is over.", Color3.fromRGB(255, 220, 120))
+		onChanged(owner)
+	end
+end
+
+local function startPersonal(player)
+	local plot = PlotService.getPlot(player)
+	if not plot then
+		return false
+	end
+	if personal.owner == player then
+		personal.untilTime += Bugs.PersonalSeconds -- hiring again adds time
+	else
+		personal.owner = player
+		personal.untilTime = os.time() + Bugs.PersonalSeconds
+		local base = plot.model.Base
+		placePersonal(base.Position + Vector3.new(base.Size.X / 2 + 5, 0, base.Size.Z / 2 - 5))
+		personal.robot.setAwake(true)
+		announce(("%s hired the Personal Robot!"):format(player.DisplayName), Color3.fromRGB(255, 200, 60))
+	end
+	notify(player, "The Personal Robot is guarding your garden! It zaps anything that attacks.", Color3.fromRGB(255, 220, 120), true)
+	onChanged(player)
+	return true
+end
+
+local function personalBusy(player)
+	if personal.owner and personal.owner ~= player and personal.untilTime > os.time() then
+		notify(player, ("%s has the Personal Robot for %s more."):format(personal.owner.DisplayName, clock(personal.untilTime - os.time())), Color3.fromRGB(255, 200, 120))
+		return true
+	end
+	return false
+end
+
+local function hireWithCoins(player)
+	local data = DataService.get(player)
+	if not data or personalBusy(player) then
+		return
+	end
+	if data.coins < Bugs.PersonalCost then
+		notify(player, ("The Personal Robot costs %s Coins."):format(coinText(Bugs.PersonalCost)), Color3.fromRGB(255, 200, 120))
+		return
+	end
+	data.coins -= Bugs.PersonalCost
+	if not startPersonal(player) then
+		data.coins += Bugs.PersonalCost -- no garden: refund
+	end
+end
+
+-- Uses one saved Robux pass if the robot is free (or already this player's).
+local function usePass(player)
+	local data = DataService.get(player)
+	if not data or (data.robotPasses or 0) < 1 then
+		return false
+	end
+	if personal.owner and personal.owner ~= player and personal.untilTime > os.time() then
+		return false
+	end
+	if startPersonal(player) then
+		data.robotPasses -= 1
+		return true
+	end
+	return false
+end
+
+-- Called by StoreService when the Robux product is bought.
+function BugService.grantRobotPass(player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	data.robotPasses = (data.robotPasses or 0) + 1
+	if not usePass(player) then
+		notify(player, "Robot pass saved! It starts by itself as soon as the Personal Robot is free.", Color3.fromRGB(255, 220, 120), true)
+	end
+end
+
+local function hireWithRobux(player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	if (data.robotPasses or 0) > 0 then
+		if not usePass(player) then
+			personalBusy(player)
+		end
+		return
+	end
+	if personalBusy(player) then
+		return -- don't sell a pass that can't be used right now
+	end
+	MarketplaceService:PromptProductPurchase(player, Products.Robot.id)
+end
+
+local function buildRobots()
+	guardian.robot = buildRobot(GUARDIAN_SPOT, Color3.fromRGB(90, 220, 255), 1.6)
+	guardian.robot.setAwake(false)
+	pad(GUARDIAN_SPOT + Vector3.new(0, 0, 7), Color3.fromRGB(60, 130, 170), ("Donate %d Coins"):format(Bugs.GuardianDonation), "Guardian Robot", donate)
+
+	placePersonal(PERSONAL_SPOT)
+	personal.robot.setAwake(false)
+	pad(PERSONAL_SPOT + Vector3.new(-4, 0, 7), Color3.fromRGB(170, 140, 50), ("Hire: %s Coins"):format(coinText(Bugs.PersonalCost)), "Personal Robot", hireWithCoins)
+	if Products.Robot.id ~= 0 then
+		pad(PERSONAL_SPOT + Vector3.new(4, 0, 7), Color3.fromRGB(60, 170, 90), ("Hire: %d Robux"):format(Products.Robot.price), "Personal Robot", hireWithRobux)
+	end
+end
+
+-- Once a second: countdowns, labels, shifts ending, saved passes starting.
+local function robotTick()
+	local now = os.time()
+	if guardian.untilTime > 0 and guardian.untilTime <= now then
+		guardian.untilTime = 0
+		guardian.robot.setAwake(false)
+		announce("The Guardian Robot went back to sleep. Donate to wake it again!", Color3.fromRGB(90, 220, 255))
+	end
+	if guardian.untilTime > now then
+		guardian.robot.label.Text = ("GUARDIAN ROBOT\nDefending everyone  %s"):format(clock(guardian.untilTime - now))
+	else
+		guardian.robot.label.Text = ("GUARDIAN ROBOT\n%s / %s Coins donated"):format(coinText(guardian.pot), coinText(Bugs.GuardianGoal))
+	end
+
+	if personal.owner and (personal.untilTime <= now or not personal.owner.Parent) then
+		releasePersonal()
+	end
+	if personal.owner then
+		personal.robot.label.Text = ("%s's Robot\n%s"):format(personal.owner.DisplayName, clock(personal.untilTime - now))
+	else
+		personal.robot.label.Text = Products.Robot.id ~= 0
+			and ("PERSONAL ROBOT\n%s Coins or %d Robux"):format(coinText(Bugs.PersonalCost), Products.Robot.price)
+			or ("PERSONAL ROBOT\n%s Coins"):format(coinText(Bugs.PersonalCost))
+		-- The robot is free: start the shift of anyone holding a saved pass.
+		for _, player in Players:GetPlayers() do
+			if usePass(player) then
+				break
+			end
+		end
 	end
 end
 
@@ -766,14 +954,22 @@ local function fightTick(now)
 				damage(player, wave, target, hit, fighter.by)
 			end
 		end
-		-- The hired robot zaps the nearest attacker, flying or not.
-		local robot = robots[player]
-		if robot and waves[player] == wave then
-			local from = robot.head.Position
-			local target = nearest(wave, from, true)
+		-- Robots: the Guardian covers every garden, the Personal Robot only its owner's.
+		local shooters = {}
+		if guardian.untilTime > os.time() then
+			table.insert(shooters, { from = guardian.robot.head.Position, damage = Bugs.GuardianDamage, color = Color3.fromRGB(90, 220, 255) })
+		end
+		if personal.owner == player and personal.robot then
+			table.insert(shooters, { from = personal.robot.head.Position, damage = Bugs.PersonalDamage, color = Color3.fromRGB(255, 40, 40) })
+		end
+		for _, shooter in shooters do
+			if waves[player] ~= wave then
+				break
+			end
+			local target = nearest(wave, shooter.from, true)
 			if target then
-				zap(from, target.part.Position, Color3.fromRGB(255, 40, 40))
-				damage(player, wave, target, Bugs.RobotDamage * FIGHT_TICK, player)
+				zap(shooter.from, target.part.Position, shooter.color)
+				damage(player, wave, target, shooter.damage * FIGHT_TICK, player)
 			end
 		end
 	end
@@ -840,23 +1036,10 @@ function BugService.start(deps, plotService, petService)
 		end
 	end)
 
-	buildPads()
-	-- Robot countdown labels; robots leave when their time is up.
+	buildRobots()
 	task.spawn(function()
 		while true do
-			local now = os.time()
-			for player, robot in robots do
-				local left = robot.untilTime - now
-				if left <= 0 then
-					removeRobot(player)
-					if player.Parent then
-						notify(player, "Your robot's shift is over. Hire it again at the pad.", Color3.fromRGB(150, 230, 255))
-						onChanged(player)
-					end
-				else
-					robot.label.Text = ("Robot  %d:%02d"):format(left // 60, left % 60)
-				end
-			end
+			robotTick()
 			task.wait(1)
 		end
 	end)

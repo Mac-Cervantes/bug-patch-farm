@@ -132,6 +132,90 @@ Remotes.OfferStarter.OnClientEvent:Connect(function()
 	offer.Visible = true
 end)
 
+-- Boosts shop: optional Robux speed-ups. Only products that exist are listed.
+local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
+local boostWindow = make("Frame", {
+	Size = UDim2.fromOffset(440, 430),
+	Position = UDim2.new(0.5, -220, 0.5, -215),
+	BackgroundColor3 = Color3.fromRGB(60, 45, 20),
+	Visible = false,
+	ZIndex = 6,
+	Parent = gui,
+}, { corner(18), make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(255, 215, 0) }) })
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Boosts", TextColor3 = Color3.fromRGB(255, 215, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = boostWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 6, Parent = boostWindow }, function()
+	boostWindow.Visible = false
+end)
+
+-- The exact chances with and without the Luck boost, shown before buying.
+local oddsParts = {}
+for _, m in Mutations.List do
+	if not m.swarmOnly then
+		table.insert(oddsParts, ("%s %g%% to %g%%"):format(m.name, m.chance * 100, m.chance * 200))
+	end
+end
+local luckOdds = "Chances: " .. table.concat(oddsParts, ", ")
+
+local boostRows = {} -- [key] = { frame, status, product }
+do
+	local shown = 0
+	for _, key in Products.BoostOrder do
+		local product = Products[key]
+		if product.id ~= 0 then
+			local row = make("Frame", {
+				Size = UDim2.new(1, -24, 0, 84),
+				Position = UDim2.fromOffset(12, 56 + shown * 90),
+				BackgroundColor3 = Color3.fromRGB(85, 65, 30),
+				ZIndex = 6,
+				Parent = boostWindow,
+			}, { corner(10) })
+			shown += 1
+			text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = product.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+			text({ Size = UDim2.new(1, -150, 0, 30), Position = UDim2.fromOffset(10, 30), Text = key == "LuckBoost" and (product.text .. "\n" .. luckOdds) or product.text, TextColor3 = Color3.fromRGB(235, 220, 190), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+			local status = text({ Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(10, 62), Text = "", TextColor3 = Color3.fromRGB(120, 255, 120), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+			button({ Size = UDim2.fromOffset(124, 50), Position = UDim2.new(1, -134, 0, 17), BackgroundColor3 = Color3.fromRGB(80, 180, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
+				MarketplaceService:PromptProductPurchase(player, product.id)
+			end)
+			boostRows[key] = { frame = row, status = status, product = product }
+		end
+	end
+end
+
+local boostButton = button({
+	Size = UDim2.fromOffset(110, 44),
+	Position = UDim2.new(0, 10, 0.5, 186),
+	BackgroundColor3 = Color3.fromRGB(230, 170, 30),
+	Text = "Boosts",
+	Visible = next(boostRows) ~= nil,
+	Parent = gui,
+}, function()
+	boostWindow.Visible = not boostWindow.Visible
+end)
+
+-- Time left on running boosts, on each row and on the Boosts button.
+task.spawn(function()
+	while true do
+		local store = state and state.store
+		local offset = state and ((state.now or os.time()) - os.time()) or 0
+		local running = 0
+		for key, row in boostRows do
+			local untilTime = store and store.boosts and row.product.boost and store.boosts[row.product.boost] or 0
+			local left = untilTime - (os.time() + offset)
+			if left > 0 then
+				running += 1
+				row.status.Text = ("ON  %d:%02d left"):format(left // 60, left % 60)
+			else
+				row.status.Text = ""
+			end
+			if key == "LuckBoost" then
+				row.frame.Visible = store ~= nil and store.luckAllowed == true
+			end
+		end
+		boostButton.Text = running > 0 and ("Boosts (%d on)"):format(running) or "Boosts"
+		task.wait(1)
+	end
+end)
+
 -- Render -------------------------------------------------------------------
 local function render()
 	if not state or not state.swarm then
