@@ -36,6 +36,26 @@ local GameConfig = {
 	MerchantSeconds = 120, -- how long each visit lasts
 	MerchantLimit = 2, -- seeds per player per visit
 
+	-- The Wilds: the forest ring outside the gardens (see WildsService).
+	Wilds = {
+		Inner = 112, -- studs from the middle of the map where the Wilds begin
+		Outer = 172, -- the hills start just beyond this
+		Seeds = 16, -- glowing seeds lying around at any time
+		SeedRespawn = 12, -- seconds until a picked-up seed is replaced
+		LevelEvery = 20, -- seconds out there per danger level
+		FirstWolf = 10, -- seconds before the first wolf
+		WolfEvery = 12, -- seconds between wolves
+		MaxWolves = 3, -- hunting one player at once
+		WolfHp = 8, -- per danger level
+		WolfSpeed = 11, -- players walk at 16
+		WolfSpeedPerLevel = 1.2,
+		WolfSpeedMax = 24,
+		WolfBite = 8, -- damage per bite, out of 100 health
+		WolfBitePerLevel = 4,
+		WolfCoins = 15, -- per danger level, when your pets beat one
+		Cooldown = 5 * 60, -- no foraging for this long after the wolves win
+	},
+
 	RestockSeconds = 300, -- Seed Shop restock interval
 	AutosaveSeconds = 60,
 

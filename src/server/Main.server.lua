@@ -19,6 +19,7 @@ local BossService = require(Services.BossService)
 local FenceService = require(Services.FenceService)
 local JarService = require(Services.JarService)
 local MerchantService = require(Services.MerchantService)
+local WildsService = require(Services.WildsService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
 
@@ -150,6 +151,7 @@ BugService.fence = FenceService
 JarService.start(deps, PlotService)
 BugService.onDefeat = JarService.onDefeat
 MerchantService.start(deps)
+WildsService.start(deps, PetService)
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
 local winterOn = require(Services.WinterService).start() -- December only
@@ -326,6 +328,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PetService.removePlayer(player)
 	StoreService.removePlayer(player)
 	BugService.removePlayer(player)
+	WildsService.removePlayer(player)
 	JarService.removePlayer(player)
 	BossService.removePlayer(player)
 	watchingAd[player] = nil

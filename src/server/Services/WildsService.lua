@@ -1,0 +1,398 @@
+-- The Wilds: the forest ring around the gardens. Once a player owns a pet
+-- they can head out there and pick up free seeds off the ground, with rarer
+-- seeds further out. Wolves hunt anyone out there, and the longer a player
+-- stays, the tougher the wolves get. Pets fight the wolves. If the wolves
+-- win, the player respawns and cannot forage again for a while.
+--
+-- A lost run costs nothing that was already earned: seeds picked up are kept,
+-- and pets, Coins and crops are never touched.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+
+local WildsService = {}
+
+local DataService, onChanged, notify, PetService
+local rng = Random.new()
+local folder
+local W = GameConfig.Wilds
+local pickups = {} -- { part, seed, position }
+local runs = {} -- [Player] = { time, wolves = {}, nextWolf, gui, label, humanoid, told }
+
+local function flatDistance(position)
+	return math.sqrt(position.X * position.X + position.Z * position.Z)
+end
+
+local function clock(seconds)
+	return ("%d:%02d"):format(seconds // 60, seconds % 60)
+end
+
+-- Seeds ----------------------------------------------------------------------
+local function seedFor(distance)
+	-- 0 at the inner edge of the Wilds, 1 at the far edge.
+	local depth = math.clamp((distance - W.Inner) / (W.Outer - W.Inner), 0, 1)
+	local roll = rng:NextNumber()
+	local rarity = "Common"
+	if roll < 0.004 * depth then
+		rarity = "Legendary"
+	elseif roll < 0.05 * depth then
+		rarity = "Epic"
+	elseif roll < 0.1 + 0.3 * depth then
+		rarity = "Rare"
+	elseif roll < 0.5 + 0.3 * depth then
+		rarity = "Uncommon"
+	end
+	local options = {}
+	for _, name in Seeds.Order do
+		if Seeds.ByName[name].rarity == rarity then
+			table.insert(options, name)
+		end
+	end
+	return options[rng:NextInteger(1, math.max(1, #options))] or Seeds.Order[1]
+end
+
+local function spawnPickup()
+	local position
+	for _ = 1, 20 do
+		local angle = rng:NextNumber() * math.pi * 2
+		local distance = rng:NextNumber(W.Inner + 6, W.Outer - 4)
+		position = Vector3.new(math.cos(angle) * distance, 2, math.sin(angle) * distance)
+		if (position - Vector3.new(128, 2, 74)).Magnitude > 26 then -- keep out of the pond
+			break
+		end
+	end
+	local seedName = seedFor(flatDistance(position))
+	local info = Seeds.ByName[seedName]
+	local color = Seeds.RarityColors[info.rarity] or Color3.new(1, 1, 1)
+	local part = Instance.new("Part")
+	part.Name = "WildSeed"
+	part.Shape = Enum.PartType.Ball
+	part.Size = Vector3.new(1.6, 1.6, 1.6)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.Material = Enum.Material.Neon
+	part.Color = info.color
+	part.Position = position
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 12
+	light.Brightness = 2
+	light.Parent = part
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = color
+	sparkles.Parent = part
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(7, 1.4)
+	gui.StudsOffset = Vector3.new(0, 2.2, 0)
+	gui.MaxDistance = 45
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.2
+	label.Text = seedName .. " seed"
+	label.Parent = gui
+	gui.Parent = part
+	part.Parent = folder
+	table.insert(pickups, { part = part, seed = seedName, position = position })
+end
+
+-- Wolves ---------------------------------------------------------------------
+local function buildWolf(level)
+	local scale = 1 + math.min(level - 1, 8) * 0.12
+	local fur = Color3.fromRGB(110, 115, 125):Lerp(Color3.fromRGB(40, 35, 45), math.min(level - 1, 8) / 8)
+	local root = Instance.new("Part")
+	root.Name = "Wolf"
+	root.Size = Vector3.new(1.6, 1.6, 3.6) * scale
+	root.Color = fur
+	root.Material = Enum.Material.SmoothPlastic
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.CFrame = CFrame.new()
+	local function bit(size, offset, color, shape, material)
+		local p = Instance.new(shape == "Wedge" and "WedgePart" or "Part")
+		if shape == "Ball" then
+			p.Shape = Enum.PartType.Ball
+		end
+		p.Size = size * scale
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = false
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CFrame = CFrame.new(offset * scale)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = root, p
+		weld.Parent = p
+		p.Parent = root
+		return p
+	end
+	local dark = fur:Lerp(Color3.new(0, 0, 0), 0.35)
+	bit(Vector3.new(1.5, 1.5, 1.5), Vector3.new(0, 0.7, -2.2), fur, "Ball") -- head
+	bit(Vector3.new(0.7, 0.6, 1.1), Vector3.new(0, 0.45, -3.1), dark) -- snout
+	bit(Vector3.new(0.3, 0.25, 0.25), Vector3.new(0, 0.6, -3.65), Color3.fromRGB(20, 20, 20), "Ball") -- nose
+	for _, side in { -1, 1 } do
+		bit(Vector3.new(0.4, 0.8, 0.4), Vector3.new(side * 0.45, 1.6, -2.1), dark) -- ears
+		bit(Vector3.new(0.28, 0.28, 0.28), Vector3.new(side * 0.4, 0.95, -2.85), Color3.fromRGB(255, 50, 40), "Ball", Enum.Material.Neon) -- angry eyes
+		bit(Vector3.new(0.45, 1.5, 0.45), Vector3.new(side * 0.55, -1.4, -1.2), dark) -- front legs
+		bit(Vector3.new(0.45, 1.5, 0.45), Vector3.new(side * 0.55, -1.4, 1.3), dark) -- back legs
+		bit(Vector3.new(0.14, 0.3, 0.14), Vector3.new(side * 0.22, 0.12, -3.5), Color3.new(1, 1, 1)) -- fangs
+	end
+	bit(Vector3.new(0.5, 0.5, 1.8), Vector3.new(0, 0.6, 2.6), dark) -- tail
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(6, 1.3)
+	gui.StudsOffset = Vector3.new(0, 3 * scale, 0)
+	gui.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 90, 70)
+	label.TextStrokeTransparency = 0
+	label.Text = ("Wolf  Lv %d"):format(level)
+	label.Parent = gui
+	gui.Parent = root
+	return root, 2.15 * scale -- root, height of its centre above the ground
+end
+
+local function zap(from, to, color)
+	local distance = (to - from).Magnitude
+	local beam = Instance.new("Part")
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.Material = Enum.Material.Neon
+	beam.Color = color
+	beam.Size = Vector3.new(0.25, 0.25, distance)
+	beam.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -distance / 2)
+	beam.Parent = folder
+	Debris:AddItem(beam, 0.15)
+end
+
+local function endRun(player)
+	local run = runs[player]
+	if not run then
+		return
+	end
+	runs[player] = nil
+	for _, wolf in run.wolves do
+		wolf.part:Destroy()
+	end
+	if run.gui then
+		run.gui:Destroy()
+	end
+end
+
+local function level(run)
+	return 1 + math.floor(run.time / W.LevelEvery)
+end
+
+local function meter(player, run, root)
+	if not run.gui or run.gui.Parent ~= root then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "WildsMeter"
+		gui.Size = UDim2.fromScale(9, 1.5)
+		gui.StudsOffset = Vector3.new(0, 4.6, 0)
+		gui.MaxDistance = 120
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0
+		label.Parent = gui
+		gui.Parent = root
+		run.gui, run.label = gui, label
+	end
+end
+
+local function tick(dt)
+	local now = os.time()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local data = DataService.get(player)
+		local run = runs[player]
+		if not root or not humanoid or not data then
+			endRun(player)
+			continue
+		end
+		-- The wolves won: back home, and no foraging for a while.
+		if run and (humanoid ~= run.humanoid or humanoid.Health <= 0) then
+			if run.hunted then
+				data.forageUntil = now + W.Cooldown
+				notify(player, ("The wolves got you! You can forage again in %s."):format(clock(W.Cooldown)), Color3.fromRGB(255, 110, 90), true)
+			end
+			endRun(player)
+			continue
+		end
+		local distance = flatDistance(root.Position)
+		local inWilds = distance > W.Inner and humanoid.Health > 0
+		if not inWilds then
+			if run then
+				if run.time > 5 then
+					notify(player, "Safe! You made it back from the Wilds.", Color3.fromRGB(120, 255, 140))
+				end
+				endRun(player)
+			end
+			continue
+		end
+		if not run then
+			run = { time = 0, wolves = {}, nextWolf = W.FirstWolf, humanoid = humanoid, hunted = false }
+			runs[player] = run
+		end
+		meter(player, run, root)
+		local hasPet = data.pets and #data.pets > 0
+		local resting = (data.forageUntil or 0) > now
+		if not hasPet then
+			run.label.Text = "Get a pet to forage here"
+			run.label.TextColor3 = Color3.fromRGB(255, 220, 120)
+			continue
+		end
+		if resting then
+			run.label.Text = "Forage again in " .. clock(data.forageUntil - now)
+			run.label.TextColor3 = Color3.fromRGB(255, 160, 120)
+			continue
+		end
+		if not run.told then
+			run.told = true
+			notify(player, "THE WILDS! Grab the glowing seeds. Wolves get tougher the longer you stay.", Color3.fromRGB(255, 200, 90), true)
+		end
+		run.time += dt
+		local danger = level(run)
+		run.label.Text = ("WILDS  Danger %d"):format(danger)
+		run.label.TextColor3 = Color3.fromRGB(120, 255, 140):Lerp(Color3.fromRGB(255, 50, 50), math.min(danger - 1, 6) / 6)
+
+		-- Pick up seeds by walking into them.
+		for i = #pickups, 1, -1 do
+			local pickup = pickups[i]
+			if (pickup.position - root.Position).Magnitude < 5 then
+				table.remove(pickups, i)
+				pickup.part:Destroy()
+				data.seeds[pickup.seed] = (data.seeds[pickup.seed] or 0) + 1
+				local info = Seeds.ByName[pickup.seed]
+				notify(player, ("Found a %s seed!"):format(pickup.seed), Seeds.RarityColors[info.rarity])
+				onChanged(player)
+				task.delay(W.SeedRespawn, spawnPickup)
+			end
+		end
+
+		-- A new wolf every so often, as tough as the danger level.
+		if run.time >= run.nextWolf and #run.wolves < W.MaxWolves then
+			run.nextWolf = run.time + W.WolfEvery
+			local ok, part, height = pcall(buildWolf, danger)
+			if ok then
+				local angle = rng:NextNumber() * math.pi * 2
+				local start = root.Position + Vector3.new(math.cos(angle) * 45, 0, math.sin(angle) * 45)
+				part.Parent = folder
+				part.CFrame = CFrame.new(start.X, height, start.Z)
+				table.insert(run.wolves, { part = part, height = height, hp = W.WolfHp * danger, level = danger, biteAt = 0 })
+				run.hunted = true
+			end
+		end
+
+		-- Wolves chase and bite. They will not follow anyone out of the Wilds.
+		for i = #run.wolves, 1, -1 do
+			local wolf = run.wolves[i]
+			local position = wolf.part.Position
+			local goal = Vector3.new(root.Position.X, wolf.height, root.Position.Z)
+			local offset = goal - position
+			local speed = math.min(W.WolfSpeed + wolf.level * W.WolfSpeedPerLevel, W.WolfSpeedMax)
+			if offset.Magnitude > 3.5 then
+				local nextPosition = position + offset.Unit * math.min(offset.Magnitude, speed * dt)
+				wolf.part.CFrame = CFrame.lookAt(nextPosition, goal)
+			elseif os.clock() >= wolf.biteAt then
+				wolf.biteAt = os.clock() + 1
+				humanoid:TakeDamage(W.WolfBite + wolf.level * W.WolfBitePerLevel)
+			end
+		end
+	end
+	for player in runs do
+		if not player.Parent then
+			endRun(player)
+		end
+	end
+end
+
+-- Pets fight the wolves hunting their owner.
+local function fightTick()
+	for player, run in runs do
+		if #run.wolves == 0 then
+			continue
+		end
+		for _, fighter in PetService.getFighters(player) do
+			local target, best = nil, 45
+			for _, wolf in run.wolves do
+				local d = (wolf.part.Position - fighter.part.Position).Magnitude
+				if d < best then
+					target, best = wolf, d
+				end
+			end
+			if target then
+				zap(fighter.part.Position, target.part.Position, Color3.new(1, 1, 1))
+				target.hp -= fighter.damage * 0.5
+				if target.hp <= 0 then
+					table.remove(run.wolves, table.find(run.wolves, target))
+					target.part:Destroy()
+					local data = DataService.get(player)
+					if data then
+						local coins = W.WolfCoins * target.level
+						data.coins += coins
+						notify(player, ("Your pets beat a Lv %d wolf! +%d Coins"):format(target.level, coins), Color3.fromRGB(255, 215, 0))
+						onChanged(player)
+					end
+				end
+			end
+		end
+	end
+end
+
+function WildsService.removePlayer(player)
+	endRun(player)
+end
+
+function WildsService.start(deps, petService)
+	DataService = deps.DataService
+	onChanged = deps.onChanged
+	notify = deps.notify
+	PetService = petService
+
+	folder = Instance.new("Folder")
+	folder.Name = "Wilds"
+	folder.Parent = workspace
+	for _ = 1, W.Seeds do
+		spawnPickup()
+	end
+
+	local sinceFight = 0
+	RunService.Heartbeat:Connect(function(dt)
+		local ok, err = pcall(tick, dt)
+		if not ok then
+			warn("[Wilds] tick failed:", err)
+		end
+		sinceFight += dt
+		if sinceFight >= 0.5 then
+			sinceFight = 0
+			local fine, problem = pcall(fightTick)
+			if not fine then
+				warn("[Wilds] fight failed:", problem)
+			end
+		end
+	end)
+end
+
+return WildsService
