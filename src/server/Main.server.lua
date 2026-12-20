@@ -1,0 +1,185 @@
+-- Server entry point: builds the world, wires services together and owns the
+-- remotes the client uses.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Services = script.Parent:WaitForChild("Services")
+local World = require(Services.World)
+local DataService = require(Services.DataService)
+local ShopService = require(Services.ShopService)
+local PlotService = require(Services.PlotService)
+
+-- Remotes ---------------------------------------------------------------
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local function remote(class, name)
+	local r = Instance.new(class)
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+local StateChanged = remote("RemoteEvent", "StateChanged") -- server -> client: full state
+local Notify = remote("RemoteEvent", "Notify") -- server -> client: toast
+local OpenShop = remote("RemoteEvent", "OpenShop") -- server -> client
+local SelectSeed = remote("RemoteEvent", "SelectSeed") -- client -> server
+local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
+local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
+remotes.Parent = ReplicatedStorage
+
+-- State sync ------------------------------------------------------------
+local function snapshot(player)
+	local data = DataService.get(player)
+	if not data then
+		return nil
+	end
+	local backpackValue = 0
+	for _, crop in data.backpack do
+		backpackValue += crop.value
+	end
+	local collected = 0
+	for _ in data.collection do
+		collected += 1
+	end
+	return {
+		coins = data.coins,
+		seeds = data.seeds,
+		selected = player:GetAttribute("SelectedSeed"),
+		backpackCount = #data.backpack,
+		backpackMax = PlotService.backpackSize(player),
+		backpackValue = backpackValue,
+		collected = collected,
+		shop = ShopService.getView(player),
+		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
+	}
+end
+
+local pendingSync = {}
+local function onChanged(player)
+	-- Batch several changes in one frame into one network message.
+	if pendingSync[player] then
+		return
+	end
+	pendingSync[player] = true
+	task.defer(function()
+		pendingSync[player] = nil
+		if player.Parent then
+			local state = snapshot(player)
+			if state then
+				StateChanged:FireClient(player, state)
+				local leaderstats = player:FindFirstChild("leaderstats")
+				if leaderstats then
+					leaderstats.Coins.Value = state.coins
+				end
+			end
+		end
+	end)
+end
+
+local function notify(player, text, color)
+	Notify:FireClient(player, text, color)
+end
+
+local function announce(text, color)
+	Notify:FireAllClients(text, color, true)
+end
+
+local deps = {
+	DataService = DataService,
+	onChanged = onChanged,
+	notify = notify,
+	announce = announce,
+}
+
+-- Boot ------------------------------------------------------------------
+local world = World.build()
+DataService.start()
+ShopService.start(deps)
+PlotService.start(deps, world.plotsFolder)
+
+world.shopPrompt.Triggered:Connect(function(player)
+	OpenShop:FireClient(player)
+	onChanged(player)
+end)
+world.marketPrompt.Triggered:Connect(function(player)
+	PlotService.sellAll(player)
+end)
+
+BuySeed.OnServerInvoke = function(player, seedName)
+	return ShopService.buy(player, seedName)
+end
+
+SelectSeed.OnServerEvent:Connect(function(player, seedName)
+	if seedName ~= nil and (typeof(seedName) ~= "string" or not Seeds.get(seedName)) then
+		return
+	end
+	player:SetAttribute("SelectedSeed", seedName)
+	onChanged(player)
+end)
+
+local lastHome = {}
+GoHome.OnServerEvent:Connect(function(player)
+	if lastHome[player] and os.clock() - lastHome[player] < 2 then
+		return
+	end
+	lastHome[player] = os.clock()
+	PlotService.teleportHome(player)
+end)
+
+-- Players ---------------------------------------------------------------
+local function onPlayerAdded(player)
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = leaderstats
+	leaderstats.Parent = player
+
+	DataService.load(player)
+	if not player.Parent then
+		DataService.release(player)
+		return
+	end
+	ShopService.addPlayer(player)
+	local plot = PlotService.assign(player)
+	if not plot then
+		player:Kick("This server is full. Please join another one!")
+		return
+	end
+
+	local data = DataService.get(player)
+	for _, name in Seeds.Order do
+		if data.seeds[name] then
+			player:SetAttribute("SelectedSeed", name)
+			break
+		end
+	end
+
+	player.CharacterAdded:Connect(function()
+		task.wait(0.2)
+		PlotService.teleportHome(player)
+	end)
+	if player.Character then
+		PlotService.teleportHome(player)
+	end
+
+	onChanged(player)
+	local warning = player:GetAttribute("DataWarning")
+	if warning then
+		notify(player, warning, Color3.fromRGB(255, 120, 120))
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	PlotService.release(player)
+	ShopService.removePlayer(player)
+	DataService.release(player)
+	lastHome[player] = nil
+end)

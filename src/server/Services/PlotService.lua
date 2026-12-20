@@ -1,0 +1,315 @@
+-- Garden plots: assigns one plot per player, handles planting, growing
+-- (including offline growth, since timers use os.time()) and harvesting.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Mutations = require(ReplicatedStorage.Shared.Mutations)
+local World = require(script.Parent.World)
+
+local PlotService = {}
+
+local rng = Random.new()
+local plots = {} -- list of { model, owner, tiles = { {part, prompt, index} } }
+local plotOf = {} -- [Player] = plot
+
+local DataService, onChanged, notify, announce
+
+local COLS, ROWS = 3, 4
+local TILE, GAP = 8, 3
+local EMPTY_COLOR = Color3.fromRGB(110, 75, 45)
+
+local function formatTime(seconds)
+	seconds = math.max(0, math.ceil(seconds))
+	if seconds >= 3600 then
+		return ("%dh %02dm"):format(seconds // 3600, (seconds % 3600) // 60)
+	end
+	return ("%d:%02d"):format(seconds // 60, seconds % 60)
+end
+
+local function buildPlot(index, center, folder)
+	local model = Instance.new("Model")
+	model.Name = "Plot" .. index
+
+	local width = COLS * TILE + (COLS + 1) * GAP
+	local depth = ROWS * TILE + (ROWS + 1) * GAP
+	local base = World.part({
+		Name = "Base",
+		Size = Vector3.new(width, 1, depth),
+		Position = center + Vector3.new(0, 0.5, 0),
+		Color = Color3.fromRGB(80, 140, 60),
+		Material = Enum.Material.Grass,
+	})
+	base.Parent = model
+	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 8)
+	sign.Name = "OwnerSign"
+
+	local plot = { model = model, owner = nil, tiles = {}, sign = sign }
+	local i = 0
+	for row = 0, ROWS - 1 do
+		for col = 0, COLS - 1 do
+			i += 1
+			local x = -width / 2 + GAP + TILE / 2 + col * (TILE + GAP)
+			local z = -depth / 2 + GAP + TILE / 2 + row * (TILE + GAP)
+			local tile = World.part({
+				Name = "Tile" .. i,
+				Size = Vector3.new(TILE, 1, TILE),
+				Position = center + Vector3.new(x, 1.1, z),
+				Color = EMPTY_COLOR,
+				Material = Enum.Material.Ground,
+			})
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Plant"
+			prompt.ObjectText = "Soil"
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 8
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = tile
+			tile.Parent = model
+			local entry = { part = tile, prompt = prompt, index = i }
+			table.insert(plot.tiles, entry)
+			prompt.Triggered:Connect(function(player)
+				PlotService.onTile(player, plot, entry)
+			end)
+		end
+	end
+
+	model.Parent = folder
+	return plot
+end
+
+local function clearVisual(entry)
+	local plant = entry.part:FindFirstChild("Plant")
+	if plant then
+		plant:Destroy()
+	end
+	entry.prompt.ActionText = "Plant"
+	entry.prompt.ObjectText = "Soil"
+end
+
+local function updateVisual(entry, tileData, now)
+	if not tileData then
+		clearVisual(entry)
+		return
+	end
+	local info = Seeds.get(tileData.seed)
+	if not info then
+		return
+	end
+	local progress = math.clamp((now - tileData.plantedAt) / info.growTime, 0, 1)
+
+	local plant = entry.part:FindFirstChild("Plant")
+	if not plant then
+		plant = World.part({
+			Name = "Plant",
+			Shape = Enum.PartType.Ball,
+			CanCollide = false,
+			Color = info.color,
+			Material = Enum.Material.SmoothPlastic,
+		})
+		local gui = World.label(plant, "", Color3.new(1, 1, 1), 3)
+		gui.Size = UDim2.fromOffset(140, 36)
+		gui.MaxDistance = 40
+		gui.Name = "Timer"
+		plant.Parent = entry.part
+	end
+	local size = 1 + progress * 4
+	plant.Size = Vector3.new(size, size, size)
+	plant.Position = entry.part.Position + Vector3.new(0, 0.5 + size / 2, 0)
+
+	local timer = plant.Timer.Text
+	if progress >= 1 then
+		timer.Text = tileData.seed .. "  Ready!"
+		timer.TextColor3 = Color3.fromRGB(120, 255, 120)
+		entry.prompt.ActionText = "Harvest"
+		plant.Material = Enum.Material.Neon
+	else
+		timer.Text = ("%s  %s"):format(tileData.seed, formatTime(info.growTime * (1 - progress)))
+		timer.TextColor3 = Color3.new(1, 1, 1)
+		entry.prompt.ActionText = "Growing..."
+	end
+	entry.prompt.ObjectText = tileData.seed
+end
+
+function PlotService.refreshPlot(plot)
+	local data = plot.owner and DataService.get(plot.owner)
+	local now = os.time()
+	for _, entry in plot.tiles do
+		updateVisual(entry, data and data.tiles[tostring(entry.index)], now)
+	end
+end
+
+local function plant(player, data, entry)
+	local seedName = player:GetAttribute("SelectedSeed")
+	if not seedName or (data.seeds[seedName] or 0) <= 0 then
+		notify(player, "Pick a seed from your hotbar first, or buy some at the Seed Shop.")
+		return
+	end
+	data.seeds[seedName] -= 1
+	if data.seeds[seedName] <= 0 then
+		data.seeds[seedName] = nil
+	end
+	data.tiles[tostring(entry.index)] = { seed = seedName, plantedAt = os.time() }
+	updateVisual(entry, data.tiles[tostring(entry.index)], os.time())
+	onChanged(player)
+end
+
+local function harvest(player, data, entry, tileData)
+	local info = Seeds.get(tileData.seed)
+	if os.time() - tileData.plantedAt < info.growTime then
+		return
+	end
+	if #data.backpack >= PlotService.backpackSize(player) then
+		notify(player, "Backpack full! Sell your crops at the Market.", Color3.fromRGB(255, 120, 120))
+		return
+	end
+
+	local size = GameConfig.SizeMin + rng:NextNumber() * (GameConfig.SizeMax - GameConfig.SizeMin)
+	local mutations, multiplier = Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), PlotService.mutationBonus(player))
+	local value = math.floor(info.sellValue * size * multiplier)
+	table.insert(data.backpack, {
+		seed = tileData.seed,
+		size = math.floor(size * 100) / 100,
+		mutations = mutations,
+		value = value,
+	})
+	data.tiles[tostring(entry.index)] = nil
+	data.stats.harvested += 1
+
+	local newFinds = {}
+	if not data.collection[tileData.seed] then
+		data.collection[tileData.seed] = true
+		table.insert(newFinds, tileData.seed)
+	end
+	for _, m in mutations do
+		local k = tileData.seed .. ":" .. m
+		if not data.collection[k] then
+			data.collection[k] = true
+			table.insert(newFinds, m .. " " .. tileData.seed)
+		end
+	end
+
+	clearVisual(entry)
+	onChanged(player)
+
+	local label = (#mutations > 0 and table.concat(mutations, " ") .. " " or "") .. tileData.seed
+	notify(player, ("Harvested %s (%s Coins)"):format(label, value), info and Seeds.RarityColors[info.rarity])
+	if #newFinds > 0 then
+		notify(player, "New in your Collection: " .. table.concat(newFinds, ", "), Color3.fromRGB(255, 220, 120))
+	end
+	-- Server-wide shout for the rare stuff: makes everyone want one.
+	for _, m in mutations do
+		if Mutations.ByName[m].multiplier >= 15 then
+			announce(("%s grew a %s %s!"):format(player.DisplayName, m, tileData.seed), Mutations.ByName[m].color)
+			break
+		end
+	end
+end
+
+function PlotService.onTile(player, plot, entry)
+	if plot.owner ~= player then
+		notify(player, "That's not your plot.")
+		return
+	end
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local tileData = data.tiles[tostring(entry.index)]
+	if tileData then
+		harvest(player, data, entry, tileData)
+	else
+		plant(player, data, entry)
+	end
+end
+
+-- Hooks for gamepasses (milestone 4). Defaults for now.
+function PlotService.backpackSize(_player)
+	return GameConfig.BackpackSize
+end
+
+function PlotService.mutationBonus(_player)
+	return nil
+end
+
+function PlotService.sellAll(player)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	if #data.backpack == 0 then
+		notify(player, "Your backpack is empty. Harvest some crops first!")
+		return
+	end
+	local total = 0
+	for _, crop in data.backpack do
+		total += crop.value
+	end
+	data.coins += total
+	data.stats.earned += total
+	table.clear(data.backpack)
+	onChanged(player)
+	notify(player, ("Sold for %s Coins!"):format(total), Color3.fromRGB(255, 215, 0))
+end
+
+function PlotService.assign(player)
+	for _, plot in plots do
+		if not plot.owner then
+			plot.owner = player
+			plotOf[player] = plot
+			plot.sign.Text.Text = player.DisplayName .. "'s Garden"
+			PlotService.refreshPlot(plot)
+			return plot
+		end
+	end
+	return nil
+end
+
+function PlotService.release(player)
+	local plot = plotOf[player]
+	if not plot then
+		return
+	end
+	plot.owner = nil
+	plotOf[player] = nil
+	plot.sign.Text.Text = "Empty plot"
+	for _, entry in plot.tiles do
+		clearVisual(entry)
+	end
+end
+
+function PlotService.teleportHome(player)
+	local plot = plotOf[player]
+	local character = player.Character
+	if plot and character then
+		character:PivotTo(CFrame.new(plot.model.Base.Position + Vector3.new(0, 5, plot.model.Base.Size.Z / 2 + 4)))
+	end
+end
+
+function PlotService.start(deps, plotsFolder)
+	DataService = deps.DataService
+	onChanged = deps.onChanged
+	notify = deps.notify
+	announce = deps.announce
+
+	local radius = 75
+	for i = 1, GameConfig.PlotCount do
+		local angle = (i - 1) / GameConfig.PlotCount * math.pi * 2
+		local center = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		table.insert(plots, buildPlot(i, center, plotsFolder))
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, plot in plots do
+				if plot.owner then
+					PlotService.refreshPlot(plot)
+				end
+			end
+		end
+	end)
+end
+
+return PlotService
