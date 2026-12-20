@@ -16,6 +16,7 @@ local DailyService = require(Services.DailyService)
 local WeatherService = require(Services.WeatherService)
 local BugService = require(Services.BugService)
 local StoreService = require(Services.StoreService)
+local GuideService = require(Services.GuideService)
 
 -- Remotes ---------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -72,6 +73,7 @@ local function snapshot(player)
 		weather = WeatherService.view(),
 		swarm = BugService.view(player),
 		store = StoreService.view(player),
+		guide = GuideService.get(player),
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
 	}
 end
@@ -133,6 +135,7 @@ WeatherService.start(deps, function()
 end)
 BugService.start(deps, PlotService, PetService)
 StoreService.start(deps, PetService, BugService, OfferStarter)
+GuideService.start(deps, PlotService, BugService)
 PlotService.getBoosts = PetService.getBoosts
 PlotService.weatherBoost = WeatherService.mutationBoost
 

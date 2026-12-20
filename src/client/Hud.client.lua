@@ -88,34 +88,19 @@ local weekendBanner = text({
 
 -- Next-goal hint, so new players always know what to do ------------------
 local goalLabel = text({
-	Size = UDim2.new(0, 560, 0, 26),
-	Position = UDim2.new(0.5, -280, 1, -118),
+	Size = UDim2.new(0, 640, 0, 40),
+	Position = UDim2.new(0.5, -320, 1, -134),
 	Text = "",
-	TextColor3 = Color3.fromRGB(255, 240, 170),
-	TextStrokeTransparency = 0.3,
+	TextColor3 = Color3.fromRGB(255, 240, 120),
+	BackgroundColor3 = Color3.fromRGB(20, 20, 30),
+	BackgroundTransparency = 0.25,
 	Parent = gui,
 })
+corner(10).Parent = goalLabel
+make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = goalLabel })
 
 local function nextGoal()
-	local swarm, pets = state.swarm, state.pets
-	if swarm and swarm.tutorial then
-		return "Goal: tap FREE Meteor Shower to save your garden!"
-	elseif swarm and swarm.active then
-		return "Goal: tap bugs to swat them. Your pets fight too!"
-	elseif state.swarmWeekend and swarm and swarm.nextWaveAt and swarm.nextWaveAt - os.time() < 120 and swarm.nextWaveAt > os.time() then
-		return "A swarm is coming soon. Stand in a friend's garden to help defend it!"
-	elseif state.collected == 0 then
-		return "Goal: walk onto a soil tile and tap Plant, then tap Harvest when it's ready"
-	elseif state.backpackCount > 0 and state.coins < 30 then
-		return "Goal: sell your crops at the Market in the middle of the map"
-	elseif pets and #pets.list == 0 then
-		return ("Goal: hatch your first pet from the Garden Egg (%s/1,000 Coins)"):format(short(math.min(state.coins, 1000)))
-	elseif pets and pets.powerIndexCount == 0 then
-		return ("Goal: give a pet a Power from a Power Capsule (%s/10K Coins)"):format(short(math.min(state.coins, 10000)))
-	elseif pets then
-		return ("Goal: complete your Pet Index (%d/%d)"):format(pets.indexCount, pets.indexTotal)
-	end
-	return ""
+	return state.guide and state.guide.text or ""
 end
 
 -- Seed hotbar -----------------------------------------------------------

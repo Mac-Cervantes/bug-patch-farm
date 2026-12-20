@@ -1,0 +1,75 @@
+-- Works out the single next thing a player should do, in plain words, and
+-- where in the world to point the arrow. Sent to the client with each state.
+
+local GuideService = {}
+
+local DataService, PlotService, BugService
+
+local function standPosition(name)
+	local model = workspace:FindFirstChild(name)
+	local counter = model and model:FindFirstChild("Counter")
+	return counter and (counter.Position + Vector3.new(0, 0, 5))
+end
+
+local function eggPosition(name)
+	local eggs = workspace:FindFirstChild("Eggs")
+	local pedestal = eggs and eggs:FindFirstChild(name)
+	return pedestal and (pedestal.Position + Vector3.new(0, 0, 5))
+end
+
+local function seedCount(data)
+	local total = 0
+	for _, count in data.seeds do
+		total += count
+	end
+	return total
+end
+
+function GuideService.get(player)
+	local data = DataService.get(player)
+	if not data then
+		return nil
+	end
+	local swarm = BugService.view(player)
+	if swarm.tutorial then
+		return { text = "Tap the orange FREE METEOR SHOWER button on the right!" }
+	elseif swarm.active then
+		return { text = "Bugs! Tap them to squash them, or use a Meteor Shower." }
+	end
+
+	local tiles = PlotService.guideTiles(player)
+	local seeds = seedCount(data)
+	local bag = #data.backpack
+	local pets = data.pets and #data.pets or 0
+	local market = standPosition("Market")
+	local shop = standPosition("SeedShop")
+
+	if bag >= PlotService.backpackSize(player) then
+		return { text = "Your bag is full! Follow the arrow to the Market and tap Sell.", target = market }
+	elseif tiles.ripe then
+		return { text = "A plant is ready! Follow the arrow and tap Harvest.", target = tiles.ripe }
+	elseif seeds > 0 and tiles.empty then
+		return { text = "Follow the arrow to the empty soil and tap Plant.", target = tiles.empty }
+	elseif bag > 0 and not tiles.growing then
+		return { text = "Follow the arrow to the Market and tap Sell to get Coins.", target = market }
+	elseif pets == 0 and data.coins >= 1000 then
+		return { text = "You can afford a pet! Follow the arrow to the Garden Egg.", target = eggPosition("Garden Egg") }
+	elseif seeds == 0 and tiles.empty and data.coins >= 10 then
+		return { text = "Out of seeds. Follow the arrow to the Seed Shop and buy more.", target = shop }
+	elseif bag > 0 then
+		return { text = "Follow the arrow to the Market and tap Sell to get Coins.", target = market }
+	elseif tiles.growing then
+		return { text = "Your plants are growing. Wait for the sparkles, then harvest!", target = tiles.growing }
+	elseif pets > 0 and data.coins >= 10000 and next(data.powerIndex or {}) == nil then
+		return { text = "Give your pet a Power! Follow the arrow to the Power Capsule.", target = eggPosition("Power Capsule") }
+	end
+	return { text = "Buy seeds at the Seed Shop and keep growing!", target = shop }
+end
+
+function GuideService.start(deps, plotService, bugService)
+	DataService = deps.DataService
+	PlotService = plotService
+	BugService = bugService
+end
+
+return GuideService

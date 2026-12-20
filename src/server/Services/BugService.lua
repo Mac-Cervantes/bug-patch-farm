@@ -165,6 +165,39 @@ local function spawnBug(player, wave, kind)
 	part.Anchored = true
 	part.CanCollide = false
 	part.Position = center + Vector3.new(math.cos(angle) * 55, height, math.sin(angle) * 55)
+	-- Angry face (always turned toward the camera).
+	local face = Instance.new("BillboardGui")
+	face.Name = "Face"
+	face.Size = UDim2.fromScale(info.size, info.size)
+	face.AlwaysOnTop = false
+	face.MaxDistance = 150
+	local function bit(size, position, color, rotation, round)
+		local f = Instance.new("Frame")
+		f.Size = size
+		f.Position = position
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.Rotation = rotation or 0
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.5, 0)
+			c.Parent = f
+		end
+		f.Parent = face
+	end
+	local white, black, red = Color3.new(1, 1, 1), Color3.new(0, 0, 0), Color3.fromRGB(200, 20, 20)
+	bit(UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.3, 0.45), white, 0, true) -- eyes
+	bit(UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.7, 0.45), white, 0, true)
+	bit(UDim2.fromScale(0.12, 0.12), UDim2.fromScale(0.33, 0.48), black, 0, true) -- pupils
+	bit(UDim2.fromScale(0.12, 0.12), UDim2.fromScale(0.67, 0.48), black, 0, true)
+	bit(UDim2.fromScale(0.34, 0.08), UDim2.fromScale(0.3, 0.28), black, 25) -- angry brows
+	bit(UDim2.fromScale(0.34, 0.08), UDim2.fromScale(0.7, 0.28), black, -25)
+	bit(UDim2.fromScale(0.36, 0.1), UDim2.fromScale(0.5, 0.75), red, 0, true) -- snarl
+	bit(UDim2.fromScale(0.07, 0.1), UDim2.fromScale(0.42, 0.72), white, 0) -- fangs
+	bit(UDim2.fromScale(0.07, 0.1), UDim2.fromScale(0.58, 0.72), white, 0)
+	face.Parent = part
+
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 48
 	click.Parent = part

@@ -120,6 +120,9 @@ local function updateVisual(entry, tileData, now)
 
 	local timer = plant.Timer.Text
 	if progress >= 1 then
+		if entry.prompt.ActionText ~= "Harvest" and entry.owner then
+			onChanged(entry.owner)
+		end
 		timer.Text = tileData.seed .. "  Ready!"
 		timer.TextColor3 = Color3.fromRGB(120, 255, 120)
 		entry.prompt.ActionText = "Harvest"
@@ -142,6 +145,7 @@ function PlotService.refreshPlot(plot)
 	local data = plot.owner and DataService.get(plot.owner)
 	local now = os.time()
 	for _, entry in plot.tiles do
+		entry.owner = plot.owner
 		updateVisual(entry, data and data.tiles[tostring(entry.index)], now)
 	end
 end
@@ -280,6 +284,35 @@ function PlotService.sellAll(player)
 	track(player, "sell", total)
 	onChanged(player)
 	notify(player, ("Sold for %s Coins!"):format(total), Color3.fromRGB(255, 215, 0))
+end
+
+-- For the guide arrow: one ripe tile, one empty tile, and the plant that
+-- will be ready soonest (positions, or nil).
+function PlotService.guideTiles(player)
+	local plot = plotOf[player]
+	local data = DataService.get(player)
+	local result = {}
+	if not plot or not data then
+		return result
+	end
+	local now = os.time()
+	local soonest = math.huge
+	for _, entry in plot.tiles do
+		local tileData = data.tiles[tostring(entry.index)]
+		if not tileData then
+			result.empty = result.empty or entry.part.Position
+		else
+			local info = Seeds.get(tileData.seed)
+			local left = tileData.plantedAt + (tileData.growTime or (info and info.growTime) or 0) - now
+			if left <= 0 then
+				result.ripe = result.ripe or entry.part.Position
+			elseif left < soonest then
+				soonest = left
+				result.growing = entry.part.Position
+			end
+		end
+	end
+	return result
 end
 
 function PlotService.getPlot(player)
