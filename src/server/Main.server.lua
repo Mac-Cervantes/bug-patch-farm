@@ -27,6 +27,7 @@ local BlasterService = require(Services.BlasterService)
 local GnomeService = require(Services.GnomeService)
 local HolidayService = require(Services.HolidayService)
 local DecorService = require(Services.DecorService)
+local FireworksService = require(Services.FireworksService)
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
@@ -49,7 +50,8 @@ local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
 local OpenPetShop = remote("RemoteEvent", "OpenPetShop") -- server -> client
 local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
-local OpenShop = remote("RemoteEvent", "OpenShop") -- server -> client: the Boutique opens the Shop window
+local LaunchFireworks = remote("RemoteEvent", "LaunchFireworks") -- client -> server
+local OpenBoutique = remote("RemoteEvent", "OpenBoutique") -- server -> client: the Boutique opens the Shop window
 local OpenDecor = remote("RemoteEvent", "OpenDecor") -- server -> client: Designer Dash's store
 local DecorBuy = remote("RemoteEvent", "DecorBuy") -- client -> server: piece name (buy, fix, show or put away)
 local OpenDefense = remote("RemoteEvent", "OpenDefense") -- server -> client: Agent Thorn's store
@@ -256,6 +258,11 @@ BugService.meteorLook = CosmeticsService.meteorLook
 SeasonService.start(deps, PetService, BugService, CosmeticsService)
 StoreService.season = SeasonService
 StoreService.blaster = BlasterService
+FireworksService.start(deps)
+StoreService.fireworks = FireworksService
+LaunchFireworks.OnServerEvent:Connect(function(player)
+	FireworksService.launch(player)
+end)
 NightService.start(deps)
 PlotService.isNight = NightService.isNight
 BugService.isNight = NightService.isNight
@@ -389,7 +396,7 @@ world.petPrompt.Triggered:Connect(function(player)
 end)
 
 world.boutiquePrompt.Triggered:Connect(function(player)
-	OpenShop:FireClient(player)
+	OpenBoutique:FireClient(player)
 end)
 world.decorPrompt.Triggered:Connect(function(player)
 	OpenDecor:FireClient(player)
@@ -570,6 +577,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	GnomeService.removePlayer(player)
 	DecorService.removePlayer(player)
+	FireworksService.removePlayer(player)
 	BlasterService.removePlayer(player)
 	CosmeticsService.removePlayer(player) -- before the garden is released, to put its plain look back
 	PlotService.release(player)

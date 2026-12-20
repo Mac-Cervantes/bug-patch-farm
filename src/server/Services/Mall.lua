@@ -185,7 +185,8 @@ local function skinItems()
 	for _, name in Cosmetics.SkinOrder do
 		local skin = Cosmetics.Skins[name]
 		local product = skin.product and Products[skin.product]
-		if product and product.id ~= 0 and not skin.holiday then
+		local featuredNow = Cosmetics.featured(os.time()) == name
+		if product and product.id ~= 0 and not skin.holiday and (not skin.featured or featuredNow) then
 			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = skin.lawn, shape = "box" })
 		end
 	end

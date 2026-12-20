@@ -331,8 +331,9 @@ end
 -- one row per tier: free reward on the left, premium reward on the right.
 -- Every reward is listed here before buying; nothing on it is random.
 local Season = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Season"))
-local passProduct = Products[Season.Product]
-local passParts = { shopHeader("❄ WINTER PASS") } -- hidden outside the season
+local passInfo = Season.info(os.time()) -- this month's pass
+local passProduct = Products[passInfo.product]
+local passParts = { shopHeader(passInfo.icon .. " " .. passInfo.name:upper()) }
 local ICE, ICE_EDGE = Color3.fromRGB(40, 90, 135), Color3.fromRGB(170, 230, 255)
 local passTop = shopRow(96, ICE, ICE_EDGE)
 table.insert(passParts, passTop)
@@ -353,7 +354,7 @@ do
 	text({ Size = UDim2.new(0.5, -20, 1, 0), Position = UDim2.new(0.5, 14, 0, 0), Text = "⭐ PREMIUM", TextColor3 = Color3.fromRGB(255, 220, 90), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = head })
 end
 local passTiers = {} -- [tier] = { row, free, premium }
-for tier, rewards in Season.Tiers do
+for tier, rewards in passInfo.tiers do
 	local row = shopRow(30, ICE, ICE_EDGE)
 	table.insert(passParts, row)
 	text({ Size = UDim2.fromOffset(28, 30), Position = UDim2.fromOffset(6, 0), Text = tostring(tier), TextColor3 = Color3.fromRGB(170, 230, 255), ZIndex = 6, Parent = row })
@@ -364,14 +365,15 @@ end
 
 local function renderPass()
 	local season = state and state.season
-	local active = season ~= nil and season.active == true
+	-- If the month changed while playing, the list is rebuilt on the next join.
+	local active = season ~= nil and season.active == true and season.id == passInfo.id
 	for _, part in passParts do
 		part.Visible = active
 	end
 	if not active then
 		return
 	end
-	local max = #Season.Tiers
+	local max = #passInfo.tiers
 	passTitle.Text = ("Tier %d / %d"):format(season.tier, max)
 	passFill.Size = UDim2.fromScale(season.tier >= max and 1 or math.clamp(season.xp / season.need, 0, 1), 1)
 	passNote.Text = ("Play to fill the bar. %d day%s left."):format(season.daysLeft, season.daysLeft == 1 and "" or "s")
@@ -565,7 +567,7 @@ local decorList = make("ScrollingFrame", {
 Remotes:WaitForChild("OpenDecor").OnClientEvent:Connect(function()
 	decorWindow.Visible = true
 end)
-Remotes:WaitForChild("OpenShop").OnClientEvent:Connect(function()
+Remotes:WaitForChild("OpenBoutique").OnClientEvent:Connect(function()
 	boostWindow.Visible = true
 end)
 shopList = decorList
@@ -599,6 +601,47 @@ local function renderDecor()
 			b.Text = value and "ON (tap: hide)" or "SHOW"
 			b.BackgroundColor3 = value and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
 		end
+	end
+end
+
+-- Server Party: 2x Coins for everyone on the server.
+shopHeader("PARTY")
+local partyRow = shopRow(64, Color3.fromRGB(120, 60, 130), Color3.fromRGB(255, 215, 0))
+text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🎉 Server Party", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = partyRow })
+local partyNote = text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "2x Coins for EVERYONE here for 15 minutes.", TextColor3 = Color3.fromRGB(255, 230, 250), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = partyRow })
+button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(Products.ServerParty.price), ZIndex = 6, Parent = partyRow }, function()
+	MarketplaceService:PromptProductPurchase(player, Products.ServerParty.id)
+end)
+local fireworksRow = shopRow(64, Color3.fromRGB(50, 50, 110), Color3.fromRGB(255, 120, 200))
+local fireworksTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🎆 Fireworks", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = fireworksRow })
+text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Looks only. Everyone sees them!", TextColor3 = Color3.fromRGB(225, 225, 255), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = fireworksRow })
+local fireworksLaunch = button({ Size = UDim2.fromOffset(124, 26), Position = UDim2.new(1, -134, 0, 5), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "LAUNCH", ZIndex = 6, Parent = fireworksRow }, function()
+	Remotes:WaitForChild("LaunchFireworks"):FireServer()
+end)
+button({ Size = UDim2.fromOffset(124, 26), Position = UDim2.new(1, -134, 0, 34), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d for %d Robux"):format(Products.Fireworks.count, Products.Fireworks.price), ZIndex = 6, Parent = fireworksRow }, function()
+	MarketplaceService:PromptProductPurchase(player, Products.Fireworks.id)
+end)
+local function renderParty()
+	local store = state and state.store
+	if not store then
+		return
+	end
+	local left = (store.partyUntil or 0) - (state.now or os.time())
+	partyNote.Text = left > 0 and ("PARTY ON! About %d min left. Buy to add 15."):format(math.ceil(left / 60)) or "2x Coins for EVERYONE here for 15 minutes."
+	local count = store.fireworks or 0
+	fireworksTitle.Text = ("🎆 Fireworks  x%d"):format(count)
+	fireworksLaunch.BackgroundColor3 = count > 0 and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
+end
+
+-- Coin bundles: the exact amount is on the row.
+shopHeader("COINS")
+for _, bundle in Products.Coins do
+	if bundle.id ~= 0 then
+		local row = shopRow(44, Color3.fromRGB(110, 90, 30), Color3.fromRGB(255, 215, 0))
+		text({ Size = UDim2.new(1, -150, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "🪙 " .. bundle.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		button({ Size = UDim2.fromOffset(124, 34), Position = UDim2.new(1, -134, 0, 5), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(bundle.price), ZIndex = 6, Parent = row }, function()
+			MarketplaceService:PromptProductPurchase(player, bundle.id)
+		end)
 	end
 end
 
@@ -653,10 +696,10 @@ for _, name in Cosmetics.SkinOrder do
 	local product = skin.product and Products[skin.product] or nil
 	if skin.earn or (product and product.id ~= 0) then
 		local row = shopRow(60, Color3.fromRGB(95, 55, 110), skin.glow)
-		row.Visible = not skin.holiday
+		row.Visible = not skin.holiday and not skin.featured
 		make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = skin.lawn, ZIndex = 6, Parent = row }, { corner(10), outline(2, skin.glow) })
 		text({ Size = UDim2.new(1, -200, 0, 26), Position = UDim2.fromOffset(58, 4), Text = product and product.name or (name .. " Garden"), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-		text({ Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(58, 32), Text = skin.text .. (holidayEnds[skin.holiday or ""] and (". Sold until " .. holidayEnds[skin.holiday]) or ""), TextColor3 = Color3.fromRGB(235, 215, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		text({ Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(58, 32), Text = skin.text .. (holidayEnds[skin.holiday or ""] and (". Sold until " .. holidayEnds[skin.holiday]) or "") .. (skin.featured and ". This week only, until Friday" or ""), TextColor3 = Color3.fromRGB(235, 215, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 		local buy = button({ Size = UDim2.fromOffset(124, 44), Position = UDim2.new(1, -134, 0, 8), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = product and ("%d Robux"):format(product.price) or "LOCKED", ZIndex = 6, Parent = row }, function()
 			local c = state and state.store and state.store.cosmetics
 			if c and c.skins and c.skins[name] then
@@ -665,7 +708,7 @@ for _, name in Cosmetics.SkinOrder do
 				MarketplaceService:PromptProductPurchase(player, product.id)
 			end
 		end)
-		skinRows[name] = { button = buy, product = product, earn = skin.earn, frame = row, holiday = skin.holiday }
+		skinRows[name] = { button = buy, product = product, earn = skin.earn, frame = row, holiday = skin.holiday, featured = skin.featured }
 	end
 end
 
@@ -768,10 +811,15 @@ task.spawn(function()
 		renderGnomes()
 		renderFence()
 		renderDecor()
+		renderParty()
 		local cosmetics = store and store.cosmetics
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true
 			local on = owned and cosmetics.skin == name
+			if row.featured then
+				-- Featured skins: listed only in their week, or once owned.
+				row.frame.Visible = owned or Cosmetics.featured(state ~= nil and state.now or os.time()) == name
+			end
 			if row.holiday then
 				-- Holiday skins: listed only during their event, or once owned.
 				row.frame.Visible = owned or (state ~= nil and state.holiday ~= nil and state.holiday.key == row.holiday)

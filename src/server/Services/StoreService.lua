@@ -12,7 +12,9 @@ local Products = require(ReplicatedStorage.Shared.Products)
 
 local StoreService = {}
 
-local DataService, PetService, BugService, PlotService, onChanged, notify
+local DataService, PetService, BugService, PlotService, onChanged, notify, announce
+local partyUntil = 0 -- os.time() the Server Party runs out
+StoreService.onParty = nil -- set by Main: function(buyer)
 local randomRestricted = {} -- [Player] = true/false once Roblox has told us
 local offerRemote
 
@@ -82,6 +84,34 @@ grants[Products.SillyMeteors] = function(player, data)
 	data.packsOwned = data.packsOwned or {}
 	data.packsOwned.SillyMeteors = true
 	notify(player, "Silly Meteor Pack unlocked! Your meteors are now rubber ducks. Change them in the Shop.", Color3.fromRGB(255, 215, 0), true)
+end
+
+-- Server Party: 2x Coins for everyone on this server. Buying again adds time.
+grants[Products.ServerParty] = function(player)
+	partyUntil = math.max(partyUntil, os.time()) + Products.ServerParty.seconds
+	announce(("🎉 %s started a SERVER PARTY! Everyone gets 2x Coins for %d minutes!"):format(player.DisplayName, Products.ServerParty.seconds // 60), Color3.fromRGB(255, 215, 0))
+	for _, other in Players:GetPlayers() do
+		onChanged(other)
+	end
+	if StoreService.onParty then
+		task.spawn(StoreService.onParty, player)
+	end
+end
+
+-- Coin bundles: a fixed amount of Coins.
+for _, bundle in Products.Coins do
+	grants[bundle] = function(player, data)
+		data.coins += bundle.coins
+		notify(player, ("+%d Coins!"):format(bundle.coins), Color3.fromRGB(255, 215, 0), true)
+	end
+end
+
+grants[Products.Fireworks] = function(player)
+	StoreService.fireworks.grant(player, Products.Fireworks.count)
+end
+
+grants[Products.SeasonPass] = function(player)
+	StoreService.season.grantPremium(player)
 end
 
 grants[Products.ConfettiBlaster] = function(player)
@@ -182,7 +212,7 @@ function StoreService.activeBoosts(player)
 	local now = os.time()
 	return {
 		grow = (boosts.grow or 0) > now,
-		coins = (boosts.coins or 0) > now,
+		coins = (boosts.coins or 0) > now or partyUntil > now, -- the Server Party counts for everyone
 		luck = (boosts.luck or 0) > now,
 	}
 end
@@ -194,6 +224,11 @@ local function productFor(id)
 		end
 	end
 	for _, product in Products.Picks do
+		if product.id ~= 0 and product.id == id then
+			return product
+		end
+	end
+	for _, product in Products.Coins do
 		if product.id ~= 0 and product.id == id then
 			return product
 		end
@@ -270,6 +305,8 @@ function StoreService.view(player)
 		-- The Luck boost is only offered once Roblox confirms it is allowed here.
 		luckAllowed = randomRestricted[player] == false,
 		pickTokens = data and data.pickTokens or {},
+		partyUntil = partyUntil,
+		fireworks = data and data.fireworks or 0,
 		owned = {
 			StarterPack = data and data.starterBought or false,
 			DefenderPack = data and data.defenderBought or false,
@@ -305,6 +342,7 @@ function StoreService.start(deps, petService, bugService, starterOfferRemote, pl
 	DataService = deps.DataService
 	onChanged = deps.onChanged
 	notify = deps.notify
+	announce = deps.announce
 	PetService = petService
 	BugService = bugService
 	PlotService = plotService

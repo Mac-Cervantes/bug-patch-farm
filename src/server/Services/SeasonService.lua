@@ -1,4 +1,4 @@
--- The Winter Pass (see shared/Season.lua). Playing earns pass XP; each tier
+-- The monthly season pass (see shared/Season.lua). Playing earns pass XP; each tier
 -- hands over its free reward straight away, and its premium reward too if
 -- the player owns Premium. Buying Premium later pays out every premium tier
 -- already reached, so nothing is ever missed by buying late.
@@ -17,10 +17,8 @@ local FROST = Color3.fromRGB(150, 225, 255)
 -- Returns the player's pass for the season running now, or nil when no
 -- season is on. A pass left over from an older season is started fresh.
 local function pass(data)
-	local id = Season.current(os.time())
-	if not id then
-		return nil
-	end
+	local info = Season.info(os.time())
+	local id = info.id
 	local s = data.season
 	if not s or s.id ~= id then
 		s = { id = id, xp = 0, tier = 0, paidTier = 0, premium = false }
@@ -30,7 +28,7 @@ local function pass(data)
 		data.passCredit = nil
 		s.premium = true
 	end
-	return s
+	return s, info
 end
 
 local function give(player, data, reward)
@@ -52,20 +50,26 @@ local function give(player, data, reward)
 	elseif k == "power" then
 		PetService.grantPower(player, reward.name)
 	elseif k == "wear" then
-		CosmeticsService.grantWear(player, reward.name, true)
+		if not CosmeticsService.grantWear(player, reward.name, true) then
+			data.coins += Season.DuplicateCoins -- already owned from an earlier pass
+		end
 	elseif k == "skin" then
-		CosmeticsService.grantSkin(player, reward.name)
+		if CosmeticsService.ownsSkin(player, reward.name) then
+			data.coins += Season.DuplicateCoins
+		else
+			CosmeticsService.grantSkin(player, reward.name)
+		end
 	elseif k == "egg" then
 		PetService.hatch(player, reward.name, true, true)
 	end
 end
 
 -- Pays out every premium reward up to the tier the player has reached.
-local function payPremium(player, data, s)
+local function payPremium(player, data, s, info)
 	local got = {}
 	while s.premium and s.paidTier < s.tier do
 		s.paidTier += 1
-		local reward = Season.Tiers[s.paidTier].premium
+		local reward = info.tiers[s.paidTier].premium
 		give(player, data, reward)
 		table.insert(got, Season.describe(reward))
 	end
@@ -75,8 +79,12 @@ end
 function SeasonService.track(player, kind, amount)
 	local data = DataService.get(player)
 	local per = GameConfig.Levels.Xp[kind]
-	local s = data and pass(data)
-	if not s or not per or s.tier >= #Season.Tiers then
+	if not data or not per then
+		return
+	end
+	local s, info = pass(data)
+	local tiers = info.tiers
+	if s.tier >= #tiers then
 		return
 	end
 	local gained = per * (amount or 1)
@@ -84,18 +92,18 @@ function SeasonService.track(player, kind, amount)
 		gained = math.min(GameConfig.Levels.SellXpMax, per * math.sqrt(amount or 0))
 	end
 	s.xp += gained
-	while s.xp >= Season.XpPerTier and s.tier < #Season.Tiers do
+	while s.xp >= Season.XpPerTier and s.tier < #tiers do
 		s.xp -= Season.XpPerTier
 		s.tier += 1
-		local reward = Season.Tiers[s.tier].free
+		local reward = tiers[s.tier].free
 		give(player, data, reward)
 		local text = Season.describe(reward)
-		for _, extra in payPremium(player, data, s) do
+		for _, extra in payPremium(player, data, s, info) do
 			text ..= "  +  " .. extra
 		end
-		notify(player, ("%s Tier %d!  %s"):format(Season.Name, s.tier, text), FROST, true)
+		notify(player, ("%s Tier %d!  %s"):format(info.name, s.tier, text), FROST, true)
 	end
-	if s.tier >= #Season.Tiers then
+	if s.tier >= #tiers then
 		s.xp = 0
 	end
 	onChanged(player)
@@ -107,31 +115,27 @@ function SeasonService.grantPremium(player)
 	if not data then
 		error("no data")
 	end
-	local s = pass(data)
-	if not s then
-		data.passCredit = true -- kept for the next season
-		notify(player, "Premium saved for the next season pass!", FROST, true)
-		return
-	end
+	local s, info = pass(data)
 	s.premium = true
-	local got = payPremium(player, data, s)
+	local got = payPremium(player, data, s, info)
 	notify(player, #got > 0 and ("Premium unlocked! You got %d premium rewards."):format(#got) or "Premium unlocked! Play to earn your premium rewards.", Color3.fromRGB(255, 215, 0), true)
 	onChanged(player)
 end
 
 function SeasonService.view(player)
 	local data = DataService.get(player)
-	local s = data and pass(data)
-	if not s then
+	if not data then
 		return { active = false }
 	end
+	local s, info = pass(data)
 	return {
 		active = true,
+		id = info.id,
 		tier = s.tier,
 		xp = math.floor(s.xp),
 		need = Season.XpPerTier,
 		premium = s.premium,
-		daysLeft = Season.daysLeft(os.time()),
+		daysLeft = info.daysLeft,
 	}
 end
 

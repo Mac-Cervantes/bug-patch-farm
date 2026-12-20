@@ -19,6 +19,13 @@ local Products = {
 	WinterPass = { id = 3748961569, price = 299, name = "Winter Pass Premium" }, -- December season pass, premium track
 	SillyMeteors = { id = 3748966417, price = 99, name = "Silly Meteor Pack" }, -- looks only
 	ConfettiBlaster = { id = 3748969089, price = 79, name = "Confetti Blaster" }, -- also sold for Coins (Bugs.Confetti.cost)
+	ServerParty = { id = 3748973926, price = 99, name = "Server Party", seconds = 15 * 60 }, -- 2x Coins for everyone on the server
+	SeasonPass = { id = 3748973940, price = 299, name = "Season Pass Premium" }, -- every month except December (Winter Pass)
+	Fireworks = { id = 3748974012, price = 19, name = "Fireworks 5-Pack", count = 5 }, -- looks only
+	RainbowSkin = { id = 3748974031, price = 149, name = "Rainbow Garden" }, -- featured skins: one on sale each week
+	OceanSkin = { id = 3748974042, price = 149, name = "Ocean Garden" },
+	AutumnSkin = { id = 3748974053, price = 149, name = "Autumn Garden" },
+	NeonSkin = { id = 3748974075, price = 149, name = "Neon Garden" },
 	Robot = { id = 3748675505, price = 25, name = "Personal Robot" }, -- 15 minutes of the Personal Robot
 
 	-- Boosts: optional ways to speed the game up. Each has a fixed, stated effect.
@@ -28,6 +35,14 @@ local Products = {
 	-- buying and it is hidden where Roblox restricts paid random items.
 	LuckBoost = { id = 3748675527, price = 49, name = "2x Luck", boost = "luck", seconds = 30 * 60, text = "Mutation chances are doubled for 30 minutes." },
 	InstantGrow = { id = 3748675538, price = 19, name = "Instant Grow", text = "Every plant in your garden finishes growing right now." },
+}
+
+-- Coin bundles: a fixed, stated amount of Coins, added right away.
+Products.Coins = {
+	{ id = 3748973953, price = 25, coins = 5000, name = "5,000 Coins" },
+	{ id = 3748973983, price = 99, coins = 25000, name = "25,000 Coins" },
+	{ id = 3748973997, price = 299, coins = 100000, name = "100,000 Coins" },
+	{ id = 3748974007, price = 799, coins = 500000, name = "500,000 Coins" },
 }
 
 -- Robux eggs: the same eggs Rancher Roy sells for Coins, with the same odds.

@@ -98,6 +98,11 @@ function CosmeticsService.applySkin(player)
 	decor[player] = model
 end
 
+function CosmeticsService.ownsSkin(player, name)
+	local data = DataService.get(player)
+	return data ~= nil and data.skins ~= nil and data.skins[name] == true
+end
+
 function CosmeticsService.grantSkin(player, name)
 	local data = DataService.get(player)
 	if not data or not Cosmetics.Skins[name] then
@@ -183,6 +188,20 @@ function CosmeticsService.dress(player, root)
 		bit(root, "Cyl", Vector3.new(r * 0.45, r * 0.95, r * 0.95), CFrame.new(top + Vector3.new(0, r * 0.35, 0)) * UP, main)
 		bit(root, "Cyl", Vector3.new(r * 0.45, r * 0.6, r * 0.6), CFrame.new(top + Vector3.new(0, r * 0.75, r * 0.1)) * UP, main)
 		bit(root, "Ball", Vector3.new(r * 0.4, r * 0.4, r * 0.4), top + Vector3.new(0, r * 1.1, r * 0.25), on["Santa Hat"] and trim or Color3.fromRGB(255, 220, 60), on["Santa Hat"] and Enum.Material.SmoothPlastic or Enum.Material.Neon)
+	elseif on["Top Hat"] then
+		local black = Color3.fromRGB(25, 25, 30)
+		bit(root, "Cyl", Vector3.new(r * 0.12, r * 1.5, r * 1.5), CFrame.new(top) * UP, black)
+		bit(root, "Cyl", Vector3.new(r * 0.9, r * 0.95, r * 0.95), CFrame.new(top + Vector3.new(0, r * 0.5, 0)) * UP, black)
+		bit(root, "Cyl", Vector3.new(r * 0.18, r * 1.0, r * 1.0), CFrame.new(top + Vector3.new(0, r * 0.18, 0)) * UP, Color3.fromRGB(200, 30, 50))
+	elseif on["Wizard Hat"] then
+		local purple = Color3.fromRGB(110, 60, 200)
+		bit(root, "Cyl", Vector3.new(r * 0.12, r * 1.7, r * 1.7), CFrame.new(top) * UP, purple)
+		bit(root, "Cyl", Vector3.new(r * 0.5, r * 1.0, r * 1.0), CFrame.new(top + Vector3.new(0, r * 0.3, 0)) * UP, purple)
+		bit(root, "Cyl", Vector3.new(r * 0.5, r * 0.65, r * 0.65), CFrame.new(top + Vector3.new(0, r * 0.75, 0)) * UP, purple)
+		bit(root, "Cyl", Vector3.new(r * 0.5, r * 0.3, r * 0.3), CFrame.new(top + Vector3.new(0, r * 1.2, 0)) * UP, purple)
+		bit(root, "Ball", Vector3.new(r * 0.3, r * 0.3, r * 0.3), top + Vector3.new(0, r * 0.5, -r * 0.5), GOLD, Enum.Material.Neon)
+	elseif on.Halo then
+		bit(root, "Cyl", Vector3.new(r * 0.12, r * 1.3, r * 1.3), CFrame.new(top + Vector3.new(0, r * 0.6, 0)) * UP, GOLD, Enum.Material.Neon)
 	elseif on["Reindeer Antlers"] then
 		local brown = Color3.fromRGB(120, 80, 45)
 		for _, side in { -1, 1 } do
@@ -203,6 +222,13 @@ function CosmeticsService.dress(player, root)
 			bit(root, "Cyl", Vector3.new(r * 0.12, r * 0.55, r * 0.55), CFrame.new(centre + Vector3.new(side * r * 0.38, r * 0.25, -r * 0.92)) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(20, 20, 25), Enum.Material.Glass)
 		end
 		bit(root, "Block", Vector3.new(r * 0.4, r * 0.08, r * 0.08), centre + Vector3.new(0, r * 0.3, -r * 0.95), Color3.fromRGB(20, 20, 25))
+	end
+	if on["Bow Tie"] then
+		local red = Color3.fromRGB(215, 30, 40)
+		for _, side in { -1, 1 } do
+			bit(root, "Block", Vector3.new(r * 0.45, r * 0.4, r * 0.15), centre + Vector3.new(side * r * 0.3, -r * 0.85, -r * 0.8), red, Enum.Material.Fabric)
+		end
+		bit(root, "Ball", Vector3.new(r * 0.25, r * 0.25, r * 0.25), centre + Vector3.new(0, -r * 0.85, -r * 0.85), red)
 	end
 	if on["Winter Scarf"] then
 		bit(root, "Cyl", Vector3.new(r * 0.35, r * 1.7, r * 1.7), CFrame.new(centre + Vector3.new(0, -r * 0.8, 0)) * UP, Color3.fromRGB(215, 30, 40), Enum.Material.Fabric)
