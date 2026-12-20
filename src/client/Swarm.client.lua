@@ -271,21 +271,34 @@ Remotes.OfferStarter.OnClientEvent:Connect(function()
 	offer.Visible = true
 end)
 
--- Boosts shop: optional Robux speed-ups. Only products that exist are listed.
+-- Shop menu: every Robux item in one list. Packs first (with exactly what is
+-- inside), then boosts. Only products that exist are listed, and Roblox's own
+-- confirm prompt always comes before any purchase.
 local Mutations = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Mutations"))
 local boostWindow = make("Frame", {
-	Size = UDim2.fromOffset(440, 430),
-	Position = UDim2.new(0.5, -220, 0.5, -215),
+	Size = UDim2.fromOffset(440, 470),
+	Position = UDim2.new(0.5, -220, 0.5, -235),
 	BackgroundColor3 = Color3.fromRGB(60, 45, 20),
 	Visible = false,
 	ZIndex = 6,
 	Parent = gui,
 }, { corner(18), make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(255, 215, 0) }) })
 window(boostWindow, Color3.fromRGB(165, 105, 25))
-text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Boosts", TextColor3 = Color3.fromRGB(255, 215, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = boostWindow })
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "Shop", TextColor3 = Color3.fromRGB(255, 215, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = boostWindow })
 button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 6, Parent = boostWindow }, function()
 	boostWindow.Visible = false
 end)
+local shopList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -16, 1, -64),
+	Position = UDim2.fromOffset(8, 56),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	ZIndex = 6,
+	Parent = boostWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
 
 -- The exact chances with and without the Luck boost, shown before buying.
 local oddsParts = {}
@@ -296,37 +309,67 @@ for _, m in Mutations.List do
 end
 local luckOdds = "Chances: " .. table.concat(oddsParts, ", ")
 
-local boostRows = {} -- [key] = { frame, status, product }
-do
-	local shown = 0
-	for _, key in Products.BoostOrder do
-		local product = Products[key]
-		if product.id ~= 0 then
-			local row = make("Frame", {
-				Size = UDim2.new(1, -24, 0, 84),
-				Position = UDim2.fromOffset(12, 56 + shown * 90),
-				BackgroundColor3 = Color3.fromRGB(110, 84, 38),
-				ZIndex = 6,
-				Parent = boostWindow,
-			}, { corner(12), gradient(0.6), outline(2.5, Color3.fromRGB(255, 200, 70)) })
-			shown += 1
-			text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = product.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-			text({ Size = UDim2.new(1, -150, 0, 30), Position = UDim2.fromOffset(10, 30), Text = key == "LuckBoost" and (product.text .. "\n" .. luckOdds) or product.text, TextColor3 = Color3.fromRGB(235, 220, 190), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-			local status = text({ Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(10, 62), Text = "", TextColor3 = Color3.fromRGB(120, 255, 120), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-			button({ Size = UDim2.fromOffset(124, 50), Position = UDim2.new(1, -134, 0, 17), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
-				MarketplaceService:PromptProductPurchase(player, product.id)
-			end)
-			boostRows[key] = { frame = row, status = status, product = product }
+local order = 0
+local function shopRow(height, color, edge)
+	order += 1
+	return make("Frame", {
+		Size = UDim2.new(1, -16, 0, height),
+		LayoutOrder = order,
+		BackgroundColor3 = color,
+		ZIndex = 6,
+		Parent = shopList,
+	}, { corner(12), gradient(0.6), outline(2.5, edge) })
+end
+
+-- Packs
+local packRows = {} -- [key] = { button, pack, product }
+for _, pack in Products.Packs do
+	local product = Products[pack.key]
+	if product and product.id ~= 0 then
+		local row = shopRow(40 + #pack.lines * 20, Color3.fromRGB(45, 95, 150), Color3.fromRGB(120, 200, 255))
+		text({ Size = UDim2.new(1, -150, 0, 28), Position = UDim2.fromOffset(10, 4), Text = "🎁 " .. product.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		for i, line in pack.lines do
+			text({ Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(14, 14 + i * 20), Text = (#pack.lines > 1 and "• " or "") .. line, TextColor3 = Color3.fromRGB(215, 235, 255), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 		end
+		local buy = button({ Size = UDim2.fromOffset(124, 50), Position = UDim2.new(1, -134, 0.5, -25), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
+			local owned = pack.once and state and state.store and state.store.owned and state.store.owned[pack.key]
+			if not owned then
+				MarketplaceService:PromptProductPurchase(player, product.id)
+			end
+		end)
+		packRows[pack.key] = { button = buy, pack = pack, product = product }
 	end
 end
 
+-- Boosts
+local boostRows = {} -- [key] = { frame, status, product }
+for _, key in Products.BoostOrder do
+	local product = Products[key]
+	if product.id ~= 0 then
+		local row = shopRow(84, Color3.fromRGB(110, 84, 38), Color3.fromRGB(255, 200, 70))
+		text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "⚡ " .. product.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		text({ Size = UDim2.new(1, -150, 0, 30), Position = UDim2.fromOffset(10, 30), Text = key == "LuckBoost" and (product.text .. "\n" .. luckOdds) or product.text, TextColor3 = Color3.fromRGB(235, 220, 190), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		local status = text({ Size = UDim2.new(1, -150, 0, 18), Position = UDim2.fromOffset(10, 62), Text = "", TextColor3 = Color3.fromRGB(120, 255, 120), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		button({ Size = UDim2.fromOffset(124, 50), Position = UDim2.new(1, -134, 0, 17), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end)
+		boostRows[key] = { frame = row, status = status, product = product }
+	end
+end
+
+-- Pets note: Robux eggs and Pick a Pet live at Rancher Roy.
+do
+	local row = shopRow(44, Color3.fromRGB(70, 55, 95), Color3.fromRGB(190, 150, 255))
+	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "🥚 Eggs and pets: visit Rancher Roy in the plaza", TextColor3 = Color3.fromRGB(230, 215, 255), ZIndex = 6, Parent = row })
+end
+
+-- Always on screen.
 local boostButton = button({
 	Size = UDim2.fromOffset(150, 44),
 	Position = UDim2.new(0, 10, 0.5, 186),
 	BackgroundColor3 = Color3.fromRGB(245, 180, 30),
-	Text = "⚡ Boosts",
-	Visible = next(boostRows) ~= nil,
+	Text = "🛒 Shop",
+	Visible = next(boostRows) ~= nil or next(packRows) ~= nil,
 	Parent = gui,
 }, function()
 	boostWindow.Visible = not boostWindow.Visible
@@ -351,7 +394,12 @@ task.spawn(function()
 				row.frame.Visible = store ~= nil and store.luckAllowed == true
 			end
 		end
-		boostButton.Text = running > 0 and ("⚡ Boosts (%d on)"):format(running) or "⚡ Boosts"
+		boostButton.Text = running > 0 and ("🛒 Shop (%d on)"):format(running) or "🛒 Shop"
+		for key, row in packRows do
+			local owned = row.pack.once and store ~= nil and store.owned ~= nil and store.owned[key] == true
+			row.button.Text = owned and "OWNED" or ("%d Robux"):format(row.product.price)
+			row.button.BackgroundColor3 = owned and Color3.fromRGB(90, 90, 90) or Color3.fromRGB(80, 190, 80)
+		end
 		task.wait(1)
 	end
 end)
@@ -381,7 +429,7 @@ local function render()
 	adButton.Visible = swarm.active and not swarm.tutorial and swarm.meteors == 0 and adAvailable
 
 	local store = state.store
-	starterButton.Visible = store ~= nil and store.starterId ~= 0 and not store.starterBought
+	starterButton.Visible = false -- the Starter Pack now lives in the Shop menu
 	if store and store.starterBought then
 		offer.Visible = false
 	end

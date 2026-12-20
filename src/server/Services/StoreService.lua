@@ -219,6 +219,7 @@ function StoreService.view(player)
 		-- The Luck boost is only offered once Roblox confirms it is allowed here.
 		luckAllowed = randomRestricted[player] == false,
 		pickTokens = data and data.pickTokens or {},
+		owned = { StarterPack = data and data.starterBought or false },
 	}
 end
 

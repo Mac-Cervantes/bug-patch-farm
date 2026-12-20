@@ -47,7 +47,16 @@ Products.Picks = {
 -- The Ability a picked pet comes with, by the pet's role.
 Products.PickAbility = { grow = "Green Thumb", luck = "Lucky", guard = "Speedy" }
 
--- Order shown in the Boosts shop.
+-- Packs listed in the Shop menu, in order. To add a pack: create its
+-- Developer Product, add it above with its id and price, add its grant in
+-- StoreService, then add a line here. `lines` is exactly what the buyer gets.
+-- `once` packs can be bought one time per player (ownedFlag is the saved field).
+Products.Packs = {
+	{ key = "StarterPack", once = true, ownedFlag = "starterBought", lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower" } },
+	{ key = "MeteorShower", lines = { "1 Meteor Shower. Wipes out a whole attack, or blasts a boss." } },
+}
+
+-- Order shown in the Shop menu, under the packs.
 Products.BoostOrder = { "GrowBoost", "CoinBoost", "LuckBoost", "InstantGrow" }
 
 -- Fixed contents: nothing random, so no odds screen is needed.
