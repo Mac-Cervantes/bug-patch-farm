@@ -303,7 +303,7 @@ local shopList = make("ScrollingFrame", {
 -- The exact chances with and without the Luck boost, shown before buying.
 local oddsParts = {}
 for _, m in Mutations.List do
-	if not m.swarmOnly then
+	if not m.swarmOnly and not m.nightOnly then
 		table.insert(oddsParts, ("%s %g%% to %g%%"):format(m.name, m.chance * 100, m.chance * 200))
 	end
 end
@@ -362,6 +362,47 @@ for _, key in Products.BoostOrder do
 		end)
 		boostRows[key] = { frame = row, status = status, product = product }
 	end
+end
+
+-- Garden skins: looks only. Buy once, then tap to put it on or take it off.
+local Cosmetics = require(Shared:WaitForChild("Cosmetics"))
+local skinRows = {} -- [name] = { button, product }
+shopHeader("GARDEN SKINS (looks only)")
+for _, name in Cosmetics.SkinOrder do
+	local skin = Cosmetics.Skins[name]
+	local product = Products[skin.product]
+	if product and product.id ~= 0 then
+		local row = shopRow(60, Color3.fromRGB(95, 55, 110), skin.glow)
+		make("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = skin.lawn, ZIndex = 6, Parent = row }, { corner(10), outline(2, skin.glow) })
+		text({ Size = UDim2.new(1, -200, 0, 26), Position = UDim2.fromOffset(58, 4), Text = product.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		text({ Size = UDim2.new(1, -200, 0, 20), Position = UDim2.fromOffset(58, 32), Text = skin.text, TextColor3 = Color3.fromRGB(235, 215, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		local buy = button({ Size = UDim2.fromOffset(124, 44), Position = UDim2.new(1, -134, 0, 8), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
+			local c = state and state.store and state.store.cosmetics
+			if c and c.skins and c.skins[name] then
+				Remotes:WaitForChild("SetSkin"):FireServer(name)
+			else
+				MarketplaceService:PromptProductPurchase(player, product.id)
+			end
+		end)
+		skinRows[name] = { button = buy, product = product }
+	end
+end
+
+-- Pet outfits: looks only. All your equipped pets wear what is switched on.
+local wearRows = {} -- [name] = { button, info }
+shopHeader("PET OUTFITS (looks only)")
+for _, name in Cosmetics.WearOrder do
+	local info = Cosmetics.Wear[name]
+	local row = shopRow(46, Color3.fromRGB(55, 85, 110), Color3.fromRGB(140, 200, 255))
+	text({ Size = UDim2.new(1, -200, 0, 22), Position = UDim2.fromOffset(10, 3), Text = "🎩 " .. name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -200, 0, 16), Position = UDim2.fromOffset(12, 26), Text = info.earn and ("Free: " .. info.earn) or ("In the " .. info.text), TextColor3 = Color3.fromRGB(210, 230, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	local toggle = button({ Size = UDim2.fromOffset(124, 34), Position = UDim2.new(1, -134, 0, 6), BackgroundColor3 = Color3.fromRGB(90, 90, 90), Text = "LOCKED", ZIndex = 6, Parent = row }, function()
+		local c = state and state.store and state.store.cosmetics
+		if c and c.wear and c.wear[name] then
+			Remotes:WaitForChild("ToggleWear"):FireServer(name)
+		end
+	end)
+	wearRows[name] = { button = toggle, info = info }
 end
 
 -- Pets note: Robux eggs and Pick a Pet live at Rancher Roy.
@@ -425,6 +466,19 @@ task.spawn(function()
 			end
 		end
 		boostButton.Text = running > 0 and ("🛒 Shop (%d on)"):format(running) or "🛒 Shop"
+		local cosmetics = store and store.cosmetics
+		for name, row in skinRows do
+			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true
+			local on = owned and cosmetics.skin == name
+			row.button.Text = on and "ON (tap: off)" or (owned and "USE" or ("%d Robux"):format(row.product.price))
+			row.button.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+		end
+		for name, row in wearRows do
+			local owned = cosmetics ~= nil and cosmetics.wear ~= nil and cosmetics.wear[name] == true
+			local on = owned and cosmetics.wearOn ~= nil and cosmetics.wearOn[name] == true
+			row.button.Text = on and "ON" or (owned and "OFF" or "LOCKED")
+			row.button.BackgroundColor3 = on and Color3.fromRGB(60, 140, 230) or (owned and Color3.fromRGB(80, 190, 80) or Color3.fromRGB(90, 90, 90))
+		end
 		for key, row in packRows do
 			local owned = row.pack.once and store ~= nil and store.owned ~= nil and store.owned[key] == true
 			row.button.Text = owned and "OWNED" or ("%d Robux"):format(row.product.price)

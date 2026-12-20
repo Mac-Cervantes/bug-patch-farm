@@ -241,6 +241,9 @@ local function buildFollowers(player)
 			aura.Size = NumberSequence.new(0.4, 0)
 			aura.Parent = part
 		end
+		if PetService.dress then
+			pcall(PetService.dress, player, part) -- hats, glasses and capes
+		end
 		-- Wrapped in a model so a ridden pet can be scaled up as one piece.
 		local model = Instance.new("Model")
 		model.Name = part.Name
@@ -326,6 +329,10 @@ local function attach(player, follower, root)
 	pcall(function()
 		follower.part:SetNetworkOwner(player)
 	end)
+end
+
+function PetService.refreshFollowers(player)
+	buildFollowers(player)
 end
 
 -- Hatching ---------------------------------------------------------------

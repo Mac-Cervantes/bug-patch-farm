@@ -1,0 +1,252 @@
+-- Garden skins and pet outfits (see shared/Cosmetics.lua). Looks only.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+
+local CosmeticsService = {}
+
+local DataService, onChanged, notify, PlotService, PetService
+local decor = {} -- [Player] = Model of skin decorations
+
+local function ensure(data)
+	data.skins = data.skins or {}
+	data.wear = data.wear or {} -- owned
+	data.wearOn = data.wearOn or {} -- switched on
+end
+
+-- Garden skins --------------------------------------------------------------
+local function part(model, props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		p[k] = v
+	end
+	p.Parent = model
+	return p
+end
+
+function CosmeticsService.applySkin(player)
+	local plot = PlotService.getPlot(player)
+	local data = DataService.get(player)
+	if not plot or not data then
+		return
+	end
+	ensure(data)
+	local base = plot.model.Base
+	-- Remember the plain look once, so taking a skin off puts it back.
+	if not base:GetAttribute("PlainSaved") then
+		base:SetAttribute("PlainSaved", true)
+		base:SetAttribute("PlainColor", base.Color)
+		base:SetAttribute("PlainMaterial", base.Material.Name)
+	end
+	if decor[player] then
+		decor[player]:Destroy()
+		decor[player] = nil
+	end
+	local skin = data.skin and data.skins[data.skin] and Cosmetics.Skins[data.skin]
+	if not skin then
+		base.Color = base:GetAttribute("PlainColor")
+		base.Material = Enum.Material[base:GetAttribute("PlainMaterial")]
+		return
+	end
+	base.Color = skin.lawn
+	base.Material = skin.material
+	local model = Instance.new("Model")
+	model.Name = "Skin"
+	local half = base.Size / 2
+	-- A glowing ornament on each corner, and sparkles drifting over the lawn.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local foot = base.Position + Vector3.new(sx * (half.X + 1), 0, sz * (half.Z + 1))
+			part(model, { Name = "Pole", Size = Vector3.new(0.7, 7, 0.7), Position = foot + Vector3.new(0, 3.5, 0), Color = skin.post, Material = Enum.Material.SmoothPlastic })
+			local orb = part(model, { Name = "Orb", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6), Position = foot + Vector3.new(0, 8, 0), Color = skin.glow, Material = Enum.Material.Neon })
+			local light = Instance.new("PointLight")
+			light.Color = skin.glow
+			light.Range = 16
+			light.Brightness = 1.5
+			light.Parent = orb
+		end
+	end
+	local emitter = part(model, { Name = "Sparkle", Size = Vector3.new(base.Size.X, 0.2, base.Size.Z), Position = base.Position + Vector3.new(0, 1.2, 0), Transparency = 1 })
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Color = ColorSequence.new(skin.spark)
+	sparks.LightEmission = 1
+	sparks.Rate = 10
+	sparks.Lifetime = NumberRange.new(2, 4)
+	sparks.Speed = NumberRange.new(1, 2.5)
+	sparks.Size = NumberSequence.new(0.45, 0)
+	sparks.EmissionDirection = Enum.NormalId.Top
+	sparks.Parent = emitter
+	model.Parent = plot.model
+	decor[player] = model
+end
+
+function CosmeticsService.grantSkin(player, name)
+	local data = DataService.get(player)
+	if not data or not Cosmetics.Skins[name] then
+		return
+	end
+	ensure(data)
+	data.skins[name] = true
+	data.skin = name
+	CosmeticsService.applySkin(player)
+	notify(player, ("%s Garden unlocked! Switch skins any time in the Shop."):format(name), Color3.fromRGB(255, 215, 0), true)
+	onChanged(player)
+end
+
+-- Tapping a skin you own puts it on; tapping the one that is on takes it off.
+function CosmeticsService.setSkin(player, name)
+	local data = DataService.get(player)
+	if not data or typeof(name) ~= "string" then
+		return
+	end
+	ensure(data)
+	if not data.skins[name] then
+		return
+	end
+	data.skin = data.skin ~= name and name or nil
+	CosmeticsService.applySkin(player)
+	onChanged(player)
+end
+
+-- Pet outfits ---------------------------------------------------------------
+local function bit(root, shape, size, offset, color, material)
+	local p = Instance.new(shape == "Wedge" and "WedgePart" or "Part")
+	if shape == "Ball" then
+		p.Shape = Enum.PartType.Ball
+	elseif shape == "Cyl" then
+		p.Shape = Enum.PartType.Cylinder
+	end
+	p.Name = "Outfit"
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Massless = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CFrame = root.CFrame * (typeof(offset) == "CFrame" and offset or CFrame.new(offset))
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = root, p
+	weld.Parent = p
+	p.Parent = root
+	return p
+end
+
+local UP = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder upright
+local GOLD = Color3.fromRGB(255, 205, 50)
+
+-- Puts the player's switched-on outfit pieces on one pet. `root` faces -Z.
+function CosmeticsService.dress(player, root)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	ensure(data)
+	local centre = root:GetAttribute("HeadCentre") or Vector3.new(0, 0, 0)
+	local r = root:GetAttribute("HeadRadius") or root.Size.Y / 2
+	local top = centre + Vector3.new(0, r, 0)
+	local on = data.wearOn
+	if on.Crown then
+		bit(root, "Cyl", Vector3.new(r * 0.5, r * 1.1, r * 1.1), CFrame.new(top + Vector3.new(0, r * 0.15, 0)) * UP, GOLD, Enum.Material.Neon)
+		bit(root, "Ball", Vector3.new(r * 0.3, r * 0.3, r * 0.3), top + Vector3.new(0, r * 0.3, -r * 0.5), Color3.fromRGB(230, 40, 60), Enum.Material.Neon)
+	elseif on["Party Hat"] then
+		bit(root, "Cyl", Vector3.new(r * 0.5, r * 0.9, r * 0.9), CFrame.new(top + Vector3.new(0, r * 0.1, 0)) * UP, Color3.fromRGB(90, 160, 255))
+		bit(root, "Cyl", Vector3.new(r * 0.5, r * 0.55, r * 0.55), CFrame.new(top + Vector3.new(0, r * 0.55, 0)) * UP, Color3.fromRGB(255, 90, 170))
+		bit(root, "Ball", Vector3.new(r * 0.35, r * 0.35, r * 0.35), top + Vector3.new(0, r * 0.95, 0), Color3.fromRGB(255, 230, 80), Enum.Material.Neon)
+	elseif on["Viking Helmet"] then
+		bit(root, "Ball", Vector3.new(r * 1.5, r * 1.1, r * 1.5), top + Vector3.new(0, -r * 0.2, 0), Color3.fromRGB(150, 155, 165), Enum.Material.Metal)
+		for _, side in { -1, 1 } do
+			bit(root, "Block", Vector3.new(r * 0.2, r * 0.8, r * 0.2), CFrame.new(top + Vector3.new(side * r * 0.75, r * 0.3, 0)) * CFrame.Angles(0, 0, -side * math.rad(25)), Color3.fromRGB(245, 240, 220))
+		end
+	elseif on["Flower Crown"] then
+		local petals = { Color3.fromRGB(255, 120, 170), Color3.fromRGB(255, 220, 90), Color3.fromRGB(170, 130, 255), Color3.fromRGB(255, 255, 255) }
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			bit(root, "Ball", Vector3.new(r * 0.32, r * 0.32, r * 0.32), top + Vector3.new(math.cos(a) * r * 0.6, -r * 0.12, math.sin(a) * r * 0.6), petals[i % #petals + 1])
+		end
+	end
+	if on.Sunglasses then
+		for _, side in { -1, 1 } do
+			bit(root, "Cyl", Vector3.new(r * 0.12, r * 0.55, r * 0.55), CFrame.new(centre + Vector3.new(side * r * 0.38, r * 0.25, -r * 0.92)) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(20, 20, 25), Enum.Material.Glass)
+		end
+		bit(root, "Block", Vector3.new(r * 0.4, r * 0.08, r * 0.08), centre + Vector3.new(0, r * 0.3, -r * 0.95), Color3.fromRGB(20, 20, 25))
+	end
+	if on.Cape then
+		local back = root.Size.Z / 2
+		bit(root, "Block", Vector3.new(root.Size.X * 0.9, root.Size.Y * 0.9, 0.15), CFrame.new(0, -root.Size.Y * 0.05, back + 0.25) * CFrame.Angles(math.rad(-18), 0, 0), Color3.fromRGB(200, 30, 50), Enum.Material.Fabric)
+	end
+end
+
+function CosmeticsService.grantWear(player, name, quiet)
+	local data = DataService.get(player)
+	if not data or not Cosmetics.Wear[name] then
+		return false
+	end
+	ensure(data)
+	if data.wear[name] then
+		return false
+	end
+	data.wear[name] = true
+	data.wearOn[name] = true
+	PetService.refreshFollowers(player)
+	if not quiet then
+		notify(player, ("New pet outfit: %s! Switch it on or off in the Shop."):format(name), Color3.fromRGB(255, 215, 0), true)
+	end
+	onChanged(player)
+	return true
+end
+
+function CosmeticsService.toggleWear(player, name)
+	local data = DataService.get(player)
+	if not data or typeof(name) ~= "string" then
+		return
+	end
+	ensure(data)
+	if not data.wear[name] then
+		return
+	end
+	data.wearOn[name] = (not data.wearOn[name]) or nil
+	PetService.refreshFollowers(player)
+	onChanged(player)
+end
+
+function CosmeticsService.view(player)
+	local data = DataService.get(player)
+	if not data then
+		return { skins = {}, wear = {}, wearOn = {} }
+	end
+	ensure(data)
+	return { skins = data.skins, skin = data.skin, wear = data.wear, wearOn = data.wearOn }
+end
+
+function CosmeticsService.removePlayer(player)
+	local plot = PlotService.getPlot(player)
+	if decor[player] then
+		decor[player]:Destroy()
+		decor[player] = nil
+	end
+	if plot then
+		local base = plot.model.Base
+		if base:GetAttribute("PlainSaved") then
+			base.Color = base:GetAttribute("PlainColor")
+			base.Material = Enum.Material[base:GetAttribute("PlainMaterial")]
+		end
+	end
+end
+
+function CosmeticsService.start(deps, plotService, petService)
+	DataService = deps.DataService
+	onChanged = deps.onChanged
+	notify = deps.notify
+	PlotService = plotService
+	PetService = petService
+	PetService.dress = CosmeticsService.dress
+end
+
+return CosmeticsService

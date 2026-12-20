@@ -254,10 +254,14 @@ local function spawnBug(player, wave, kind)
 	if not center then
 		return
 	end
-	local angle = rng:NextNumber() * math.pi * 2
+	-- Attackers come out of the Wilds: from the forest on the far side of the
+	-- garden, never from the plaza.
+	local outward = math.atan2(center.Z, center.X)
+	local angle = outward + (rng:NextNumber() - 0.5) * math.rad(100)
+	local distance = GameConfig.Wilds.Inner + rng:NextNumber(6, 22)
 	local height = info.flying and 7 or 1.5
 	local size = info.size
-	local start = center + Vector3.new(math.cos(angle) * 55, height, math.sin(angle) * 55)
+	local start = Vector3.new(math.cos(angle) * distance, height, math.sin(angle) * distance)
 	-- A proper little model for each theme (see AttackerModels); a plain ball if that fails.
 	local built, part, faceOffset, faceSize = pcall(AttackerModels.build, (wave.theme or Bugs.Themes[1]).name, kind, look, size)
 	if not built or typeof(part) ~= "Instance" then
@@ -314,6 +318,20 @@ local function spawnBug(player, wave, kind)
 	part.Parent = folder
 	-- Placed after parenting so the welded pieces come along. Faces the garden.
 	part.CFrame = CFrame.lookAt(start, Vector3.new(center.X, start.Y, center.Z))
+
+	if BugService.isNight and BugService.isNight() then
+		-- Night attackers glow an eerie red.
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 40, 40)
+		glow.Brightness = 3
+		glow.Range = 10
+		glow.Parent = part
+		local outline = Instance.new("Highlight")
+		outline.FillTransparency = 1
+		outline.OutlineColor = Color3.fromRGB(255, 60, 60)
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Parent = part
+	end
 
 	local bug = {
 		kind = kind,

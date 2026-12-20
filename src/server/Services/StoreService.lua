@@ -57,6 +57,25 @@ grants[Products.DefenderPack] = function(player, data)
 	notify(player, "Defender Pack unlocked! Give your Puppy its Freeze Beam in the Pets menu.", Color3.fromRGB(255, 215, 0), true)
 end
 
+-- Garden skins and pet packs (looks only; see CosmeticsService).
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+for skinName, skin in Cosmetics.Skins do
+	grants[Products[skin.product]] = function(player)
+		StoreService.cosmetics.grantSkin(player, skinName)
+	end
+end
+for key, pack in Products.PetPackContents do
+	grants[Products[key]] = function(player, data)
+		PetService.grantPet(player, pack.pet, pack.ability)
+		for _, name in pack.wear do
+			StoreService.cosmetics.grantWear(player, name, true)
+		end
+		data.packsOwned = data.packsOwned or {}
+		data.packsOwned[key] = true
+		notify(player, ("%s unlocked! Your pets are wearing their new outfit."):format(Products[key].name), Color3.fromRGB(255, 215, 0), true)
+	end
+end
+
 -- Timed boosts. data.boosts[kind] is the os.time() it runs out, so a boost
 -- keeps counting (and is not lost) if the player leaves and comes back.
 for _, key in { "GrowBoost", "CoinBoost", "LuckBoost" } do
@@ -234,7 +253,13 @@ function StoreService.view(player)
 		-- The Luck boost is only offered once Roblox confirms it is allowed here.
 		luckAllowed = randomRestricted[player] == false,
 		pickTokens = data and data.pickTokens or {},
-		owned = { StarterPack = data and data.starterBought or false, DefenderPack = data and data.defenderBought or false },
+		owned = {
+			StarterPack = data and data.starterBought or false,
+			DefenderPack = data and data.defenderBought or false,
+			RoyalPupPack = data and data.packsOwned and data.packsOwned.RoyalPupPack or false,
+			PartyBunnyPack = data and data.packsOwned and data.packsOwned.PartyBunnyPack or false,
+		},
+		cosmetics = StoreService.cosmetics and StoreService.cosmetics.view(player) or nil,
 	}
 end
 

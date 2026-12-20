@@ -142,7 +142,7 @@ local function updateVisual(entry, tileData, now)
 		for name, mult in PlotService.weatherBoost() or {} do
 			luck[name] = (luck[name] or 1) * mult
 		end
-		tileData.mutations = (Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck))
+		tileData.mutations = (Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck, PlotService.isNight ~= nil and PlotService.isNight()))
 		if table.find(tileData.mutations, "Giant") then
 			announce(("A GIANT %s is growing in %s's garden!"):format(tileData.seed, entry.owner.DisplayName), Mutations.ByName.Giant.color)
 		end
@@ -303,7 +303,7 @@ local function harvest(player, data, entry, tileData)
 		for name, mult in PlotService.weatherBoost() or {} do
 			luck[name] = (luck[name] or 1) * mult
 		end
-		mutations = (Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck))
+		mutations = (Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck, PlotService.isNight ~= nil and PlotService.isNight()))
 	end
 	local multiplier = Mutations.multiplier(mutations)
 	local value = math.floor(info.sellValue * size * multiplier)

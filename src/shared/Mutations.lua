@@ -10,6 +10,7 @@ export type MutationInfo = {
 	multiplier: number,
 	color: Color3,
 	swarmOnly: boolean?, -- only rolls during a Swarm Weekend (milestone 3)
+	nightOnly: boolean?, -- only rolls while it is night (see NightService)
 }
 
 local Mutations = {}
@@ -21,6 +22,8 @@ Mutations.List = {
 	{ name = "Crystal", chance = 0.005, multiplier = 15, color = Color3.fromRGB(180, 240, 255), swarmOnly = true },
 	{ name = "Frozen", chance = 0.004, multiplier = 10, color = Color3.fromRGB(150, 220, 255) },
 	{ name = "Rainbow", chance = 0.001, multiplier = 50, color = Color3.fromRGB(255, 100, 255) },
+	-- Night-only: the crop glows a soft moon blue.
+	{ name = "Moonlit", chance = 0.08, multiplier = 8, color = Color3.fromRGB(150, 180, 255), nightOnly = true },
 	-- A house-sized crop. Everyone on the server hears about it.
 	{ name = "Giant", chance = 0.003, multiplier = 100, color = Color3.fromRGB(255, 150, 60) },
 } :: { MutationInfo }
@@ -32,11 +35,14 @@ end
 
 -- Rolls mutations for one harvest. `bonus` maps mutation name -> extra chance
 -- multiplier (for example Golden Sprinkler = { Golden = 2 }); "All" boosts every mutation.
-function Mutations.roll(rng: Random, isSwarmWeekend: boolean, bonus: { [string]: number }?): ({ string }, number)
+function Mutations.roll(rng: Random, isSwarmWeekend: boolean, bonus: { [string]: number }?, isNight: boolean?): ({ string }, number)
 	local got = {}
 	local total = 1
 	for _, m in Mutations.List do
 		if m.swarmOnly and not isSwarmWeekend then
+			continue
+		end
+		if m.nightOnly and not isNight then
 			continue
 		end
 		local chance = m.chance

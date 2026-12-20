@@ -35,7 +35,7 @@ local GameConfig = {
 
 	-- The Wilds: the forest ring outside the gardens (see WildsService).
 	Wilds = {
-		Inner = 140, -- studs from the middle of the map where the Wilds begin
+		Inner = 130, -- just past the gardens, so attackers come out of the Wilds -- studs from the middle of the map where the Wilds begin
 		Outer = 196, -- the hills start just beyond this
 		Pond = Vector3.new(150, 0, 95), -- seeds never land in the pond (see Scenery.lua)
 		Seeds = 18, -- glowing seeds lying around at any time
@@ -68,6 +68,9 @@ local GameConfig = {
 		EggEvery = 5, -- a free egg every this many levels
 		Eggs = { "Garden Egg", "Garden Egg", "Farm Egg", "Farm Egg", "Forest Egg", "Forest Egg", "Jungle Egg" },
 	},
+
+	-- Night time (see NightService).
+	Night = { FirstDelay = 6 * 60, Seconds = 4 * 60, Every = 16 * 60 },
 
 	RestockSeconds = 300, -- Seed Shop restock interval
 	AutosaveSeconds = 60,

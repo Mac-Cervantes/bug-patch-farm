@@ -8,6 +8,11 @@ local Products = {
 	MeteorShower = { id = 3748675433, price = 49, name = "Meteor Shower" },
 	StarterPack = { id = 3748675491, price = 99, name = "Starter Pack" },
 	DefenderPack = { id = 3748690836, price = 199, name = "Defender Pack" },
+	CandySkin = { id = 3748959257, price = 149, name = "Candy Garden" },
+	LavaSkin = { id = 3748959263, price = 149, name = "Lava Garden" },
+	SpaceSkin = { id = 3748959276, price = 149, name = "Space Garden" },
+	RoyalPupPack = { id = 3748959284, price = 149, name = "Royal Pup Pack" },
+	PartyBunnyPack = { id = 3748959294, price = 99, name = "Party Bunny Pack" },
 	Robot = { id = 3748675505, price = 25, name = "Personal Robot" }, -- 15 minutes of the Personal Robot
 
 	-- Boosts: optional ways to speed the game up. Each has a fixed, stated effect.
@@ -55,11 +60,19 @@ Products.PickAbility = { grow = "Green Thumb", luck = "Lucky", guard = "Speedy" 
 Products.Packs = {
 	{ key = "StarterPack", once = true, ownedFlag = "starterBought", lines = { "Bee pet (+6% grow speed)", "Laser Eyes Power", "10 Corn seeds", "5,000 Coins", "1 Meteor Shower" } },
 	{ key = "DefenderPack", once = true, ownedFlag = "defenderBought", lines = { "Puppy guard pet", "Freeze Beam Power (slows attackers)", "3 Meteor Showers", "1 hour of the Personal Robot", "Stone Fence for your garden" } },
+	{ key = "RoyalPupPack", once = true, lines = { "Puppy guard pet", "Crown for your pets", "Cape for your pets" } },
+	{ key = "PartyBunnyPack", once = true, lines = { "Bunny pet", "Party Hat for your pets", "Sunglasses for your pets" } },
 	{ key = "MeteorShower", lines = { "1 Meteor Shower. Wipes out a whole attack, or blasts a boss." } },
 }
 
 -- Fixed contents of the Defender Pack: nothing random.
 Products.DefenderPackContents = { pet = "Puppy", ability = "Speedy", power = "Freeze Beam", meteors = 3, robotPasses = 4, fenceTier = 2 }
+
+-- Pet packs: a fixed pet (fixed Ability) plus outfit pieces. Nothing random.
+Products.PetPackContents = {
+	RoyalPupPack = { pet = "Puppy", ability = "Speedy", wear = { "Crown", "Cape" } },
+	PartyBunnyPack = { pet = "Bunny", ability = "Green Thumb", wear = { "Party Hat", "Sunglasses" } },
+}
 
 -- Order shown in the Shop menu, under the packs.
 Products.BoostOrder = { "GrowBoost", "CoinBoost", "LuckBoost", "InstantGrow" }

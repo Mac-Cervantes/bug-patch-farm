@@ -156,6 +156,9 @@ local function finish(won)
 			local wins = (data.bossWins[fight.theme.name] or 0) + 1
 			data.bossWins[fight.theme.name] = wins
 			pcall(giveCrown, player, fight.color)
+			if BossService.onWin then
+				pcall(BossService.onWin, player)
+			end
 			-- The mini boss pet: a free lucky drop, and a sure thing by the
 			-- fifth win for anyone who still does not have it.
 			local owns = data.petIndex and data.petIndex[info.pet]

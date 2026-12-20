@@ -21,6 +21,8 @@ local JarService = require(Services.JarService)
 local MerchantService = require(Services.MerchantService)
 local WildsService = require(Services.WildsService)
 local LevelService = require(Services.LevelService)
+local CosmeticsService = require(Services.CosmeticsService)
+local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
 
@@ -45,6 +47,8 @@ local TrainPet = remote("RemoteFunction", "TrainPet") -- client -> server: pet i
 local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
 local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local PickPet = remote("RemoteFunction", "PickPet") -- client -> server: pet name; returns "granted" or a product id
+local SetSkin = remote("RemoteEvent", "SetSkin") -- client -> server: skin name (tap again to take it off)
+local ToggleWear = remote("RemoteEvent", "ToggleWear") -- client -> server: outfit piece name
 local PetPicked = remote("RemoteEvent", "PetPicked") -- server -> client: pet name, to play the reveal
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
 local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet id
@@ -159,9 +163,26 @@ BugService.onDefeat = JarService.onDefeat
 MerchantService.start(deps)
 WildsService.start(deps, PetService)
 LevelService.start(deps, PetService)
-LevelService.onLevelChanged = function(player)
+CosmeticsService.start(deps, PlotService, PetService)
+StoreService.cosmetics = CosmeticsService
+NightService.start(deps)
+PlotService.isNight = NightService.isNight
+BugService.isNight = NightService.isNight
+LevelService.onLevelChanged = function(player, level)
 	PlotService.refreshBadge(player)
+	if level >= 5 then
+		CosmeticsService.grantWear(player, "Flower Crown") -- free outfit piece
+	end
 end
+BossService.onWin = function(player)
+	CosmeticsService.grantWear(player, "Viking Helmet") -- free outfit piece
+end
+SetSkin.OnServerEvent:Connect(function(player, name)
+	CosmeticsService.setSkin(player, name)
+end)
+ToggleWear.OnServerEvent:Connect(function(player, name)
+	CosmeticsService.toggleWear(player, name)
+end)
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
 local winterOn = require(Services.WinterService).start() -- December only
@@ -306,6 +327,8 @@ local function onPlayerAdded(player)
 	end
 	FenceService.addPlayer(player)
 	JarService.addPlayer(player)
+	CosmeticsService.applySkin(player)
+	PetService.refreshFollowers(player) -- now that outfits can be read
 
 	local data = DataService.get(player)
 	for _, name in Seeds.Order do
@@ -337,6 +360,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	CosmeticsService.removePlayer(player) -- before the garden is released, to put its plain look back
 	PlotService.release(player)
 	ShopService.removePlayer(player)
 	PetService.removePlayer(player)

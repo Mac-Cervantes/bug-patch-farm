@@ -1023,6 +1023,9 @@ function PetModels.build(petName: string, shiny: boolean): BasePart
 		extras(ctx, recipe.extras)
 	end
 	eyes(ctx, recipe.eyes or {})
+	-- Where the head is, so hats and glasses can be put on (CosmeticsService).
+	root:SetAttribute("HeadCentre", ctx.fc)
+	root:SetAttribute("HeadRadius", ctx.fr)
 
 	if ctx.shiny then
 		local sparkles = Instance.new("Sparkles")

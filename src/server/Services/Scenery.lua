@@ -523,7 +523,7 @@ function Scenery.build(isWinter: boolean)
 		end
 
 		local function tryTree(x, z)
-			if math.abs(x) > 197 or math.abs(z) > 197 or x * x + z * z < 167 * 167 then
+			if math.abs(x) > 197 or math.abs(z) > 197 or x * x + z * z < 152 * 152 then
 				return false
 			end
 			if nearPond(x, z, 12) or plotDistance(x, z) < 64 then
