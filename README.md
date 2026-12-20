@@ -28,6 +28,13 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 - Guard power and combat Powers are tracked now; they fight bugs once Swarm Weekend is built
 - Tune everything in `src/shared/Pets.lua` and `src/shared/Powers.lua`
 
+## Daily play
+
+- 7-day login calendar (free Power Capsule on day 5, free Forest Egg on day 7). A missed day pauses the streak instead of resetting it.
+- 3 daily quests that scale with progress, plus a bonus Power Capsule for finishing all 3
+- Weather every 15 minutes (Rain, Thunderstorm, Golden Hour, rare Rainbow) that boosts mutations server-wide
+- Days reset at 00:00 UTC. Tune it all in `src/shared/Daily.lua`
+
 ## Run it in Roblox Studio
 
 You need [Roblox Studio](https://create.roblox.com/) and [Rojo](https://rojo.space/), which syncs these files into Studio.
@@ -54,6 +61,9 @@ Controls: click a seed in the bottom hotbar, walk to a soil tile and press **E**
 | `src/shared/Powers.lua` | ReplicatedStorage.Shared | Powers, capsules, combined pet boosts |
 | `src/server/Services/PetService.lua` | ServerScriptService.Server | Hatching, equipping, followers, Pet Index |
 | `src/client/Hud.client.lua` | StarterPlayerScripts.Client | HUD, seed hotbar, Seed Shop window, toasts |
+| `src/server/Services/DailyService.lua` | ServerScriptService.Server | Login calendar and daily quests |
+| `src/server/Services/WeatherService.lua` | ServerScriptService.Server | Weather events |
+| `src/client/Daily.client.lua` | StarterPlayerScripts.Client | Daily menu and weather banner |
 | `src/client/Pets.client.lua` | StarterPlayerScripts.Client | Egg odds window, hatch reveal, My Pets window |
 
 To rebalance the game, edit `Seeds.lua`, `Mutations.lua` and `GameConfig.lua`.

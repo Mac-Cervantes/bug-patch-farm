@@ -12,6 +12,8 @@ local DataService = require(Services.DataService)
 local ShopService = require(Services.ShopService)
 local PlotService = require(Services.PlotService)
 local PetService = require(Services.PetService)
+local DailyService = require(Services.DailyService)
+local WeatherService = require(Services.WeatherService)
 
 -- Remotes ---------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -33,6 +35,8 @@ local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
 local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
 local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet id
 local SetPower = remote("RemoteEvent", "SetPower") -- client -> server: pet id, power name or nil
+local ClaimDaily = remote("RemoteFunction", "ClaimDaily") -- client -> server
+local ClaimQuest = remote("RemoteFunction", "ClaimQuest") -- client -> server: quest index
 remotes.Parent = ReplicatedStorage
 
 -- State sync ------------------------------------------------------------
@@ -59,6 +63,8 @@ local function snapshot(player)
 		collected = collected,
 		shop = ShopService.getView(player),
 		pets = PetService.view(player),
+		daily = DailyService.view(player),
+		weather = WeatherService.view(),
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
 	}
 end
@@ -98,6 +104,9 @@ local deps = {
 	onChanged = onChanged,
 	notify = notify,
 	announce = announce,
+	track = function(player, kind, amount)
+		DailyService.track(player, kind, amount)
+	end,
 }
 
 -- Boot ------------------------------------------------------------------
@@ -106,7 +115,21 @@ DataService.start()
 ShopService.start(deps)
 PlotService.start(deps, world.plotsFolder)
 PetService.start(deps)
+DailyService.start(deps, PetService)
+WeatherService.start(deps, function()
+	for _, player in Players:GetPlayers() do
+		onChanged(player)
+	end
+end)
 PlotService.getBoosts = PetService.getBoosts
+PlotService.weatherBoost = WeatherService.mutationBoost
+
+ClaimDaily.OnServerInvoke = function(player)
+	return DailyService.claimLogin(player)
+end
+ClaimQuest.OnServerInvoke = function(player, index)
+	return DailyService.claimQuest(player, index)
+end
 
 for eggName, prompt in world.eggPrompts do
 	prompt.Triggered:Connect(function(player)
@@ -177,6 +200,7 @@ local function onPlayerAdded(player)
 	end
 	ShopService.addPlayer(player)
 	PetService.addPlayer(player)
+	DailyService.addPlayer(player)
 	local plot = PlotService.assign(player)
 	if not plot then
 		player:Kick("This server is full. Please join another one!")

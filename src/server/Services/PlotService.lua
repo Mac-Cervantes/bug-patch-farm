@@ -14,7 +14,7 @@ local rng = Random.new()
 local plots = {} -- list of { model, owner, tiles = { {part, prompt, index} } }
 local plotOf = {} -- [Player] = plot
 
-local DataService, onChanged, notify, announce
+local DataService, onChanged, notify, announce, track
 
 local COLS, ROWS = 3, 4
 local TILE, GAP = 8, 3
@@ -156,6 +156,7 @@ local function plant(player, data, entry)
 	local growTime = math.max(1, math.floor(Seeds.get(seedName).growTime / (1 + growSpeed)))
 	data.tiles[tostring(entry.index)] = { seed = seedName, plantedAt = os.time(), growTime = growTime }
 	updateVisual(entry, data.tiles[tostring(entry.index)], os.time())
+	track(player, "plant", 1)
 	onChanged(player)
 end
 
@@ -170,7 +171,12 @@ local function harvest(player, data, entry, tileData)
 	end
 
 	local size = GameConfig.SizeMin + rng:NextNumber() * (GameConfig.SizeMax - GameConfig.SizeMin)
-	local mutations, multiplier = Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), PlotService.getBoosts(player).luck)
+	-- Pet luck and weather boosts multiply together.
+	local luck = table.clone(PlotService.getBoosts(player).luck)
+	for name, mult in PlotService.weatherBoost() or {} do
+		luck[name] = (luck[name] or 1) * mult
+	end
+	local mutations, multiplier = Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), luck)
 	local value = math.floor(info.sellValue * size * multiplier)
 	table.insert(data.backpack, {
 		seed = tileData.seed,
@@ -195,6 +201,13 @@ local function harvest(player, data, entry, tileData)
 	end
 
 	clearVisual(entry)
+	track(player, "harvest", 1)
+	if #mutations > 0 then
+		track(player, "mutation", 1)
+	end
+	if table.find({ "Rare", "Epic", "Legendary", "Mythic" }, info.rarity) then
+		track(player, "rare", 1)
+	end
 	onChanged(player)
 
 	local label = (#mutations > 0 and table.concat(mutations, " ") .. " " or "") .. tileData.seed
@@ -233,6 +246,11 @@ function PlotService.backpackSize(_player)
 	return GameConfig.BackpackSize
 end
 
+-- Replaced by Main with WeatherService.mutationBoost.
+function PlotService.weatherBoost()
+	return nil
+end
+
 -- Replaced by Main with PetService.getBoosts.
 function PlotService.getBoosts(_player)
 	return { growSpeed = 0, guard = 0, luck = {} }
@@ -254,6 +272,7 @@ function PlotService.sellAll(player)
 	data.coins += total
 	data.stats.earned += total
 	table.clear(data.backpack)
+	track(player, "sell", total)
 	onChanged(player)
 	notify(player, ("Sold for %s Coins!"):format(total), Color3.fromRGB(255, 215, 0))
 end
@@ -297,6 +316,7 @@ function PlotService.start(deps, plotsFolder)
 	onChanged = deps.onChanged
 	notify = deps.notify
 	announce = deps.announce
+	track = deps.track
 
 	local radius = 75
 	for i = 1, GameConfig.PlotCount do

@@ -17,7 +17,7 @@ local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local PetService = {}
 
 local rng = Random.new()
-local DataService, onChanged, notify, announce
+local DataService, onChanged, notify, announce, track
 local followers = {} -- [Player] = { {part, offsetAngle} }
 local folder
 
@@ -136,10 +136,13 @@ local function pay(data, item)
 	return true
 end
 
-local function openCapsule(player, data, capsule)
-	local ok, err = pay(data, capsule)
-	if not ok then
-		return false, err
+local function openCapsule(player, data, capsule, free)
+	if not free then
+		local ok, err = pay(data, capsule)
+		if not ok then
+			return false, err
+		end
+		track(player, "capsule", 1)
 	end
 	local name = Powers.rollCapsule(capsule, rng)
 	data.powers[name] = (data.powers[name] or 0) + 1
@@ -153,7 +156,8 @@ local function openCapsule(player, data, capsule)
 	return true, { kind = "power", name = name, rarity = info.rarity, isNew = isNew, describe = info.effect }
 end
 
-function PetService.hatch(player, eggName)
+-- free = true for rewards (daily login, quests): no cost, no weekend check.
+function PetService.hatch(player, eggName, free)
 	if typeof(eggName) ~= "string" then
 		return false, "Invalid egg."
 	end
@@ -165,18 +169,21 @@ function PetService.hatch(player, eggName)
 	end
 	ensureData(data)
 	local item = egg or capsule
-	if item.weekendOnly and not GameConfig.isSwarmWeekend(os.time()) then
+	if item.weekendOnly and not free and not GameConfig.isSwarmWeekend(os.time()) then
 		return false, "This only appears during Swarm Weekends."
 	end
 	if capsule then
-		return openCapsule(player, data, capsule)
+		return openCapsule(player, data, capsule, free)
 	end
 	if #data.pets >= Pets.MaxInventory then
 		return false, "Your pet inventory is full. Release some pets first."
 	end
-	local paid, err = pay(data, egg)
-	if not paid then
-		return false, err
+	if not free then
+		local paid, err = pay(data, egg)
+		if not paid then
+			return false, err
+		end
+		track(player, "hatch", 1)
 	end
 
 	local petName = Pets.rollEgg(egg, rng)
@@ -345,6 +352,7 @@ function PetService.start(deps)
 	onChanged = deps.onChanged
 	notify = deps.notify
 	announce = deps.announce
+	track = deps.track
 
 	folder = Instance.new("Folder")
 	folder.Name = "Pets"
