@@ -893,9 +893,15 @@ local function fightTick(now)
 		local center = plotCenter(player)
 		for _, other in Players:GetPlayers() do
 			local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
-			if other == player or (root and center and (root.Position - center).Magnitude < Bugs.HelpRange) then
+			local near = root and center and (root.Position - center).Magnitude < Bugs.HelpRange
+			-- Teammates' pets defend each other's gardens from anywhere.
+			local teammate = other ~= player and other.Team ~= nil and other.Team == player.Team
+			if other == player or near or teammate then
 				for _, fighter in PetService.getFighters(other) do
 					fighter.by = other
+					if teammate and not near and center then
+						fighter.from = center + Vector3.new(0, 14, 0) -- their shots arrive from above the garden
+					end
 					table.insert(fighters, fighter)
 				end
 			end
@@ -904,7 +910,7 @@ local function fightTick(now)
 			if waves[player] ~= wave then
 				break
 			end
-			local from = fighter.part.Position
+			local from = fighter.from or fighter.part.Position
 			local target = nearest(wave, from, fighter.hitsFlying)
 			if not target then
 				continue

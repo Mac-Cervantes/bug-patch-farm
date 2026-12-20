@@ -86,6 +86,8 @@ local function applySpeed(player)
 	end
 end
 
+PetService.refreshSpeed = applySpeed
+
 local function resize(follower, scale)
 	-- The pet is one root part with welded pieces; scale it as a model.
 	local ok, err = pcall(function()

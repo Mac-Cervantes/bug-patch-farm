@@ -54,6 +54,8 @@ local GameConfig = {
 		WolfBitePerLevel = 4,
 		WolfCoins = 15, -- per danger level, when your pets beat one
 		Cooldown = 5 * 60, -- no foraging for this long after the wolves win
+		RescueSeconds = 15, -- a caught player's teammate has this long to reach them
+		RescueRange = 9,
 	},
 
 	-- Player level (see LevelService). XP needed for the next level is

@@ -226,6 +226,17 @@ local function endRun(player)
 	end
 end
 
+-- The wolves won: drop most of the haul, start the cooldown, send them home.
+local function defeat(player, run, data, humanoid)
+	data.forageUntil = os.time() + W.Cooldown
+	local kept, lost = bank(player, run, true)
+	notify(player, ("The wolves got you! Kept %d seeds, dropped %d. Forage again in %s."):format(kept, lost, clock(W.Cooldown)), Color3.fromRGB(255, 110, 90), true)
+	endRun(player)
+	if humanoid and humanoid.Health > 0 then
+		humanoid.Health = 0
+	end
+end
+
 local function level(run)
 	return 1 + math.floor(run.time / W.LevelEvery)
 end
@@ -264,11 +275,40 @@ local function tick(dt)
 		-- The wolves won: back home, and no foraging for a while.
 		if run and (humanoid ~= run.humanoid or humanoid.Health <= 0) then
 			if run.hunted then
-				data.forageUntil = now + W.Cooldown
-				local kept, lost = bank(player, run, true)
-				notify(player, ("The wolves got you! Kept %d seeds, dropped %d. Forage again in %s."):format(kept, lost, clock(W.Cooldown)), Color3.fromRGB(255, 110, 90), true)
+				defeat(player, run, data, nil)
+			else
+				endRun(player)
 			end
-			endRun(player)
+			continue
+		end
+		-- Caught by a wolf: a teammate who reaches them in time saves them
+		-- and their whole haul.
+		if run and run.caughtAt then
+			local left = W.RescueSeconds - (os.clock() - run.caughtAt)
+			local rescuer = nil
+			for _, other in Players:GetPlayers() do
+				local otherRoot = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+				if other ~= player and other.Team ~= nil and other.Team == player.Team and otherRoot and (otherRoot.Position - root.Position).Magnitude <= W.RescueRange then
+					rescuer = other
+				end
+			end
+			if rescuer then
+				run.caughtAt = nil
+				for _, wolf in run.wolves do
+					wolf.part:Destroy()
+				end
+				run.wolves = {}
+				run.nextWolf = run.time + W.WolfEvery
+				humanoid.Health = math.max(humanoid.Health, humanoid.MaxHealth * 0.5)
+				PetService.refreshSpeed(player)
+				notify(player, ("%s rescued you! Run home with your seeds!"):format(rescuer.DisplayName), Color3.fromRGB(120, 255, 140), true)
+				notify(rescuer, ("You rescued %s!"):format(player.DisplayName), Color3.fromRGB(120, 255, 140), true)
+			elseif left <= 0 then
+				defeat(player, run, data, humanoid)
+			elseif run.label then
+				run.label.Text = ("HELP!  %d"):format(math.ceil(left))
+				run.label.TextColor3 = Color3.fromRGB(255, 60, 60)
+			end
 			continue
 		end
 		local distance = flatDistance(root.Position)
@@ -350,7 +390,25 @@ local function tick(dt)
 				wolf.part.CFrame = CFrame.lookAt(nextPosition, goal)
 			elseif os.clock() >= wolf.biteAt then
 				wolf.biteAt = os.clock() + 1
-				humanoid:TakeDamage(W.WolfBite + wolf.level * W.WolfBitePerLevel)
+				local bite = W.WolfBite + wolf.level * W.WolfBitePerLevel
+				if humanoid.Health - bite > 1 then
+					humanoid:TakeDamage(bite)
+				elseif player.Team then
+					-- Down, but a teammate can still save them.
+					humanoid.Health = 1
+					humanoid.WalkSpeed = 0
+					run.caughtAt = os.clock()
+					notify(player, "A wolf caught you! A teammate can rescue you.", Color3.fromRGB(255, 110, 90), true)
+					for _, other in Players:GetPlayers() do
+						if other ~= player and other.Team == player.Team then
+							notify(other, ("%s is caught in the Wilds! Run to them in %d seconds!"):format(player.DisplayName, W.RescueSeconds), Color3.fromRGB(255, 110, 90), true)
+						end
+					end
+					break
+				else
+					defeat(player, run, data, humanoid)
+					break
+				end
 			end
 		end
 	end
