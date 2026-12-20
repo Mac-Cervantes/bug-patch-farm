@@ -99,11 +99,49 @@ function World.build()
 	local shopPrompt = stand("SeedShop", Vector3.new(-18, 0, 0), Color3.fromRGB(90, 170, 90), "Seed Shop", "Browse seeds")
 	local marketPrompt = stand("Market", Vector3.new(18, 0, 0), Color3.fromRGB(220, 160, 60), "Market", "Sell all crops")
 
+	-- Egg pedestals, one per egg in Pets.Eggs.
+	local Pets = require(game:GetService("ReplicatedStorage").Shared.Pets)
+	local eggPrompts = {}
+	local eggsModel = Instance.new("Model")
+	eggsModel.Name = "Eggs"
+	for i, egg in Pets.Eggs do
+		local x = (i - (#Pets.Eggs + 1) / 2) * 16
+		local pedestal = part({
+			Name = egg.name,
+			Size = Vector3.new(6, 3, 6),
+			Position = Vector3.new(x, 1.5, -28),
+			Color = Color3.fromRGB(230, 225, 210),
+			Material = Enum.Material.Marble,
+		})
+		pedestal.Parent = eggsModel
+		local eggPart = part({
+			Name = "Egg",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(4, 5, 4),
+			Position = Vector3.new(x, 5.5, -28),
+			Color = egg.color,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+		})
+		eggPart.Parent = eggsModel
+		local cost = egg.currency == "Coins" and (egg.cost .. " Coins") or (egg.cost .. " Bug Shells")
+		label(eggPart, egg.name .. "\n" .. cost, Color3.new(1, 1, 1), 4.5)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "See odds and hatch"
+		prompt.ObjectText = egg.name
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = pedestal
+		eggPrompts[egg.name] = prompt
+	end
+	eggsModel.Parent = workspace
+
 	local plots = Instance.new("Folder")
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, plotsFolder = plots }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, plotsFolder = plots, eggPrompts = eggPrompts }
 end
 
 return World

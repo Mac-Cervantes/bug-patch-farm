@@ -1,0 +1,255 @@
+-- Pet UI: egg odds window with hatch animation, and the pet inventory.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Pets = require(Shared:WaitForChild("Pets"))
+local Seeds = require(Shared:WaitForChild("Seeds"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local player = Players.LocalPlayer
+local state = nil
+local currentEgg = nil
+local hatching = false
+
+local function make(class, props, children)
+	local inst = Instance.new(class)
+	for k, v in props do
+		inst[k] = v
+	end
+	for _, child in children or {} do
+		child.Parent = inst
+	end
+	return inst
+end
+local function corner(r)
+	return make("UICorner", { CornerRadius = UDim.new(0, r or 12) })
+end
+local function text(props)
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	props.Font = props.Font or Enum.Font.FredokaOne
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	props.TextScaled = true
+	return make("TextLabel", props)
+end
+local function button(props, onClick)
+	props.Font = Enum.Font.FredokaOne
+	props.TextScaled = true
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	local b = make("TextButton", props, { corner(8) })
+	b.Activated:Connect(onClick)
+	return b
+end
+
+local gui = make("ScreenGui", { Name = "PetsHud", ResetOnSpawn = false })
+
+-- Pets button (left side, under My Garden) ----------------------------------
+local petsWindow
+button({
+	Size = UDim2.fromOffset(110, 44),
+	Position = UDim2.new(0, 10, 0.5, 30),
+	BackgroundColor3 = Color3.fromRGB(170, 90, 220),
+	Text = "Pets",
+	Parent = gui,
+}, function()
+	petsWindow.Visible = not petsWindow.Visible
+end)
+
+-- Egg window ------------------------------------------------------------
+local eggWindow = make("Frame", {
+	Size = UDim2.fromOffset(360, 400),
+	Position = UDim2.new(0.5, -180, 0.5, -200),
+	BackgroundColor3 = Color3.fromRGB(45, 35, 60),
+	Visible = false,
+	Parent = gui,
+}, { corner(16) })
+local eggTitle = text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), TextXAlignment = Enum.TextXAlignment.Left, Text = "", Parent = eggWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = eggWindow }, function()
+	eggWindow.Visible = false
+end)
+text({ Size = UDim2.new(1, -32, 0, 20), Position = UDim2.fromOffset(16, 50), Text = "What's inside (chance per hatch):", TextColor3 = Color3.fromRGB(210, 200, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
+local oddsList = make("Frame", { Size = UDim2.new(1, -32, 0, 200), Position = UDim2.fromOffset(16, 76), BackgroundTransparency = 1, Parent = eggWindow }, {
+	make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local shinyNote = text({ Size = UDim2.new(1, -32, 0, 18), Position = UDim2.new(0, 16, 1, -112), Text = "", TextColor3 = Color3.fromRGB(255, 240, 150), TextXAlignment = Enum.TextXAlignment.Left, Parent = eggWindow })
+local hatchButton
+
+-- Hatch reveal ----------------------------------------------------------
+local reveal = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Visible = false, ZIndex = 10, Parent = gui })
+local revealEgg = make("Frame", { Size = UDim2.fromOffset(160, 200), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), ZIndex = 11, Parent = reveal }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+local revealName = text({ Size = UDim2.fromOffset(500, 50), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.45, 120), ZIndex = 11, Text = "", Parent = reveal })
+local revealSub = text({ Size = UDim2.fromOffset(500, 28), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.45, 172), ZIndex = 11, Text = "", Parent = reveal })
+
+local function playReveal(egg, result)
+	reveal.Visible = true
+	revealEgg.BackgroundColor3 = egg.color
+	revealEgg.Rotation = 0
+	revealName.Text = ""
+	revealSub.Text = ""
+	-- Wobble faster and faster, then pop.
+	for i = 1, 6 do
+		local angle = (i % 2 == 0) and 15 or -15
+		local tween = TweenService:Create(revealEgg, TweenInfo.new(0.32 - i * 0.04), { Rotation = angle })
+		tween:Play()
+		tween.Completed:Wait()
+	end
+	revealEgg.Rotation = 0
+	local info = Pets.ByName[result.name]
+	revealEgg.BackgroundColor3 = info.color
+	local rarityColor = Seeds.RarityColors[result.rarity] or Color3.new(1, 1, 1)
+	revealName.Text = (result.shiny and "SHINY " or "") .. result.name
+	revealName.TextColor3 = result.shiny and Color3.fromRGB(255, 240, 120) or rarityColor
+	revealSub.Text = ("%s%s  |  %s"):format(result.isNew and "NEW!  " or "", result.rarity, result.describe)
+	revealSub.TextColor3 = rarityColor
+	revealEgg.Size = UDim2.fromOffset(60, 60)
+	TweenService:Create(revealEgg, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(170, 170) }):Play()
+	task.wait(2.2)
+	reveal.Visible = false
+end
+
+local function renderEgg()
+	local egg = Pets.EggByName[currentEgg]
+	if not egg then
+		return
+	end
+	eggTitle.Text = egg.name
+	for _, child in oddsList:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	for order, entry in egg.odds do
+		local info = Pets.ByName[entry.pet]
+		make("Frame", { Size = UDim2.new(1, 0, 0, 34), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(30, 22, 42), Parent = oddsList }, {
+			corner(8),
+			make("Frame", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(8, 6), BackgroundColor3 = info.color }, { corner(11) }),
+			text({ Size = UDim2.new(0.45, 0, 0, 18), Position = UDim2.fromOffset(38, 2), Text = entry.pet, TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0.6, 0, 0, 12), Position = UDim2.fromOffset(38, 20), Text = Pets.describe(entry.pet), TextColor3 = Color3.fromRGB(190, 190, 210), TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0.3, -10, 0, 24), Position = UDim2.new(0.7, 0, 0, 5), Text = entry.chance .. "%", TextColor3 = Seeds.RarityColors[info.rarity], TextXAlignment = Enum.TextXAlignment.Right }),
+		})
+	end
+	shinyNote.Text = ("Any hatch has a 1 in %d chance to be Shiny (double power)."):format(math.floor(1 / Pets.ShinyChance + 0.5))
+	local currency = egg.currency == "Coins" and "Coins" or "Bug Shells"
+	hatchButton.Text = ("Hatch for %d %s"):format(egg.cost, currency)
+end
+
+hatchButton = button({
+	Size = UDim2.new(1, -32, 0, 56),
+	Position = UDim2.new(0, 16, 1, -76),
+	BackgroundColor3 = Color3.fromRGB(90, 180, 90),
+	Text = "Hatch",
+	Parent = eggWindow,
+}, function()
+	if hatching or not currentEgg then
+		return
+	end
+	hatching = true
+	local ok, result = Remotes.HatchEgg:InvokeServer(currentEgg)
+	if ok then
+		eggWindow.Visible = false
+		playReveal(Pets.EggByName[currentEgg], result)
+		eggWindow.Visible = true
+	else
+		hatchButton.Text = tostring(result)
+		task.delay(1.5, renderEgg)
+	end
+	hatching = false
+end)
+
+Remotes.OpenEgg.OnClientEvent:Connect(function(eggName)
+	currentEgg = eggName
+	renderEgg()
+	eggWindow.Visible = true
+end)
+
+-- Pets window -----------------------------------------------------------
+petsWindow = make("Frame", {
+	Size = UDim2.fromOffset(420, 440),
+	Position = UDim2.new(0.5, -210, 0.5, -220),
+	BackgroundColor3 = Color3.fromRGB(40, 30, 55),
+	Visible = false,
+	Parent = gui,
+}, { corner(16) })
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "My Pets", TextXAlignment = Enum.TextXAlignment.Left, Parent = petsWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", Parent = petsWindow }, function()
+	petsWindow.Visible = false
+end)
+local petsSummary = text({ Size = UDim2.new(1, -32, 0, 40), Position = UDim2.fromOffset(16, 50), Text = "", TextColor3 = Color3.fromRGB(220, 210, 240), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = petsWindow })
+local petsList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -24, 1, -104),
+	Position = UDim2.fromOffset(12, 96),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	Parent = petsWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
+
+local rarityRank = {}
+for i, r in Seeds.Rarities do
+	rarityRank[r] = i
+end
+
+local function renderPets()
+	local view = state and state.pets
+	if not view then
+		return
+	end
+	local equippedCount = 0
+	for _, pet in view.list do
+		if pet.equipped then
+			equippedCount += 1
+		end
+	end
+	petsSummary.Text = ("Equipped %d/%d  |  Pet Index %d/%d\n+%d%% grow speed  |  Guard %d  |  %d Bug Shells"):format(
+		equippedCount, view.slots, view.indexCount, view.indexTotal, math.floor(view.growSpeed * 100 + 0.5), view.guard, view.bugShells)
+
+	for _, child in petsList:GetChildren() do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	local sorted = table.clone(view.list)
+	table.sort(sorted, function(a, b)
+		if a.equipped ~= b.equipped then
+			return a.equipped
+		end
+		if a.shiny ~= b.shiny then
+			return a.shiny
+		end
+		return (rarityRank[a.rarity] or 0) > (rarityRank[b.rarity] or 0)
+	end)
+	for order, pet in sorted do
+		local info = Pets.ByName[pet.name]
+		local rarityColor = Seeds.RarityColors[pet.rarity] or Color3.new(1, 1, 1)
+		local row = make("Frame", { Size = UDim2.new(1, -8, 0, 54), LayoutOrder = order, BackgroundColor3 = Color3.fromRGB(28, 20, 40), Parent = petsList }, {
+			corner(10),
+			make("UIStroke", { Thickness = pet.equipped and 3 or 1, Color = pet.equipped and Color3.fromRGB(255, 215, 0) or rarityColor }),
+			make("Frame", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = info and info.color or Color3.new(1, 1, 1) }, { corner(16) }),
+			text({ Size = UDim2.new(0, 190, 0, 22), Position = UDim2.fromOffset(52, 5), Text = (pet.shiny and "Shiny " or "") .. pet.name, TextColor3 = pet.shiny and Color3.fromRGB(255, 240, 120) or Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left }),
+			text({ Size = UDim2.new(0, 190, 0, 16), Position = UDim2.fromOffset(52, 30), Text = pet.rarity .. "  |  " .. pet.describe, TextColor3 = rarityColor, TextXAlignment = Enum.TextXAlignment.Left }),
+		})
+		button({ Size = UDim2.fromOffset(84, 36), Position = UDim2.new(1, -150, 0, 9), BackgroundColor3 = pet.equipped and Color3.fromRGB(120, 120, 130) or Color3.fromRGB(80, 170, 80), Text = pet.equipped and "Unequip" or "Equip", Parent = row }, function()
+			Remotes.EquipPet:FireServer(pet.id)
+		end)
+		local confirmRelease = false
+		local releaseButton
+		releaseButton = button({ Size = UDim2.fromOffset(54, 36), Position = UDim2.new(1, -60, 0, 9), BackgroundColor3 = Color3.fromRGB(150, 60, 60), Text = "Free", Parent = row }, function()
+			if not confirmRelease then
+				confirmRelease = true
+				releaseButton.Text = "Sure?"
+				return
+			end
+			Remotes.ReleasePet:FireServer(pet.id)
+		end)
+	end
+end
+
+Remotes.StateChanged.OnClientEvent:Connect(function(newState)
+	state = newState
+	renderPets()
+end)
+
+gui.Parent = player:WaitForChild("PlayerGui")

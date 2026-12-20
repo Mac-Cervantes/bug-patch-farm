@@ -27,7 +27,7 @@ for _, m in Mutations.List do
 end
 
 -- Rolls mutations for one harvest. `bonus` maps mutation name -> extra chance
--- multiplier (for example Golden Sprinkler = { Golden = 2 }).
+-- multiplier (for example Golden Sprinkler = { Golden = 2 }); "All" boosts every mutation.
 function Mutations.roll(rng: Random, isSwarmWeekend: boolean, bonus: { [string]: number }?): ({ string }, number)
 	local got = {}
 	local total = 1
@@ -35,7 +35,10 @@ function Mutations.roll(rng: Random, isSwarmWeekend: boolean, bonus: { [string]:
 		if m.swarmOnly and not isSwarmWeekend then
 			continue
 		end
-		local chance = m.chance * ((bonus and bonus[m.name]) or 1)
+		local chance = m.chance
+		if bonus then
+			chance *= (bonus[m.name] or 1) * (bonus.All or 1)
+		end
 		if rng:NextNumber() < chance then
 			table.insert(got, m.name)
 			total *= m.multiplier

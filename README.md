@@ -15,6 +15,16 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 - Collection book tracking (data only; UI comes in milestone 2)
 - Saving with DataStores, autosave every 60 s, safe against failed loads
 
+## Pets
+
+- 3 eggs on pedestals in the middle of the map, each with its odds shown before hatching
+- 13 pets in 6 rarities; any hatch has a 1 in 50 chance to be Shiny (double power)
+- Hatch animation with a reveal, NEW! tag and a server-wide shout for Legendary, Mythic and Shiny hatches
+- Equip 3 pets: they float around you and boost grow speed, mutation luck, or Guard power
+- Pet Index counts every pet and Shiny pet you've found
+- Guard power is tracked now; guard pets fight swarm bugs once Swarm Weekend is built
+- Tune pets and eggs in `src/shared/Pets.lua`
+
 ## Run it in Roblox Studio
 
 You need [Roblox Studio](https://create.roblox.com/) and [Rojo](https://rojo.space/), which syncs these files into Studio.
@@ -37,7 +47,10 @@ Controls: click a seed in the bottom hotbar, walk to a soil tile and press **E**
 | `src/shared/GameConfig.lua` | ReplicatedStorage.Shared | Tuning values and the Swarm Weekend check |
 | `src/server/Main.server.lua` | ServerScriptService.Server | Boots the game, remotes, player join and leave |
 | `src/server/Services/` | ServerScriptService.Server | World, DataService, ShopService, PlotService |
+| `src/shared/Pets.lua` | ReplicatedStorage.Shared | Pets, eggs, odds, boosts |
+| `src/server/Services/PetService.lua` | ServerScriptService.Server | Hatching, equipping, followers, Pet Index |
 | `src/client/Hud.client.lua` | StarterPlayerScripts.Client | HUD, seed hotbar, Seed Shop window, toasts |
+| `src/client/Pets.client.lua` | StarterPlayerScripts.Client | Egg odds window, hatch reveal, My Pets window |
 
 To rebalance the game, edit `Seeds.lua`, `Mutations.lua` and `GameConfig.lua`.
 

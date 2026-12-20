@@ -11,6 +11,7 @@ local World = require(Services.World)
 local DataService = require(Services.DataService)
 local ShopService = require(Services.ShopService)
 local PlotService = require(Services.PlotService)
+local PetService = require(Services.PetService)
 
 -- Remotes ---------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -27,6 +28,10 @@ local OpenShop = remote("RemoteEvent", "OpenShop") -- server -> client
 local SelectSeed = remote("RemoteEvent", "SelectSeed") -- client -> server
 local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
+local OpenEgg = remote("RemoteEvent", "OpenEgg") -- server -> client: egg name
+local HatchEgg = remote("RemoteFunction", "HatchEgg") -- client -> server
+local EquipPet = remote("RemoteEvent", "EquipPet") -- client -> server: pet id
+local ReleasePet = remote("RemoteEvent", "ReleasePet") -- client -> server: pet id
 remotes.Parent = ReplicatedStorage
 
 -- State sync ------------------------------------------------------------
@@ -52,6 +57,7 @@ local function snapshot(player)
 		backpackValue = backpackValue,
 		collected = collected,
 		shop = ShopService.getView(player),
+		pets = PetService.view(player),
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
 	}
 end
@@ -98,6 +104,29 @@ local world = World.build()
 DataService.start()
 ShopService.start(deps)
 PlotService.start(deps, world.plotsFolder)
+PetService.start(deps)
+PlotService.getBoosts = PetService.getBoosts
+
+for eggName, prompt in world.eggPrompts do
+	prompt.Triggered:Connect(function(player)
+		OpenEgg:FireClient(player, eggName)
+	end)
+end
+
+local lastHatch = {}
+HatchEgg.OnServerInvoke = function(player, eggName)
+	if lastHatch[player] and os.clock() - lastHatch[player] < 0.5 then
+		return false, "Slow down!"
+	end
+	lastHatch[player] = os.clock()
+	return PetService.hatch(player, eggName)
+end
+EquipPet.OnServerEvent:Connect(function(player, petId)
+	PetService.toggleEquip(player, petId)
+end)
+ReleasePet.OnServerEvent:Connect(function(player, petId)
+	PetService.release(player, petId)
+end)
 
 world.shopPrompt.Triggered:Connect(function(player)
 	OpenShop:FireClient(player)
@@ -143,6 +172,7 @@ local function onPlayerAdded(player)
 		return
 	end
 	ShopService.addPlayer(player)
+	PetService.addPlayer(player)
 	local plot = PlotService.assign(player)
 	if not plot then
 		player:Kick("This server is full. Please join another one!")
@@ -180,6 +210,8 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	PlotService.release(player)
 	ShopService.removePlayer(player)
+	PetService.removePlayer(player)
+	lastHatch[player] = nil
 	DataService.release(player)
 	lastHome[player] = nil
 end)

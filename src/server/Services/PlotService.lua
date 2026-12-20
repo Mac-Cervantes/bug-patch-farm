@@ -97,7 +97,8 @@ local function updateVisual(entry, tileData, now)
 	if not info then
 		return
 	end
-	local progress = math.clamp((now - tileData.plantedAt) / info.growTime, 0, 1)
+	local growTime = tileData.growTime or info.growTime
+	local progress = math.clamp((now - tileData.plantedAt) / growTime, 0, 1)
 
 	local plant = entry.part:FindFirstChild("Plant")
 	if not plant then
@@ -125,7 +126,7 @@ local function updateVisual(entry, tileData, now)
 		entry.prompt.ActionText = "Harvest"
 		plant.Material = Enum.Material.Neon
 	else
-		timer.Text = ("%s  %s"):format(tileData.seed, formatTime(info.growTime * (1 - progress)))
+		timer.Text = ("%s  %s"):format(tileData.seed, formatTime(growTime * (1 - progress)))
 		timer.TextColor3 = Color3.new(1, 1, 1)
 		entry.prompt.ActionText = "Growing..."
 	end
@@ -150,14 +151,17 @@ local function plant(player, data, entry)
 	if data.seeds[seedName] <= 0 then
 		data.seeds[seedName] = nil
 	end
-	data.tiles[tostring(entry.index)] = { seed = seedName, plantedAt = os.time() }
+	-- Grow-speed boosts are locked in at planting time.
+	local growSpeed = PlotService.getBoosts(player).growSpeed
+	local growTime = math.max(1, math.floor(Seeds.get(seedName).growTime / (1 + growSpeed)))
+	data.tiles[tostring(entry.index)] = { seed = seedName, plantedAt = os.time(), growTime = growTime }
 	updateVisual(entry, data.tiles[tostring(entry.index)], os.time())
 	onChanged(player)
 end
 
 local function harvest(player, data, entry, tileData)
 	local info = Seeds.get(tileData.seed)
-	if os.time() - tileData.plantedAt < info.growTime then
+	if os.time() - tileData.plantedAt < (tileData.growTime or info.growTime) then
 		return
 	end
 	if #data.backpack >= PlotService.backpackSize(player) then
@@ -166,7 +170,7 @@ local function harvest(player, data, entry, tileData)
 	end
 
 	local size = GameConfig.SizeMin + rng:NextNumber() * (GameConfig.SizeMax - GameConfig.SizeMin)
-	local mutations, multiplier = Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), PlotService.mutationBonus(player))
+	local mutations, multiplier = Mutations.roll(rng, GameConfig.isSwarmWeekend(os.time()), PlotService.getBoosts(player).luck)
 	local value = math.floor(info.sellValue * size * multiplier)
 	table.insert(data.backpack, {
 		seed = tileData.seed,
@@ -229,8 +233,9 @@ function PlotService.backpackSize(_player)
 	return GameConfig.BackpackSize
 end
 
-function PlotService.mutationBonus(_player)
-	return nil
+-- Replaced by Main with PetService.getBoosts.
+function PlotService.getBoosts(_player)
+	return { growSpeed = 0, guard = 0, luck = {} }
 end
 
 function PlotService.sellAll(player)
