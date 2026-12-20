@@ -9,6 +9,8 @@
 -- from shared helpers: ears, snout, tail, wings, horns, mane, stripes...
 
 local Pets = require(script.Parent.Pets)
+local AttackerModels = require(script.Parent.AttackerModels)
+local Bugs = require(script.Parent.Bugs)
 
 local PetModels = {}
 
@@ -956,6 +958,23 @@ end
 
 function PetModels.build(petName: string, shiny: boolean): BasePart
 	local info = Pets.ByName[petName]
+	if info and info.boss then
+		-- Boss pets are a pocket-sized copy of their boss.
+		local ok, mini = pcall(AttackerModels.build, info.boss, (Bugs.Bosses[info.boss] or {}).kind or "Beetle", { name = petName, color = info.color }, 2)
+		if ok and typeof(mini) == "Instance" then
+			mini.Name = petName
+			mini.Anchored = true
+			mini.CanCollide = false
+			mini.CanQuery = false
+			mini.CanTouch = false
+			if shiny then
+				local sparkles = Instance.new("Sparkles")
+				sparkles.SparkleColor = Color3.fromRGB(255, 240, 160)
+				sparkles.Parent = mini
+			end
+			return mini
+		end
+	end
 	local recipe = RECIPES[petName] or {}
 	local main = info and info.color or Color3.fromRGB(200, 200, 210)
 	local size = recipe.body or 2

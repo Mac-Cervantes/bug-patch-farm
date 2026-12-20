@@ -16,6 +16,7 @@ export type PetInfo = {
 	luck: { [string]: number }?,
 	guard: number?,
 	flying: boolean?, -- can hit flying bugs (Hornets)
+	boss: string?, -- attack theme whose boss drops this pet (never in an egg)
 }
 
 export type EggInfo = {
@@ -96,6 +97,14 @@ local raw = {
 	{ "Mantis", "Rare", "guard", rgb(120, 220, 60), { flying = true } },
 	{ "Beetle Tank", "Epic", "guard", rgb(40, 60, 140) },
 	{ "Bug Queen Jr.", "Mythic", "guard", rgb(180, 60, 220), { flying = true, luck = { Crystal = 2 } } },
+	-- Boss pets: mini versions of each boss. Only won from boss fights.
+	{ "Baby Queen Bug", "Mythic", "guard", rgb(60, 40, 30), { flying = true, boss = "Bugs" } },
+	{ "Mini Zombie King", "Mythic", "guard", rgb(70, 110, 80), { flying = true, boss = "Zombies" } },
+	{ "Shark Pup", "Mythic", "guard", rgb(80, 100, 125), { flying = true, boss = "Sharks" } },
+	{ "Thunder Cub", "Mythic", "guard", rgb(200, 130, 50), { flying = true, boss = "Lions" } },
+	{ "Tiny UFO", "Mythic", "guard", rgb(95, 100, 120), { flying = true, boss = "UFOs" } },
+	{ "Mini Yeti", "Mythic", "guard", rgb(225, 235, 250), { flying = true, boss = "Snowmen" } },
+	{ "Baby T-Rex", "Mythic", "guard", rgb(90, 150, 70), { flying = true, boss = "Dinos" } },
 }
 
 Pets.List = {} :: { PetInfo }

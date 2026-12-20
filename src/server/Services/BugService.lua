@@ -428,6 +428,11 @@ function BugService.useMeteor(player)
 	if not data or (data.meteors or 0) < 1 then
 		return false, "You have no Meteor Showers."
 	end
+	if not wave and BugService.bossMeteor and BugService.bossMeteor(player) then
+		data.meteors -= 1 -- no garden attack right now, so it lands on the boss
+		onChanged(player)
+		return true
+	end
 	if not wave or wave.casting then
 		return false, "Save it for when bugs attack!"
 	end
@@ -839,6 +844,18 @@ local function nearest(wave, position, hitsFlying, exclude)
 		end
 	end
 	return best
+end
+
+-- Robots that are switched on right now, for the boss fight.
+function BugService.robotShooters()
+	local list = {}
+	if guardian.untilTime > os.time() and guardian.robot then
+		table.insert(list, { from = guardian.robot.head.Position, damage = Bugs.GuardianDamage, color = Color3.fromRGB(90, 220, 255) })
+	end
+	if personal.owner and personal.robot then
+		table.insert(list, { from = personal.robot.head.Position, damage = Bugs.PersonalDamage, color = Color3.fromRGB(255, 40, 40), by = personal.owner })
+	end
+	return list
 end
 
 local FIGHT_TICK = 0.5

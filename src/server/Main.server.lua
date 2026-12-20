@@ -15,6 +15,7 @@ local PetService = require(Services.PetService)
 local DailyService = require(Services.DailyService)
 local WeatherService = require(Services.WeatherService)
 local BugService = require(Services.BugService)
+local BossService = require(Services.BossService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
 
@@ -75,6 +76,7 @@ local function snapshot(player)
 		daily = DailyService.view(player),
 		weather = WeatherService.view(),
 		swarm = BugService.view(player),
+		boss = BossService.view(),
 		store = StoreService.view(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
@@ -138,6 +140,8 @@ WeatherService.start(deps, function()
 	end
 end)
 BugService.start(deps, PlotService, PetService)
+BossService.start(deps, PetService, BugService)
+BugService.bossMeteor = BossService.meteor
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
 local winterOn = require(Services.WinterService).start() -- December only
@@ -312,6 +316,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PetService.removePlayer(player)
 	StoreService.removePlayer(player)
 	BugService.removePlayer(player)
+	BossService.removePlayer(player)
 	watchingAd[player] = nil
 	lastHatch[player] = nil
 	lastTrain[player] = nil

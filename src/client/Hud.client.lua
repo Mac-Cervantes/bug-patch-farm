@@ -261,6 +261,20 @@ local function updateSwarmTimer()
 	if not swarm then
 		return
 	end
+	-- Boss fights: the banner calls everyone to the plaza, and on boss days it
+	-- takes turns with the swarm countdown to show which boss is coming.
+	local boss = state.boss
+	if boss and boss.active and not swarm.active then
+		weekendBanner.Text = ("BOSS: %s! Go to the plaza!"):format((boss.name or "Boss"):upper())
+		weekendBanner.TextColor3 = Color3.fromRGB(255, 70, 70)
+		return
+	end
+	if boss and boss.day and not boss.active and not swarm.active and (os.time() // 4) % 2 == 0 then
+		local bossLeft = math.max(0, (boss.nextAt or 0) - (os.time() + clockOffset))
+		weekendBanner.Text = ("BOSS: %s arrives in %d:%02d"):format(boss.nextName or "Boss", bossLeft // 60, bossLeft % 60)
+		weekendBanner.TextColor3 = Color3.fromRGB(255, 110, 220)
+		return
+	end
 	if swarm.active then
 		weekendBanner.Text = swarm.tutorial and "BUGS ARE INVADING!" or ((swarm.label or "Bugs"):upper() .. "! Defend your garden!")
 		weekendBanner.TextColor3 = Color3.fromRGB(255, 70, 70)

@@ -72,6 +72,15 @@ Bugs.Themes = {
 			Hornet = { name = "Snow Owl Bandit", color = rgb(250, 250, 250), shape = "Ball", extra = "ears" },
 		},
 	},
+	{
+		name = "Dinos", one = "dino", title = "DINO STAMPEDE",
+		looks = {
+			Aphid = { name = "Mini Dino", color = rgb(130, 210, 110), shape = "Ball" },
+			Beetle = { name = "Triceratops", color = rgb(70, 150, 160), shape = "Ball" },
+			Locust = { name = "Raptor", color = rgb(235, 140, 60), shape = "Ball" },
+			Hornet = { name = "Pterodactyl", color = rgb(170, 120, 190), shape = "Ball" },
+		},
+	},
 }
 
 -- Two robots per server, both parked at the front of the plaza.
@@ -86,6 +95,32 @@ Bugs.GuardianDamage = 4 -- per second, in each garden under attack
 Bugs.PersonalCost = 250000
 Bugs.PersonalSeconds = 15 * 60
 Bugs.PersonalDamage = 8
+
+-- Boss fights. One boss per attack theme. `pet` is the mini version of the
+-- boss, a pet you can only get by helping beat that boss (see Pets.lua).
+Bugs.Bosses = {
+	Bugs = { name = "Bug Queen", pet = "Baby Queen Bug" },
+	Zombies = { name = "Zombie King", pet = "Mini Zombie King" },
+	Sharks = { name = "Mega Shark", pet = "Shark Pup" },
+	Lions = { name = "Thunder Mane", pet = "Thunder Cub" },
+	UFOs = { name = "UFO Mothership", pet = "Tiny UFO" },
+	Snowmen = { name = "Abominable Snowman", pet = "Mini Yeti" },
+	-- `kind`, `color` and `size` pick a special model instead of the theme's tank.
+	Dinos = { name = "Giant T-Rex", pet = "Baby T-Rex", kind = "Boss", color = rgb(90, 150, 70), size = 8 },
+}
+Bugs.BossFirstDelay = 5 * 60 -- after the server starts, on a boss day
+Bugs.BossEvery = 30 * 60 -- seconds between bosses on a boss day
+Bugs.BossSeconds = 180 -- the boss leaves after this long
+Bugs.BossSize = 16 -- studs
+Bugs.BossRange = 70 -- stand this close for your pets to fight it
+Bugs.BossMinHp = 400
+Bugs.BossHpPerPlayer = 300
+Bugs.BossTapDamage = 3
+Bugs.BossMeteorPercent = 0.1 -- a Meteor Shower removes this share of its health
+Bugs.BossShells = 50 -- Bug Shells for everyone who helped win
+Bugs.BossEscapeShells = 15 -- if it gets away
+Bugs.BossPetChance = 0.15 -- free drop chance per win
+Bugs.BossPetPity = 5 -- guaranteed by this many wins against the same boss
 
 -- Weekend waves
 Bugs.WaveEvery = 10 * 60 -- seconds between full swarms on Swarm Weekends

@@ -626,8 +626,114 @@ local function buildSnowman(kind, look, s)
 end
 
 ------------------------------------------------------------------------
+-- DINOS: big head (root) with a toothy snout, body and tail behind.
+-- Aphid = Mini Dino, Locust = Raptor, Beetle = Triceratops,
+-- Hornet = Pterodactyl, Boss = T-Rex (boss fights and the Baby T-Rex pet).
+------------------------------------------------------------------------
+
+local function dinoTail(root, s, base, len, thick, color, degrees)
+	local a = rad(degrees or 15)
+	local dir = V3(0, math.sin(a), math.cos(a))
+	piece(root, "Block", V3(thick, thick, len * 0.6), CFrame.new(base + dir * (len * 0.3)) * CFrame.Angles(-a, 0, 0), color)
+	piece(root, "Block", V3(thick * 0.6, thick * 0.6, len * 0.5), CFrame.new(base + dir * (len * 0.8)) * CFrame.Angles(-a, 0, 0), color)
+end
+
+local function buildDino(kind, look, s)
+	local c = look.color
+	local belly = c:Lerp(WHITE, 0.55)
+	local dark = shade(c, 0.65)
+	local root = newRoot(look, "Ball", V3(s, s, s))
+	local flying = kind == "Hornet"
+
+	if flying then
+		-- Pterodactyl: long beak, head crest, wide leathery wings.
+		piece(root, "Block", V3(s * 0.22, s * 0.2, s * 0.9), V3(0, -s * 0.1, -s * 0.75), ORANGE)
+		spineFin(root, s * 0.1, s * 0.5, s * 0.8, V3(0, s * 0.45, s * 0.35), dark)
+		ball(root, s * 0.75, V3(0, -s * 0.2, s * 0.7), c)
+		ball(root, s * 0.5, V3(0, -s * 0.25, s * 1.15), c)
+		for _, side in { -1, 1 } do
+			fin(root, side, s * 1.3, s * 0.9, s * 0.07, V3(side * s * 0.95, -s * 0.05, s * 0.75), dark, rad(15))
+			fin(root, side, s * 0.9, s * 0.6, s * 0.06, V3(side * s * 1.95, s * 0.2, s * 0.9), belly, rad(0))
+			cylY(root, s * 0.1, s * 0.35, V3(side * s * 0.15, -s * 0.7, s * 0.9), ORANGE)
+		end
+		return root, V3(0, s * 0.05, s * 0.7), s
+	end
+
+	-- snout and teeth, shared by everything that walks
+	local jaw = kind == "Boss" and 1.25 or 1
+	piece(root, "Block", V3(s * 0.62 * jaw, s * 0.36, s * 0.6 * jaw), V3(0, -s * 0.08, -s * 0.5 * jaw), c)
+	piece(root, "Block", V3(s * 0.56 * jaw, s * 0.1, s * 0.56 * jaw), V3(0, -s * 0.3, -s * 0.5 * jaw), WHITE)
+	piece(root, "Block", V3(s * 0.54 * jaw, s * 0.14, s * 0.5 * jaw), V3(0, -s * 0.42, -s * 0.44 * jaw), dark)
+
+	local bodyY, bodyR, legZs, legD, tailBase, tailLen, tailThick
+	if kind == "Beetle" then
+		-- Triceratops (tank): bony frill, three horns, four tree-trunk legs.
+		cylZ(root, s * 1.7, s * 0.18, V3(0, s * 0.3, s * 0.42), dark)
+		cylZ(root, s * 1.35, s * 0.2, V3(0, s * 0.3, s * 0.38), belly)
+		for _, side in { -1, 1 } do
+			piece(root, "Block", V3(s * 0.12, s * 0.12, s * 0.7), CFrame.new(side * s * 0.25, s * 0.5, -s * 0.5) * CFrame.Angles(rad(25), 0, 0), WHITE)
+		end
+		piece(root, "Block", V3(s * 0.14, s * 0.4, s * 0.14), CFrame.new(0, s * 0.25, -s * 0.85) * CFrame.Angles(rad(-20), 0, 0), WHITE)
+		ball(root, s * 1.25, V3(0, -s * 0.15, s * 1.05), c)
+		ball(root, s * 1.1, V3(0, -s * 0.2, s * 1.75), c)
+		bodyY, bodyR, legZs, legD = -s * 0.2, s * 0.5, { s * 0.9, s * 1.85 }, s * 0.36
+		tailBase, tailLen, tailThick = V3(0, -s * 0.2, s * 2.2), s * 0.9, s * 0.3
+	elseif kind == "Boss" then
+		-- T-Rex: giant jaws, upright body, two huge legs, tiny arms, back spikes.
+		ball(root, s * 1.3, V3(0, -s * 0.55, s * 0.85), c)
+		ball(root, s * 1.15, V3(0, -s * 0.8, s * 1.6), c)
+		ball(root, s * 0.9, V3(0, -s * 0.6, s * 0.75), belly)
+		for i = 0, 4 do
+			spineFin(root, s * 0.1, s * 0.35, s * 0.4, V3(0, s * 0.2 - i * s * 0.14, s * 0.55 + i * s * 0.42), dark)
+		end
+		for _, side in { -1, 1 } do
+			piece(root, "Block", V3(s * 0.12, s * 0.12, s * 0.4), CFrame.new(side * s * 0.55, -s * 0.55, s * 0.3) * CFrame.Angles(rad(-30), 0, 0), c)
+			ball(root, s * 0.18, V3(side * s * 0.3, s * 0.42, -s * 0.2), dark) -- angry brow ridges
+		end
+		bodyY, bodyR, legZs, legD = -s * 0.8, s * 0.55, { s * 1.45 }, s * 0.5
+		tailBase, tailLen, tailThick = V3(0, -s * 0.8, s * 2.05), s * 1.8, s * 0.5
+	elseif kind == "Locust" then
+		-- Raptor (fast): lean body, long stiff tail, stripes, head feathers.
+		cylZ(root, s * 0.6, s * 1.1, V3(0, -s * 0.2, s * 0.9), c)
+		for i = 0, 2 do
+			piece(root, "Block", V3(s * 0.62, s * 0.5, s * 0.1), V3(0, -s * 0.12, s * 0.6 + i * s * 0.3), dark)
+		end
+		for _, side in { -1, 0, 1 } do
+			piece(root, "Block", V3(s * 0.08, s * 0.4, s * 0.08), CFrame.new(side * s * 0.14, s * 0.6, s * 0.1) * CFrame.Angles(rad(25), 0, 0), RED)
+		end
+		for _, side in { -1, 1 } do
+			piece(root, "Block", V3(s * 0.08, s * 0.08, s * 0.35), V3(side * s * 0.34, -s * 0.3, s * 0.4), c)
+		end
+		bodyY, bodyR, legZs, legD = -s * 0.2, s * 0.3, { s * 1.15 }, s * 0.18
+		tailBase, tailLen, tailThick = V3(0, -s * 0.2, s * 1.4), s * 1.5, s * 0.22
+	else
+		-- Mini Dino (weak): little round body, stubby tail, belly patch.
+		ball(root, s * 0.85, V3(0, -s * 0.25, s * 0.7), c)
+		ball(root, s * 0.6, V3(0, -s * 0.32, s * 0.6), belly)
+		for i = 0, 2 do
+			ball(root, s * 0.16, V3(0, s * 0.42 - i * s * 0.12, s * 0.25 + i * s * 0.3), dark)
+		end
+		bodyY, bodyR, legZs, legD = -s * 0.25, s * 0.35, { s * 0.8 }, s * 0.2
+		tailBase, tailLen, tailThick = V3(0, -s * 0.25, s * 1.05), s * 0.6, s * 0.2
+	end
+
+	local top = bodyY - bodyR * 0.5
+	local legLen = reach(top, s * 0.3)
+	for _, z in legZs do
+		for _, side in { -1, 1 } do
+			cylY(root, legD, legLen, V3(side * bodyR * 0.8, top - legLen / 2, z), dark)
+			piece(root, "Block", V3(legD * 1.1, legD * 0.4, legD * 1.6), V3(side * bodyR * 0.8, top - legLen + legD * 0.2, z - legD * 0.4), dark)
+		end
+	end
+	dinoTail(root, s, tailBase, tailLen, tailThick, c, kind == "Boss" and 8 or 15)
+
+	return root, V3(0, s * 0.12, s * 0.72), s
+end
+
+------------------------------------------------------------------------
 
 local BUILDERS = {
+	Dinos = buildDino,
 	Bugs = buildBug,
 	Zombies = buildZombie,
 	Sharks = buildShark,
