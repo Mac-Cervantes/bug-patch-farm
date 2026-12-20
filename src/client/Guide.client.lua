@@ -60,6 +60,10 @@ beam.Attachment1 = targetAttachment
 beam.Parent = marker
 
 local target = nil
+local experienced = false
+local idleFor = 0 -- seconds the player has been standing still
+local helping = false -- an experienced player stood still, so the arrow is back
+local IDLE_SECONDS = 20
 
 local function attachToCharacter(character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -79,14 +83,38 @@ end
 
 Remotes.StateChanged.OnClientEvent:Connect(function(state)
 	local guide = state.guide
-	target = guide and guide.target or nil
-	marker.Parent = target and workspace or nil
+	local newTarget = guide and guide.target or nil
+	if helping and (not newTarget or not target or (newTarget - target).Magnitude > 1) then
+		helping = false -- they did the step; hide again until they next stand still
+		idleFor = 0
+	end
+	target = newTarget
+	experienced = guide ~= nil and guide.experienced == true
+	marker.Parent = (target and (helping or not experienced)) and workspace or nil
 end)
 
 local t = 0
 RunService.RenderStepped:Connect(function(dt)
 	if not target then
 		return
+	end
+	if experienced then
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.MoveDirection.Magnitude < 0.05 then
+			idleFor += dt
+		else
+			idleFor = 0
+		end
+		if not helping and idleFor >= IDLE_SECONDS then
+			helping = true
+		end
+		local show = helping
+		if (marker.Parent ~= nil) ~= show then
+			marker.Parent = show and workspace or nil
+		end
+		if not show then
+			return
+		end
 	end
 	t += dt
 	marker.Position = target + Vector3.new(0, 0.6, 0)

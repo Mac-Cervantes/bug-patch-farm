@@ -25,11 +25,13 @@ local function seedCount(data)
 	return total
 end
 
-function GuideService.get(player)
-	local data = DataService.get(player)
-	if not data then
-		return nil
-	end
+-- A player who has harvested a few crops and sold at least once knows the
+-- routine. The client then hides the arrow unless they stand still a while.
+local function knowsRoutine(data)
+	return data.stats.harvested >= 5 and data.stats.earned > 0
+end
+
+local function nextStep(player, data)
 	local swarm = BugService.view(player)
 	if swarm.tutorial then
 		return { text = "Tap the orange FREE METEOR SHOWER button on the right!" }
@@ -64,6 +66,16 @@ function GuideService.get(player)
 		return { text = "Give your pet a Power! Follow the arrow to the Power Capsule.", target = eggPosition("Power Capsule") }
 	end
 	return { text = "Buy seeds at the Seed Shop and keep growing!", target = shop }
+end
+
+function GuideService.get(player)
+	local data = DataService.get(player)
+	if not data then
+		return nil
+	end
+	local guide = nextStep(player, data)
+	guide.experienced = knowsRoutine(data)
+	return guide
 end
 
 function GuideService.start(deps, plotService, bugService)
