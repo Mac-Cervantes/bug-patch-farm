@@ -9,14 +9,46 @@ local DecorService = {}
 
 local DataService, onChanged, notify, PlotService, BugService
 local yards = {} -- [Player] = Model
-local standing = {} -- [Player] = { [name] = Vector3 } pieces that can still be smashed
+local standing = {} -- [Player] = { [piece] = Vector3 } pieces that can still be smashed
 
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
 
+local Y = Decor.Yard
+local CELLS = Y.Columns * Y.Rows
+
+-- data.yard is the list of pieces standing in the backyard:
+--   { name, cell (1..CELLS), broken }
+-- data.decorStored[name] counts pieces put into storage.
 local function ensure(data)
-	data.decor = data.decor or {} -- [name] = true (shown), false (put away) or "broken"
+	data.yard = data.yard or {}
+	data.decorStored = data.decorStored or {}
+	-- Saves from before the backyard kept one flag per piece.
+	if data.decor then
+		for _, item in Decor.List do
+			local value = data.decor[item.name]
+			if value == true or value == "broken" then
+				table.insert(data.yard, { name = item.name, cell = #data.yard + 1, broken = value == "broken" })
+			elseif value == false then
+				data.decorStored[item.name] = (data.decorStored[item.name] or 0) + 1
+			end
+		end
+		data.decor = nil
+	end
+end
+
+local function freeCell(data)
+	local used = {}
+	for _, piece in data.yard do
+		used[piece.cell] = true
+	end
+	for cell = 1, CELLS do
+		if not used[cell] then
+			return cell
+		end
+	end
+	return nil
 end
 
 local UP = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder upright
@@ -151,7 +183,36 @@ BUILD["Fountain"] = function(add)
 	water.Parent = spout
 end
 
--- Rebuilds the pieces behind the player's garden.
+-- Where the backyard is: beside the garden, round the ring from it, so it
+-- is never between the crops and the Wilds (where attackers come from) and
+-- never in the plaza's way. Returns the CFrame of the middle of the lawn.
+local function yardFrame(base)
+	local c = base.Position
+	local flat = Vector3.new(c.X, 0, c.Z)
+	local radial = flat.Magnitude > 1 and flat.Unit or Vector3.new(1, 0, 0)
+	local side = Vector3.new(-radial.Z, 0, radial.X) -- along the ring
+	local reach = math.abs(side.X) * base.Size.X / 2 + math.abs(side.Z) * base.Size.Z / 2
+	local depth = Y.Rows * Y.Cell
+	local middle = Vector3.new(c.X, c.Y + base.Size.Y / 2, c.Z) + side * (reach + Y.Gap + depth / 2)
+	return CFrame.lookAt(middle, middle + side) -- local Z runs away from the garden
+end
+
+local function lawnPart(model, size, cf, color, material)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+
+-- Rebuilds the player's backyard and everything standing in it.
 function DecorService.refresh(player)
 	if yards[player] then
 		yards[player]:Destroy()
@@ -165,29 +226,46 @@ function DecorService.refresh(player)
 	ensure(data)
 	local base = plot.model.Base
 	local model = Instance.new("Model")
-	model.Name = "Decor"
-	local ground = base.Position.Y + base.Size.Y / 2
-	local back = base.Position.Z - base.Size.Z / 2
+	model.Name = "Backyard"
+	local frame = yardFrame(base)
+	local width, depth = Y.Columns * Y.Cell, Y.Rows * Y.Cell
+
+	-- The lawn, with a white picket border and an opening facing the garden.
+	lawnPart(model, Vector3.new(width + 2, 0.3, depth + 2), frame * CFrame.new(0, 0.15 - base.Size.Y, 0), Color3.fromRGB(120, 200, 100), Enum.Material.Grass).Name = "Lawn"
+	local white = Color3.fromRGB(250, 250, 250)
+	local hx, hz = width / 2 + 1, depth / 2 + 1
+	local up = 1.2 - base.Size.Y
+	lawnPart(model, Vector3.new(width + 2, 0.5, 0.3), frame * CFrame.new(0, up, -hz), white) -- far side
+	lawnPart(model, Vector3.new(0.3, 0.5, depth + 2), frame * CFrame.new(-hx, up, 0), white)
+	lawnPart(model, Vector3.new(0.3, 0.5, depth + 2), frame * CFrame.new(hx, up, 0), white)
+	for _, sx in { -1, 1 } do -- near side, with a gate gap in the middle
+		lawnPart(model, Vector3.new(width / 2 - 3, 0.5, 0.3), frame * CFrame.new(sx * (width / 4 + 2.5), up, hz), white)
+	end
+	for ix = 0, Y.Columns do
+		for _, sz in { -1, 1 } do
+			lawnPart(model, Vector3.new(0.5, 2.2, 0.5), frame * CFrame.new(-hx + ix * (width + 2) / Y.Columns, up - 0.2, sz * hz), white)
+		end
+	end
+
 	standing[player] = {}
-	for _, item in Decor.List do
-		local value = data.decor[item.name]
-		if (value == true or value == "broken") and BUILD[item.name] then
-			local column, row = item.slot[1], item.slot[2]
-			local x = base.Position.X + (column - 3) * 7
-			-- Row 0 is right at the garden's back edge; rows 1 and 2 step away from it.
-			local z = back - 3 - row * 6.5
-			local at = CFrame.new(x, ground - 0.5, z) * CFrame.Angles(0, math.pi, 0) -- facing the garden
-			local piece = Instance.new("Model")
-			piece.Name = item.name
-			if value == "broken" then
+	for _, piece in data.yard do
+		local item = Decor.ByName[piece.name]
+		if item and BUILD[piece.name] and piece.cell >= 1 and piece.cell <= CELLS then
+			local column = (piece.cell - 1) % Y.Columns
+			local row = (piece.cell - 1) // Y.Columns
+			local spot = frame * CFrame.new((column - (Y.Columns - 1) / 2) * Y.Cell, -base.Size.Y + 0.3, (row - (Y.Rows - 1) / 2) * Y.Cell)
+			local at = spot * CFrame.new(0, -0.5, 0)
+			local built = Instance.new("Model")
+			built.Name = piece.name
+			if piece.broken then
 				at = at * CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.rad(78)) -- knocked flat
 			end
-			local ok, err = pcall(BUILD[item.name], builder(piece, at))
+			local ok, err = pcall(BUILD[piece.name], builder(built, at))
 			if not ok then
-				warn("[DecorService] could not build", item.name, err)
+				warn("[DecorService] could not build", piece.name, err)
 			end
-			if value == "broken" then
-				for _, p in piece:GetDescendants() do
+			if piece.broken then
+				for _, p in built:GetDescendants() do
 					if p:IsA("BasePart") then
 						p.CanCollide = false
 						p.Color = p.Color:Lerp(Color3.fromRGB(90, 80, 70), 0.45)
@@ -202,99 +280,143 @@ function DecorService.refresh(player)
 					end
 				end
 				-- Free fix, right at the piece. Only the owner can use it.
-				local spot = Instance.new("Part")
-				spot.Name = "FixSpot"
-				spot.Anchored = true
-				spot.CanCollide = false
-				spot.CanQuery = false
-				spot.Transparency = 1
-				spot.Size = Vector3.new(1, 1, 1)
-				spot.Position = Vector3.new(x, ground + 2, z)
+				local fixSpot = Instance.new("Part")
+				fixSpot.Name = "FixSpot"
+				fixSpot.Anchored = true
+				fixSpot.CanCollide = false
+				fixSpot.CanQuery = false
+				fixSpot.Transparency = 1
+				fixSpot.Size = Vector3.new(1, 1, 1)
+				fixSpot.Position = spot.Position + Vector3.new(0, 2, 0)
 				local prompt = Instance.new("ProximityPrompt")
 				prompt.ActionText = "Fix"
-				prompt.ObjectText = "Broken " .. item.name
+				prompt.ObjectText = "Broken " .. piece.name
 				prompt.HoldDuration = 0
-				prompt.MaxActivationDistance = 10
+				prompt.MaxActivationDistance = 8
 				prompt.RequiresLineOfSight = false
-				prompt.Parent = spot
+				prompt.Parent = fixSpot
 				prompt.Triggered:Connect(function(who)
 					if who ~= player then
 						notify(who, "Only the owner can fix this.")
 						return
 					end
-					local now = DataService.get(player)
-					if now and now.decor and now.decor[item.name] == "broken" then
-						now.decor[item.name] = true
-						notify(player, ("%s fixed!"):format(item.name), Color3.fromRGB(120, 255, 120))
+					if piece.broken then
+						piece.broken = false
+						notify(player, ("%s fixed!"):format(piece.name), Color3.fromRGB(120, 255, 120))
 						DecorService.refresh(player)
 						onChanged(player)
 					end
 				end)
-				spot.Parent = piece
+				fixSpot.Parent = built
 			else
-				standing[player][item.name] = Vector3.new(x, ground, z)
+				standing[player][piece] = spot.Position
 			end
-			piece.Parent = model
+			built.Parent = model
 		end
 	end
 	model.Parent = plot.model
 	yards[player] = model
 end
 
--- The store's button: buys the piece, or shows it / puts it away if owned.
-function DecorService.buy(player, name)
+-- The store's buttons. `action` is "buy" (place one more: from storage if
+-- there is one, otherwise bought with Coins), "store" (put one away) or
+-- "fixall" (fix every broken piece for a few Coins each).
+function DecorService.buy(player, name, action)
 	local data = DataService.get(player)
-	local item = typeof(name) == "string" and Decor.ByName[name] or nil
-	if not data or not item then
+	if not data then
 		return
 	end
 	ensure(data)
-	if data.decor[name] == nil then
+	if action == "fixall" then
+		local broken = 0
+		for _, piece in data.yard do
+			if piece.broken then
+				broken += 1
+			end
+		end
+		local cost = broken * Decor.RemoteFixCost
+		if broken == 0 then
+			return
+		end
+		if data.coins < cost then
+			notify(player, "Not enough Coins. Fixing at your backyard is free: walk up to a piece and tap Fix.", Color3.fromRGB(255, 200, 120))
+			return
+		end
+		data.coins -= cost
+		for _, piece in data.yard do
+			piece.broken = false
+		end
+		notify(player, "Everything in your backyard is fixed!", Color3.fromRGB(120, 255, 120))
+		DecorService.refresh(player)
+		onChanged(player)
+		return
+	end
+	local item = typeof(name) == "string" and Decor.ByName[name] or nil
+	if not item then
+		return
+	end
+	if action == "store" then
+		for i = #data.yard, 1, -1 do
+			if data.yard[i].name == name then
+				table.remove(data.yard, i)
+				data.decorStored[name] = (data.decorStored[name] or 0) + 1
+				DecorService.refresh(player)
+				onChanged(player)
+				return
+			end
+		end
+		return
+	end
+	local cell = freeCell(data)
+	if not cell then
+		notify(player, "Your backyard is full! Put something into storage first.", Color3.fromRGB(255, 200, 120))
+		return
+	end
+	if (data.decorStored[name] or 0) > 0 then
+		data.decorStored[name] -= 1
+	else
 		if data.coins < item.cost then
 			notify(player, ("The %s costs %d Coins."):format(name, item.cost), Color3.fromRGB(255, 120, 120))
 			return
 		end
 		data.coins -= item.cost
-		data.decor[name] = true
-		notify(player, ("%s delivered! It is behind your garden."):format(name), Color3.fromRGB(120, 255, 200), true)
-	elseif data.decor[name] == "broken" then
-		-- Fixing from the store costs a few Coins; at the piece it is free.
-		if data.coins < Decor.RemoteFixCost then
-			notify(player, "Not enough Coins. Fixing it at your garden is free: walk up to it and tap Fix.", Color3.fromRGB(255, 200, 120))
-			return
-		end
-		data.coins -= Decor.RemoteFixCost
-		data.decor[name] = true
-		notify(player, ("%s fixed!"):format(name), Color3.fromRGB(120, 255, 120))
-	else
-		data.decor[name] = not data.decor[name]
+		notify(player, ("%s delivered to your backyard!"):format(name), Color3.fromRGB(120, 255, 200), true)
 	end
+	table.insert(data.yard, { name = name, cell = cell, broken = false })
 	DecorService.refresh(player)
 	onChanged(player)
 end
 
 function DecorService.view(player)
 	local data = DataService.get(player)
+	local view = { placed = {}, stored = {}, broken = 0, free = CELLS, cells = CELLS }
 	if not data then
-		return {}
+		return view
 	end
 	ensure(data)
-	return data.decor
+	for _, piece in data.yard do
+		view.placed[piece.name] = (view.placed[piece.name] or 0) + 1
+		view.free -= 1
+		if piece.broken then
+			view.broken += 1
+		end
+	end
+	view.stored = data.decorStored
+	return view
 end
 
 -- Attackers smash any piece they get close to.
 local function smashTick()
 	for player, pieces in standing do
 		if next(pieces) then
-			local data = DataService.get(player)
 			local attackers = BugService.bugPositions(player)
 			local smashed = nil
-			if data and data.decor and #attackers > 0 then
-				for name, position in pieces do
+			if #attackers > 0 then
+				for piece, position in pieces do
 					for _, at in attackers do
 						if (at - position).Magnitude <= Decor.SmashRange then
-							data.decor[name] = "broken"
-							smashed = name
+							piece.broken = true
+							smashed = piece.name
 							-- Crash!
 							local boom = Instance.new("Explosion")
 							boom.BlastPressure = 0

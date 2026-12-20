@@ -571,35 +571,46 @@ Remotes:WaitForChild("OpenBoutique").OnClientEvent:Connect(function()
 	boostWindow.Visible = true
 end)
 shopList = decorList
-local decorRows = {} -- [name] = { button, item }
+local decorRows = {} -- [name] = { buy, store, title, item }
+local decorTop = shopRow(50, Color3.fromRGB(30, 80, 80), Color3.fromRGB(120, 255, 220))
+local decorSpace = text({ Size = UDim2.new(1, -150, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "Backyard", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = decorTop })
+local decorFix = button({ Size = UDim2.fromOffset(124, 38), Position = UDim2.new(1, -134, 0, 6), BackgroundColor3 = Color3.fromRGB(235, 110, 60), Text = "FIX ALL", Visible = false, ZIndex = 6, Parent = decorTop }, function()
+	Remotes:WaitForChild("DecorBuy"):FireServer("", "fixall")
+end)
 for _, item in DecorData.List do
 	local row = shopRow(50, Color3.fromRGB(35, 95, 95), item.color)
 	make("Frame", { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = item.color, ZIndex = 6, Parent = row }, { corner(8) })
-	text({ Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(48, 4), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-	text({ Size = UDim2.new(1, -200, 0, 16), Position = UDim2.fromOffset(48, 29), Text = item.seat and "You can sit on it" or "Looks only", TextColor3 = Color3.fromRGB(200, 240, 235), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-	local buy = button({ Size = UDim2.fromOffset(124, 38), Position = UDim2.new(1, -134, 0, 6), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "", ZIndex = 6, Parent = row }, function()
-		Remotes:WaitForChild("DecorBuy"):FireServer(item.name)
+	local title = text({ Size = UDim2.new(1, -230, 0, 24), Position = UDim2.fromOffset(48, 4), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(48, 29), Text = item.seat and "You can sit on it" or "Looks only", TextColor3 = Color3.fromRGB(200, 240, 235), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	local buy = button({ Size = UDim2.fromOffset(110, 38), Position = UDim2.new(1, -120, 0, 6), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "", ZIndex = 6, Parent = row }, function()
+		Remotes:WaitForChild("DecorBuy"):FireServer(item.name, "buy")
 	end)
-	decorRows[item.name] = { button = buy, item = item }
+	-- Puts one of these into storage (it can be placed again for free).
+	local store = button({ Size = UDim2.fromOffset(44, 38), Position = UDim2.new(1, -170, 0, 6), BackgroundColor3 = Color3.fromRGB(110, 110, 120), Text = "📦", Visible = false, ZIndex = 6, Parent = row }, function()
+		Remotes:WaitForChild("DecorBuy"):FireServer(item.name, "store")
+	end)
+	decorRows[item.name] = { buy = buy, store = store, title = title, item = item }
 end
 shopList = mainShopList
 local function renderDecor()
-	local owned = state and state.decor
-	if not owned then
+	local view = state and state.decor
+	if not view or not view.placed then
 		return
 	end
+	decorSpace.Text = ("🏡 Backyard: %d of %d spots used"):format(view.cells - view.free, view.cells)
+	decorFix.Visible = view.broken > 0
+	decorFix.Text = ("FIX %d 🪙 %s"):format(view.broken, coinsText(view.broken * DecorData.RemoteFixCost))
 	for name, row in decorRows do
-		local value = owned[name]
-		local b = row.button
-		if value == nil then
-			b.Text = "🪙 " .. coinsText(row.item.cost)
-			b.BackgroundColor3 = (state.coins or 0) >= row.item.cost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
-		elseif value == "broken" then
-			b.Text = "FIX 🪙 " .. coinsText(DecorData.RemoteFixCost)
-			b.BackgroundColor3 = Color3.fromRGB(235, 110, 60)
+		local placed = view.placed[name] or 0
+		local stored = view.stored[name] or 0
+		row.title.Text = placed > 0 and ("%s  x%d"):format(name, placed) or name
+		row.store.Visible = placed > 0
+		if stored > 0 then
+			row.buy.Text = ("PLACE (%d)"):format(stored)
+			row.buy.BackgroundColor3 = Color3.fromRGB(80, 190, 80)
 		else
-			b.Text = value and "ON (tap: hide)" or "SHOW"
-			b.BackgroundColor3 = value and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+			row.buy.Text = "🪙 " .. coinsText(row.item.cost)
+			row.buy.BackgroundColor3 = (state.coins or 0) >= row.item.cost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 		end
 	end
 end

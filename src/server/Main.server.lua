@@ -440,11 +440,11 @@ end)
 world.decorPrompt.Triggered:Connect(function(player)
 	OpenDecor:FireClient(player)
 end)
-DecorBuy.OnServerEvent:Connect(function(player, name)
+DecorBuy.OnServerEvent:Connect(function(player, name, action)
 	if tooFast(player, "DecorBuy") then
 		return
 	end
-	DecorService.buy(player, name)
+	DecorService.buy(player, name, action)
 end)
 world.defensePrompt.Triggered:Connect(function(player)
 	OpenDefense:FireClient(player)
