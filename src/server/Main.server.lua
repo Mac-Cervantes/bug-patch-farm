@@ -26,6 +26,7 @@ local SeasonService = require(Services.SeasonService)
 local BlasterService = require(Services.BlasterService)
 local GnomeService = require(Services.GnomeService)
 local HolidayService = require(Services.HolidayService)
+local DecorService = require(Services.DecorService)
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
@@ -48,6 +49,9 @@ local GoHome = remote("RemoteEvent", "GoHome") -- client -> server
 local BuySeed = remote("RemoteFunction", "BuySeed") -- client -> server
 local OpenPetShop = remote("RemoteEvent", "OpenPetShop") -- server -> client
 local OpenGym = remote("RemoteEvent", "OpenGym") -- server -> client
+local OpenShop = remote("RemoteEvent", "OpenShop") -- server -> client: the Boutique opens the Shop window
+local OpenDecor = remote("RemoteEvent", "OpenDecor") -- server -> client: Designer Dash's store
+local DecorBuy = remote("RemoteEvent", "DecorBuy") -- client -> server: piece name (buy, fix, show or put away)
 local OpenDefense = remote("RemoteEvent", "OpenDefense") -- server -> client: Agent Thorn's store
 local DefenseBuy = remote("RemoteEvent", "DefenseBuy") -- client -> server: "fence" or "robot"
 local TrainPet = remote("RemoteFunction", "TrainPet") -- client -> server: pet id
@@ -142,6 +146,7 @@ local function snapshot(player)
 		gnomes = GnomeService.view(player),
 		holiday = HolidayService.view(),
 		fence = FenceService.view(player),
+		decor = DecorService.view(player),
 		guide = GuideService.get(player),
 		now = os.time(), -- lets the client correct for a wrong phone clock
 		swarmWeekend = GameConfig.isSwarmWeekend(os.time()),
@@ -225,6 +230,7 @@ StoreService.fence = FenceService
 JarService.start(deps, PlotService)
 GnomeService.start(deps, PlotService, BugService)
 HolidayService.start(deps, PetService)
+DecorService.start(deps, PlotService, BugService)
 BugService.holidayTheme = function()
 	local holiday = HolidayService.current()
 	return holiday and holiday.theme and Bugs.HolidayThemes[holiday.theme] or nil
@@ -382,6 +388,18 @@ world.petPrompt.Triggered:Connect(function(player)
 	OpenPetShop:FireClient(player)
 end)
 
+world.boutiquePrompt.Triggered:Connect(function(player)
+	OpenShop:FireClient(player)
+end)
+world.decorPrompt.Triggered:Connect(function(player)
+	OpenDecor:FireClient(player)
+end)
+DecorBuy.OnServerEvent:Connect(function(player, name)
+	if tooFast(player, "DecorBuy") then
+		return
+	end
+	DecorService.buy(player, name)
+end)
 world.defensePrompt.Triggered:Connect(function(player)
 	OpenDefense:FireClient(player)
 end)
@@ -511,6 +529,7 @@ local function onPlayerAdded(player)
 	BlasterService.addPlayer(player)
 	GnomeService.refresh(player)
 	HolidayService.addPlayer(player)
+	DecorService.refresh(player)
 	JarService.addPlayer(player)
 	CosmeticsService.applySkin(player)
 	PetService.refreshFollowers(player) -- now that outfits can be read
@@ -550,6 +569,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	GnomeService.removePlayer(player)
+	DecorService.removePlayer(player)
 	BlasterService.removePlayer(player)
 	CosmeticsService.removePlayer(player) -- before the garden is released, to put its plain look back
 	PlotService.release(player)

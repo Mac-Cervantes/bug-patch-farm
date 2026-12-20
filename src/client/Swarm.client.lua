@@ -533,7 +533,73 @@ shopList = mainShopList
 shopHeader("DEFENSE")
 do
 	local row = shopRow(44, Color3.fromRGB(35, 45, 70), Color3.fromRGB(235, 195, 70))
-	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "★ Blasters, gnomes, fences, robots: see Agent Thorn by the plaza", TextColor3 = Color3.fromRGB(240, 225, 170), ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "★ Blasters, gnomes, fences, robots: see Agent Thorn upstairs in the mall", TextColor3 = Color3.fromRGB(240, 225, 170), ZIndex = 6, Parent = row })
+end
+
+-- Designer Dash's store (Garden Decor): furniture for behind your garden.
+local DecorData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Decor"))
+local decorWindow = make("Frame", {
+	Size = UDim2.fromOffset(440, 470),
+	Position = UDim2.new(0.5, -220, 0.5, -235),
+	BackgroundColor3 = Color3.fromRGB(25, 70, 70),
+	Visible = false,
+	ZIndex = 6,
+	Parent = gui,
+}, { corner(18), make("UIStroke", { Thickness = 3, Color = Color3.fromRGB(120, 255, 220) }) })
+window(decorWindow, Color3.fromRGB(40, 130, 125))
+text({ Size = UDim2.new(1, -70, 0, 40), Position = UDim2.fromOffset(16, 8), Text = "🪑 Garden Decor", TextColor3 = Color3.fromRGB(170, 255, 235), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = decorWindow })
+button({ Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -48, 0, 8), BackgroundColor3 = Color3.fromRGB(200, 60, 60), Text = "X", ZIndex = 6, Parent = decorWindow }, function()
+	decorWindow.Visible = false
+end)
+local decorList = make("ScrollingFrame", {
+	Size = UDim2.new(1, -16, 1, -64),
+	Position = UDim2.fromOffset(8, 56),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	ScrollBarThickness = 6,
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	CanvasSize = UDim2.new(),
+	ZIndex = 6,
+	Parent = decorWindow,
+}, { make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+Remotes:WaitForChild("OpenDecor").OnClientEvent:Connect(function()
+	decorWindow.Visible = true
+end)
+Remotes:WaitForChild("OpenShop").OnClientEvent:Connect(function()
+	boostWindow.Visible = true
+end)
+shopList = decorList
+local decorRows = {} -- [name] = { button, item }
+for _, item in DecorData.List do
+	local row = shopRow(50, Color3.fromRGB(35, 95, 95), item.color)
+	make("Frame", { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = item.color, ZIndex = 6, Parent = row }, { corner(8) })
+	text({ Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(48, 4), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -200, 0, 16), Position = UDim2.fromOffset(48, 29), Text = item.seat and "You can sit on it" or "Looks only", TextColor3 = Color3.fromRGB(200, 240, 235), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	local buy = button({ Size = UDim2.fromOffset(124, 38), Position = UDim2.new(1, -134, 0, 6), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "", ZIndex = 6, Parent = row }, function()
+		Remotes:WaitForChild("DecorBuy"):FireServer(item.name)
+	end)
+	decorRows[item.name] = { button = buy, item = item }
+end
+shopList = mainShopList
+local function renderDecor()
+	local owned = state and state.decor
+	if not owned then
+		return
+	end
+	for name, row in decorRows do
+		local value = owned[name]
+		local b = row.button
+		if value == nil then
+			b.Text = "🪙 " .. coinsText(row.item.cost)
+			b.BackgroundColor3 = (state.coins or 0) >= row.item.cost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
+		elseif value == "broken" then
+			b.Text = "FIX 🪙 " .. coinsText(DecorData.RemoteFixCost)
+			b.BackgroundColor3 = Color3.fromRGB(235, 110, 60)
+		else
+			b.Text = value and "ON (tap: hide)" or "SHOW"
+			b.BackgroundColor3 = value and Color3.fromRGB(60, 140, 230) or Color3.fromRGB(80, 190, 80)
+		end
+	end
 end
 
 -- Packs
@@ -701,6 +767,7 @@ task.spawn(function()
 		renderBlaster()
 		renderGnomes()
 		renderFence()
+		renderDecor()
 		local cosmetics = store and store.cosmetics
 		for name, row in skinRows do
 			local owned = cosmetics ~= nil and cosmetics.skins ~= nil and cosmetics.skins[name] == true

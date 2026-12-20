@@ -1,0 +1,305 @@
+-- Turns the plaza into a small two-floor mall. The ground-floor stalls stay
+-- where they were; this adds the upper floor above them, two wide ramps at
+-- the front corners, a glass balcony rail, and glass window displays that
+-- show each shop's items one at a time on a slowly turning pedestal.
+-- The displays are for looking only: buying still happens at each vendor.
+--
+-- Layout (the shops face +Z, toward the spawn):
+--   upper floor  y = 18, x -64..64, z -16..8   Pet Gym, Garden Decor, Garden Defense
+--   ramps        x 52..64 on both sides, from z = 42 on the ground up to z = 8
+--   ground       Seed Shop, Rancher Roy, Boutique, Market under the balcony
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Abilities = require(Shared.Abilities)
+local Bugs = require(Shared.Bugs)
+local Cosmetics = require(Shared.Cosmetics)
+local Decor = require(Shared.Decor)
+local Gnomes = require(Shared.Gnomes)
+local Mutations = require(Shared.Mutations)
+local Pets = require(Shared.Pets)
+local Products = require(Shared.Products)
+local Seeds = require(Shared.Seeds)
+
+local Mall = {}
+
+Mall.FloorY = 18 -- top of the upper floor
+Mall.Gym = Vector3.new(-36, 18, -8)
+Mall.Decor = Vector3.new(0, 18, -9)
+Mall.Defense = Vector3.new(36, 18, -7)
+Mall.Boutique = Vector3.new(13, 0, 0) -- ground floor, where the Pet Gym used to be
+
+local rgb = Color3.fromRGB
+local CREAM = rgb(238, 232, 220)
+local TRIM = rgb(60, 70, 95)
+local GLASS = rgb(190, 225, 245)
+local GOLD = rgb(255, 205, 70)
+
+local folder
+local displays = {} -- { item = Part, mesh = SpecialMesh, name = TextLabel, price = TextLabel, items = {}, index = n }
+
+local function part(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		p[k] = v
+	end
+	p.Parent = folder
+	return p
+end
+
+local function coins(n)
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return "🪙 " .. (out:gsub("^,", ""))
+end
+
+local function show(display)
+	local entry = display.items[display.index]
+	display.item.Color = entry.color
+	display.item.Material = entry.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	if entry.shape == "box" then
+		display.mesh.MeshType = Enum.MeshType.Brick
+		display.mesh.Scale = Vector3.new(0.9, 0.9, 0.9)
+	elseif entry.shape == "egg" then
+		display.mesh.MeshType = Enum.MeshType.Sphere
+		display.mesh.Scale = Vector3.new(0.85, 1.15, 0.85)
+	else
+		display.mesh.MeshType = Enum.MeshType.Sphere
+		display.mesh.Scale = Vector3.new(1, 1, 1)
+	end
+	display.name.Text = entry.name
+	display.price.Text = entry.price
+end
+
+-- A glass case with one item turning inside it. `position` is on the floor.
+-- `columnTo` (optional) continues the case up as a pillar to that height.
+local function window(position, items, columnTo)
+	if #items == 0 then
+		return
+	end
+	part({ Name = "DisplayBase", Size = Vector3.new(5, 1.5, 5), Position = position + Vector3.new(0, 0.75, 0), Color = TRIM, Material = Enum.Material.Metal })
+	part({ Name = "Pedestal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 2.2, 2.2), CFrame = CFrame.new(position + Vector3.new(0, 1.9, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(250, 250, 250), CanCollide = false })
+	local glass = part({ Name = "DisplayGlass", Size = Vector3.new(4.6, 5.5, 4.6), Position = position + Vector3.new(0, 4.25, 0), Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.75, CastShadow = false })
+	part({ Name = "DisplayTop", Size = Vector3.new(5, 0.5, 5), Position = position + Vector3.new(0, 7.25, 0), Color = TRIM, Material = Enum.Material.Metal })
+	if columnTo and columnTo > position.Y + 7.5 then
+		local height = columnTo - (position.Y + 7.5)
+		part({ Name = "Pillar", Size = Vector3.new(2.4, height, 2.4), Position = position + Vector3.new(0, 7.5 + height / 2, 0), Color = CREAM, Material = Enum.Material.Concrete })
+	end
+	local spot = Instance.new("PointLight")
+	spot.Range = 9
+	spot.Brightness = 1.2
+	spot.Parent = glass
+
+	local item = part({ Name = "DisplayItem", Size = Vector3.new(1.9, 1.9, 1.9), Position = position + Vector3.new(0, 3.9, 0), CanCollide = false, CanQuery = false, CastShadow = false })
+	local mesh = Instance.new("SpecialMesh")
+	mesh.Parent = item
+	CollectionService:AddTag(item, "WindowSpin") -- the client turns it (see Mall.client.lua)
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(8, 2.4)
+	gui.StudsOffset = Vector3.new(0, 4.6, 0)
+	gui.MaxDistance = 60
+	local function line(y, height, color)
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, height)
+		t.Position = UDim2.fromScale(0, y)
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true
+		t.TextColor3 = color
+		t.TextStrokeTransparency = 0.2
+		t.Parent = gui
+		return t
+	end
+	local display = { item = item, mesh = mesh, name = line(0, 0.55, Color3.new(1, 1, 1)), price = line(0.55, 0.45, GOLD), items = items, index = 1 }
+	gui.Parent = glass
+	show(display)
+	table.insert(displays, display)
+end
+
+local function sign(text, size, position, canvas)
+	local board = part({ Name = "MallSign", Size = size, Position = position, Color = TRIM, Material = Enum.Material.Metal, CanCollide = false })
+	for _, face in { Enum.NormalId.Back, Enum.NormalId.Front } do
+		local surface = Instance.new("SurfaceGui")
+		surface.Face = face
+		surface.CanvasSize = canvas
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = GOLD
+		label.Text = text
+		label.Parent = surface
+		surface.Parent = board
+	end
+end
+
+-- What each window shows -----------------------------------------------------
+local function seedItems()
+	local list = {}
+	for _, name in Seeds.Order do
+		local info = Seeds.ByName[name]
+		table.insert(list, { name = name .. " seed", price = coins(info.cost), color = info.color, shape = "ball" })
+	end
+	return list
+end
+
+local function eggItems()
+	local list = {}
+	for _, egg in Pets.Eggs do
+		if egg.currency == "Coins" then
+			table.insert(list, { name = egg.name, price = coins(egg.cost), color = egg.color, shape = "egg" })
+		end
+	end
+	return list
+end
+
+local function marketItems()
+	local list = {}
+	for _, m in Mutations.List do
+		table.insert(list, { name = m.name .. " crops", price = ("sell for x%d"):format(m.multiplier), color = m.color, shape = "ball", neon = true })
+	end
+	return list
+end
+
+local function packItems()
+	local list = {}
+	local colors = { rgb(255, 90, 120), rgb(90, 170, 255), rgb(255, 200, 60), rgb(150, 110, 255), rgb(90, 220, 140) }
+	for i, pack in Products.Packs do
+		local product = Products[pack.key]
+		if product and product.id ~= 0 then
+			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = colors[i % #colors + 1], shape = "box" })
+		end
+	end
+	return list
+end
+
+local function skinItems()
+	local list = {}
+	for _, name in Cosmetics.SkinOrder do
+		local skin = Cosmetics.Skins[name]
+		local product = skin.product and Products[skin.product]
+		if product and product.id ~= 0 and not skin.holiday then
+			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = skin.lawn, shape = "box" })
+		end
+	end
+	return list
+end
+
+local function gymItems()
+	local list = {}
+	local colors = { speed = rgb(90, 200, 255), grow = rgb(110, 220, 110), luck = rgb(255, 215, 60), sell = rgb(255, 160, 60) }
+	for _, ability in Abilities.List do
+		table.insert(list, { name = ability.name, price = ability.text, color = colors[ability.kind] or rgb(220, 220, 220), shape = "ball", neon = ability.tier >= 3 })
+	end
+	return list
+end
+
+local function defenseItems()
+	local list = {}
+	for _, blaster in Bugs.Blasters do
+		table.insert(list, { name = blaster.name, price = blaster.cost > 0 and coins(blaster.cost) or "Free", color = blaster.color, shape = "box" })
+	end
+	table.insert(list, { name = Bugs.Confetti.name, price = coins(Bugs.Confetti.cost), color = rgb(255, 70, 90), shape = "box" })
+	for _, fence in Bugs.Fences do
+		if fence.cost > 0 then
+			table.insert(list, { name = fence.name .. " Fence", price = coins(fence.cost), color = fence.color, shape = "box" })
+		end
+	end
+	for _, gnome in Gnomes.List do
+		table.insert(list, { name = gnome.name, price = "in Gnome Crates", color = gnome.hat, shape = "egg" })
+	end
+	return list
+end
+
+local function decorItems()
+	local list = {}
+	for _, item in Decor.List do
+		table.insert(list, { name = item.name, price = coins(item.cost), color = item.color, shape = "box" })
+	end
+	return list
+end
+
+-- Building -------------------------------------------------------------------
+function Mall.build()
+	folder = Instance.new("Folder")
+	folder.Name = "Mall"
+	folder.Parent = workspace
+	local top = Mall.FloorY
+
+	-- Upper floor and the wall behind both floors.
+	part({ Name = "UpperFloor", Size = Vector3.new(128, 1.5, 24), Position = Vector3.new(0, top - 0.75, -4), Color = CREAM, Material = Enum.Material.Concrete })
+	part({ Name = "FloorTrim", Size = Vector3.new(128, 1.7, 0.4), Position = Vector3.new(0, top - 0.75, 8.2), Color = TRIM, Material = Enum.Material.Metal, CanCollide = false })
+	part({ Name = "BackWall", Size = Vector3.new(128, 34, 1), Position = Vector3.new(0, 17, -16.5), Color = CREAM, Material = Enum.Material.Concrete })
+	-- Glass rails: along the balcony (open at the two ramps) and at both ends.
+	part({ Name = "BalconyRail", Size = Vector3.new(104, 3.5, 0.4), Position = Vector3.new(0, top + 1.75, 7.8), Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.6, CastShadow = false })
+	for _, side in { -1, 1 } do
+		part({ Name = "EndRail", Size = Vector3.new(0.4, 3.5, 24), Position = Vector3.new(side * 63.8, top + 1.75, -4), Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.6, CastShadow = false })
+		-- Corner pillars under the ends of the floor.
+		part({ Name = "Pillar", Size = Vector3.new(2.4, top - 1.5, 2.4), Position = Vector3.new(side * 62.5, (top - 1.5) / 2, -14), Color = CREAM, Material = Enum.Material.Concrete })
+	end
+	-- Lights under the balcony so the ground-floor shops are not in the dark.
+	for _, x in { -44, -15, 15, 44 } do
+		local strip = part({ Name = "CeilingLight", Size = Vector3.new(10, 0.3, 1), Position = Vector3.new(x, top - 1.7, 5), Color = rgb(255, 245, 215), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false })
+		local light = Instance.new("PointLight")
+		light.Range = 34
+		light.Brightness = 1.3
+		light.Color = rgb(255, 240, 210)
+		light.Parent = strip
+	end
+
+	-- Ramps at the two front corners, styled like escalators.
+	local rise, run = top, 34
+	local length = math.sqrt(rise * rise + run * run)
+	local angle = math.atan2(rise, run)
+	for _, side in { -1, 1 } do
+		local centre = Vector3.new(side * 58, rise / 2 - 0.5 * math.cos(angle), 8 + run / 2 - 0.5 * math.sin(angle))
+		local slope = CFrame.new(centre) * CFrame.Angles(angle, 0, 0)
+		part({ Name = "Ramp", Size = Vector3.new(12, 1, length), CFrame = slope, Color = rgb(70, 75, 85), Material = Enum.Material.DiamondPlate })
+		for _, edge in { -1, 1 } do
+			part({ Name = "RampRail", Size = Vector3.new(0.4, 3.2, length), CFrame = slope * CFrame.new(edge * 5.8, 2.1, 0), Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.6, CastShadow = false })
+			part({ Name = "RampStripe", Size = Vector3.new(0.5, 0.1, length), CFrame = slope * CFrame.new(edge * 5.2, 0.55, 0), Color = GOLD, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false })
+		end
+		-- An arch over the foot of each ramp says what is upstairs.
+		for _, edge in { -1, 1 } do
+			part({ Name = "ArchPost", Size = Vector3.new(0.8, 11, 0.8), Position = Vector3.new(side * 58 + edge * 6.4, 5.5, 43), Color = TRIM, Material = Enum.Material.Metal })
+		end
+		sign("⬆ UPSTAIRS: Pet Gym • Decor • Defense", Vector3.new(13.6, 2.6, 0.5), Vector3.new(side * 58, 12, 43), Vector2.new(680, 130))
+	end
+
+	sign("★ SWARM MALL ★", Vector3.new(44, 6, 0.6), Vector3.new(0, 38, -16), Vector2.new(880, 120))
+
+	-- Window displays. Downstairs they stand between the shops and hold up
+	-- the balcony; upstairs they stand between the three stores.
+	local under = top - 1.5
+	window(Vector3.new(-50, 0, 5), seedItems(), under)
+	window(Vector3.new(-25.5, 0, 5), eggItems(), under)
+	window(Vector3.new(0, 0, 5), packItems(), under)
+	window(Vector3.new(25.5, 0, 5), marketItems(), under)
+	window(Vector3.new(50, 0, 5), skinItems(), under)
+	window(Vector3.new(-21, top, -4), gymItems())
+	window(Vector3.new(-13, top, -4), decorItems())
+	window(Vector3.new(19, top, -4), defenseItems())
+
+	-- One item at a time: every few seconds each window moves to its next.
+	task.spawn(function()
+		while true do
+			task.wait(3.5)
+			for _, display in displays do
+				display.index = display.index % #display.items + 1
+				local ok, err = pcall(show, display)
+				if not ok then
+					warn("[Mall] display failed:", err)
+				end
+			end
+		end
+	end)
+end
+
+return Mall

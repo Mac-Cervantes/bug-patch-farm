@@ -174,7 +174,7 @@ function WinterService.start()
 	lightString(Vector3.new(-46.5, 9.6, 6), Vector3.new(-29.5, 9.6, 6), 12, 1)
 	lightString(Vector3.new(29.5, 9.6, 6), Vector3.new(46.5, 9.6, 6), 12, 3)
 	lightString(Vector3.new(-18, 11.6, -3), Vector3.new(-8, 11.6, -3), 8, 2) -- Rancher Roy's sign
-	lightString(Vector3.new(6.5, 11.6, -4), Vector3.new(12.5, 11.6, -4), 6, 4) -- Pet Gym sign
+	lightString(Vector3.new(4.5, 9.6, 6), Vector3.new(21.5, 9.6, 6), 12, 4) -- Boutique
 
 	-- Twinkle: the colours march along the strings.
 	task.spawn(function()

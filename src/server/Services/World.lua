@@ -2,6 +2,8 @@
 -- Swap these parts for real models in Studio later; scripts only look up
 -- the names "SeedShop", "Market" and the Plots folder.
 
+local Mall = require(script.Parent.Mall)
+
 local World = {}
 
 local function part(props)
@@ -427,17 +429,29 @@ function World.build()
 	-- One rancher in the middle of the plaza sells every pet egg and capsule.
 	local petPrompt = rancher(Vector3.new(-13, 0, 0))
 	-- Next to him, the Pet Gym, where Coach Flex retrains a pet's Ability.
-	local gymPrompt = trainer(Vector3.new(13, 0, 0))
+	-- (The Pet Gym is upstairs in the mall now.)
+	local gymPrompt = trainer(Mall.Gym)
+	-- Where the gym was: the Boutique, for packs, skins and outfits.
+	local boutiquePrompt = stand("Boutique", Mall.Boutique, rgb(235, 90, 160), "Boutique", "Browse packs", "Stylist Starla",
+		{ rgb(255, 90, 120), rgb(90, 170, 255), rgb(255, 200, 60) })
+	-- Upstairs, in the middle: garden furniture and decor.
+	local decorPrompt = stand("DecorStore", Mall.Decor, rgb(60, 180, 170), "Garden Decor", "Browse decor", "Designer Dash",
+		{ rgb(255, 120, 170), rgb(110, 190, 255), rgb(215, 215, 220) })
 
-	-- Beside the plaza, the Department of Garden Defense: blasters, fences,
-	-- gnomes and robots.
-	local defensePrompt = defenseStore(Vector3.new(64, 0, 18))
+	-- Upstairs in the mall, the Department of Garden Defense: blasters,
+	-- fences, gnomes and robots.
+	local defensePrompt = defenseStore(Mall.Defense)
+	-- The mall itself: upper floor, ramps, balcony and window displays.
+	local ok, err = pcall(Mall.build)
+	if not ok then
+		warn("[World] Mall failed to build:", err)
+	end
 
 	local plots = Instance.new("Folder")
 	plots.Name = "Plots"
 	plots.Parent = workspace
 
-	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, defensePrompt = defensePrompt, plotsFolder = plots }
+	return { shopPrompt = shopPrompt, marketPrompt = marketPrompt, petPrompt = petPrompt, gymPrompt = gymPrompt, defensePrompt = defensePrompt, boutiquePrompt = boutiquePrompt, decorPrompt = decorPrompt, plotsFolder = plots }
 end
 
 return World

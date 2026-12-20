@@ -966,6 +966,20 @@ function BugService.blastMany(player, from, range, amount, max)
 	return hits
 end
 
+-- Where the attackers in `owner`'s garden are right now (for smashing decor).
+function BugService.bugPositions(owner)
+	local list = {}
+	local wave = waves[owner]
+	if wave and not wave.tutorial then
+		for _, bug in wave.bugs do
+			if not bug.info.flying then
+				table.insert(list, bug.part.Position)
+			end
+		end
+	end
+	return list
+end
+
 -- Garden gnomes: hurts the attacker in `owner`'s garden nearest to `from`.
 -- Returns where it was hit, or nil when that garden is not under attack.
 function BugService.gnomeStrike(owner, from, amount)
