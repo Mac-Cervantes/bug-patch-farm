@@ -825,7 +825,7 @@ end)
 -- Invite friends: Roblox's own invite window. A friend who joins is put on
 -- your team by the server.
 local SocialService = game:GetService("SocialService")
-button({
+local teamButton = button({
 	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 5
 	Position = UDim2.new(0, 10, 0.5, -128),
 	BackgroundColor3 = Color3.fromRGB(70, 160, 235),
@@ -843,6 +843,8 @@ button({
 		end
 	end)
 end)
+boostButton:SetAttribute("SideMenu", true)
+teamButton:SetAttribute("SideMenu", true)
 
 -- Time left on running boosts, on each row and on the Boosts button.
 task.spawn(function()

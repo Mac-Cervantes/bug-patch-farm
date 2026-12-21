@@ -46,8 +46,12 @@ local function nextStep(player, data)
 
 	if bag >= PlotService.backpackSize(player) then
 		return { text = "Your bag is full! Follow the arrow to the Market and tap Sell.", target = market }
+	elseif tiles.ripe and tiles.first then
+		return { text = "Wow, it's glowing! Tap Harvest!", target = tiles.ripe }
 	elseif tiles.ripe then
 		return { text = "A plant is ready! Follow the arrow and tap Harvest.", target = tiles.ripe }
+	elseif seeds > 0 and tiles.empty and data.stats.harvested == 0 and not data.tutorialDone then
+		return { text = "Tap Plant to grow your first Carrot!", target = tiles.empty }
 	elseif seeds > 0 and tiles.empty then
 		return { text = "Follow the arrow to the empty soil and tap Plant.", target = tiles.empty }
 	elseif bag > 0 and not tiles.growing then
@@ -60,6 +64,8 @@ local function nextStep(player, data)
 		return { text = "Out of seeds. Follow the arrow to the Seed Shop and buy more.", target = shop }
 	elseif bag > 0 then
 		return { text = "Follow the arrow to the Market and tap Sell to get Coins.", target = market }
+	elseif tiles.growing and tiles.first then
+		return { text = "Watch it grow! Ready in a few seconds..." }
 	elseif tiles.growing then
 		-- Nothing to tap yet, so no arrow: it only ever points at something you can use.
 		return { text = "Your plants are growing. Wait for the sparkles, then harvest!" }

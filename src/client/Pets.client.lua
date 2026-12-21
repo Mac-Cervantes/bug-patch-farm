@@ -190,7 +190,7 @@ local gui = make("ScreenGui", { Name = "PetsHud", ResetOnSpawn = false })
 
 -- Pets button (left side, under My Garden) ----------------------------------
 local petsWindow
-button({
+local petsButton = button({
 	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 2
 	Position = UDim2.new(0, 10, 0.5, -272),
 	BackgroundColor3 = Color3.fromRGB(175, 95, 225),
@@ -199,6 +199,7 @@ button({
 }, function()
 	petsWindow.Visible = not petsWindow.Visible
 end)
+petsButton:SetAttribute("SideMenu", true)
 
 -- Egg window ------------------------------------------------------------
 local eggWindow = make("Frame", {

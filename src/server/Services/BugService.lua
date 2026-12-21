@@ -166,6 +166,7 @@ local function finishTutorial(player, usedMeteor)
 	local data = DataService.get(player)
 	if data and not data.tutorialDone then
 		data.tutorialDone = true
+		player:SetAttribute("Opening", nil) -- the menus appear (Menus.client.lua)
 		data.coins += Bugs.TutorialReward
 	end
 	endWave(player, usedMeteor and ("Garden saved! +%d Coins. Now plant your Carrots and get growing."):format(Bugs.TutorialReward)
@@ -271,6 +272,11 @@ local function spawnBug(player, wave, kind)
 	local height = info.flying and 7 or 1.5
 	local size = info.size
 	local start = Vector3.new(math.cos(angle) * distance, height, math.sin(angle) * distance)
+	if wave.tutorial then
+		-- The opening attack starts close by, on the side a new player faces (-Z).
+		local side = math.rad(-90) + (rng:NextNumber() - 0.5) * math.rad(110)
+		start = Vector3.new(center.X + math.cos(side) * Bugs.TutorialDistance, height, center.Z + math.sin(side) * Bugs.TutorialDistance)
+	end
 	-- A proper little model for each theme (see AttackerModels); a plain ball if that fails.
 	local built, part, faceOffset, faceSize = pcall(AttackerModels.build, (wave.theme or Bugs.Themes[1]).name, kind, look, size)
 	if not built or typeof(part) ~= "Instance" then
@@ -384,7 +390,13 @@ function BugService.startTutorial(player)
 	if not data or data.tutorialDone then
 		return
 	end
-	task.wait(Bugs.TutorialDelay)
+	-- First let them plant and pick one crop. A player who only looks around
+	-- still gets the bugs after a while, so something always happens.
+	local joined = os.clock()
+	while player.Parent and data.stats.harvested == 0 and os.clock() - joined < Bugs.TutorialMaxWait do
+		task.wait(0.5)
+	end
+	task.wait(Bugs.TutorialAfterHarvest)
 	if not player.Parent or data.tutorialDone then
 		return
 	end
@@ -401,7 +413,7 @@ function BugService.startTutorial(player)
 		end
 	end
 	onChanged(player)
-	task.delay(6, function()
+	task.delay(4, function()
 		if waves[player] == wave then
 			notify(player, "You're being overrun! Use your FREE Meteor Shower!", Color3.fromRGB(255, 200, 60), true)
 		end
@@ -476,7 +488,7 @@ function BugService.useMeteor(player)
 	wave.casting = true
 	wave.spawning = false
 	data.meteors -= 1
-	if BugService.onMeteor then
+	if BugService.onMeteor and not wave.tutorial then
 		task.spawn(BugService.onMeteor, player) -- a stray one lands in the Wilds
 	end
 	local center = plotCenter(player)

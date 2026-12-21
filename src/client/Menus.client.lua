@@ -118,3 +118,44 @@ playerGui.ChildAdded:Connect(function(hud)
 	task.defer(watchHud, hud)
 end)
 refreshShade()
+
+-- The opening ---------------------------------------------------------------
+-- A brand new player sees only what they need: the left menu column and the
+-- weapon bar (anything marked with the "SideMenu" attribute) stay hidden until
+-- the first bug attack is beaten. The server owns the "Opening" attribute.
+do
+	local player = Players.LocalPlayer
+	local LONGEST = 150 -- seconds; the menus always come back by then
+	local hidden = {}
+	local expired = false
+
+	local function check(object)
+		if object:IsA("GuiObject") and object:GetAttribute("SideMenu") and object.Visible then
+			hidden[object] = true
+			object.Visible = false
+		end
+	end
+	local function refresh()
+		if player:GetAttribute("Opening") == true and not expired then
+			for _, object in playerGui:GetDescendants() do
+				check(object)
+			end
+		else
+			for object in hidden do
+				object.Visible = true
+			end
+			table.clear(hidden)
+		end
+	end
+	player:GetAttributeChangedSignal("Opening"):Connect(refresh)
+	playerGui.DescendantAdded:Connect(function(object)
+		if player:GetAttribute("Opening") == true and not expired then
+			check(object)
+		end
+	end)
+	task.delay(LONGEST, function()
+		expired = true
+		refresh()
+	end)
+	refresh()
+end

@@ -154,7 +154,7 @@ function WinterService.start()
 	local sky = part({ Name = "SnowSky", Size = Vector3.new(380, 1, 380), Position = Vector3.new(0, 70, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 	local flakes = Instance.new("ParticleEmitter")
 	flakes.EmissionDirection = Enum.NormalId.Bottom
-	flakes.Rate = 450
+	flakes.Rate = 250 -- was 450: kinder to phones
 	flakes.Lifetime = NumberRange.new(9, 11)
 	flakes.Speed = NumberRange.new(6, 9)
 	flakes.SpreadAngle = Vector2.new(8, 8)

@@ -167,7 +167,9 @@ Bugs.HelpRange = 60 -- studs from a garden's center for your pets to fight there
 Bugs.HelpReward = 100 -- Coins for each garden you helped defend
 
 -- First-time invasion (the opening). These bugs never eat anything.
-Bugs.TutorialDelay = 8 -- seconds after joining
+Bugs.TutorialAfterHarvest = 2.5 -- seconds between the first harvest and the bugs
+Bugs.TutorialMaxWait = 30 -- the bugs come this long after joining even with no harvest
+Bugs.TutorialDistance = 34 -- studs from the middle of the garden: close, so they arrive at once
 Bugs.TutorialSpawnEvery = 3
 Bugs.TutorialSpawnCount = 4
 Bugs.TutorialMaxBugs = 40

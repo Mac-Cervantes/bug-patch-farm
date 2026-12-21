@@ -6,6 +6,12 @@ local GameConfig = {
 	StartingSeeds = { Carrot = 6 },
 
 	PlotRadius = 100, -- studs from the middle of the map to each garden (was 75)
+	-- The first half minute (see PlotService and BugService). A brand new player
+	-- stands right at their soil, the first Carrot is ready in seconds and always
+	-- comes out with this mutation (about 100 Coins, enough for a second tile).
+	FirstCropSeconds = 5,
+	FirstCropMutation = "Shocked",
+
 	TilesPerPlot = 12, -- 3 columns x 4 rows
 	PlotCount = 6, -- max players per server
 	BackpackSize = 50, -- crops carried before you must sell

@@ -506,13 +506,13 @@ function Scenery.build(isWinter: boolean)
 		local function winterPine(at)
 			local scale = range(0.85, 1.35)
 			local trunkH = 4 * scale
-			pillar(trees, at - Vector3.new(0, 0.5, 0), trunkH + 1, 1.7 * scale, rgb(104, 72, 48), Enum.Material.Wood, { Name = "Trunk", CanCollide = true })
+			pillar(trees, at - Vector3.new(0, 0.5, 0), trunkH + 1, 1.7 * scale, rgb(104, 72, 48), Enum.Material.Wood, { Name = "Trunk", CanCollide = true, CastShadow = false })
 			local green = pineColors[rng:NextInteger(1, #pineColors)]
 			local tierH = 4.4 * scale
 			local widths = { 11 * scale, 8 * scale, 5 * scale }
 			local y = trunkH
 			for i, w in widths do
-				pillar(trees, at + Vector3.new(0, y, 0), tierH, w, shade(green, 0.05), Enum.Material.Grass, { Name = "PineTier" })
+				pillar(trees, at + Vector3.new(0, y, 0), tierH, w, shade(green, 0.05), Enum.Material.Grass, { Name = "PineTier", CastShadow = i == 1 }) -- the widest tier's shadow covers the rest
 				-- Snow sitting on the tier; the tier above hides its middle.
 				pillar(trees, at + Vector3.new(0, y + tierH - 0.15, 0), 0.55, w * 0.92, snow, Enum.Material.Snow, { Name = "PineSnow", CastShadow = false })
 				y += tierH * 0.8

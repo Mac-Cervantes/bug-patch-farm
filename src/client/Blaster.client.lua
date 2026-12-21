@@ -37,6 +37,7 @@ bar.AnchorPoint = Vector2.new(1, 0.5)
 bar.Position = UDim2.new(1, -12, 0.5, -30)
 bar.Size = UDim2.fromOffset(58, 260)
 bar.BackgroundTransparency = 1
+bar:SetAttribute("SideMenu", true)
 bar.Parent = gui
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 8)

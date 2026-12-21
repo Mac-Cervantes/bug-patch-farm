@@ -614,6 +614,7 @@ local function onPlayerAdded(player)
 	coins.Parent = leaderstats
 	leaderstats.Parent = player
 
+	player:SetAttribute("Opening", true) -- hides the extra menus until the save says otherwise
 	-- Before anything is loaded: with a friend on the server, the player picks
 	-- whose garden to start beside (a face button each). No tap means the
 	-- first friend.
@@ -653,6 +654,9 @@ local function onPlayerAdded(player)
 	if not player.Parent then
 		DataService.release(player)
 		return
+	end
+	if DataService.get(player).tutorialDone then
+		player:SetAttribute("Opening", nil)
 	end
 	ShopService.addPlayer(player)
 	PetService.addPlayer(player)

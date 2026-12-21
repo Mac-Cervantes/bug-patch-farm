@@ -223,6 +223,7 @@ local homeButton = make("TextButton", {
 	Parent = gui,
 }, { corner(10) })
 styleButton(homeButton)
+homeButton:SetAttribute("SideMenu", true)
 homeButton.Activated:Connect(function()
 	Remotes.GoHome:FireServer()
 end)

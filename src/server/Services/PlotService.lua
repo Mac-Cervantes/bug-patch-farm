@@ -137,6 +137,9 @@ local function updateVisual(entry, tileData, now)
 	local timer = plant.Root.Timer.Text
 	-- Mutations are rolled the moment the crop is ripe, so they show in the
 	-- garden: a coloured glow, and Giant crops swell to the size of a house.
+	if progress >= 1 and not tileData.mutations and tileData.first then
+		tileData.mutations = { GameConfig.FirstCropMutation }
+	end
 	if progress >= 1 and not tileData.mutations and entry.owner then
 		local luck = table.clone(PlotService.getBoosts(entry.owner).luck)
 		for name, mult in PlotService.weatherBoost() or {} do
@@ -266,6 +269,11 @@ function PlotService.ensureSeed(player, data)
 	return seedName
 end
 
+-- A brand new player who has not picked their first crop yet.
+local function isFirstCrop(data)
+	return data.stats.harvested == 0 and not data.tutorialDone
+end
+
 local function plant(player, data, entry)
 	local seedName = PlotService.ensureSeed(player, data)
 	if not seedName then
@@ -279,7 +287,11 @@ local function plant(player, data, entry)
 	-- Grow-speed boosts are locked in at planting time.
 	local growSpeed = PlotService.getBoosts(player).growSpeed
 	local growTime = math.max(1, math.floor(Seeds.get(seedName).growTime / (1 + growSpeed)))
-	data.tiles[tostring(entry.index)] = { seed = seedName, plantedAt = os.time(), growTime = growTime }
+	local first = isFirstCrop(data)
+	if first then
+		growTime = math.min(growTime, GameConfig.FirstCropSeconds)
+	end
+	data.tiles[tostring(entry.index)] = { seed = seedName, plantedAt = os.time(), growTime = growTime, first = first or nil }
 	updateVisual(entry, data.tiles[tostring(entry.index)], os.time())
 	track(player, "plant", 1)
 	onChanged(player)
@@ -741,9 +753,11 @@ function PlotService.guideTiles(player)
 			local left = tileData.plantedAt + (tileData.growTime or (info and info.growTime) or 0) - now
 			if left <= 0 then
 				result.ripe = result.ripe or entry.part.Position
+				result.first = tileData.first
 			elseif left < soonest then
 				soonest = left
 				result.growing = entry.part.Position
+				result.first = tileData.first
 			end
 		end
 	end
@@ -945,6 +959,12 @@ function PlotService.teleportHome(player)
 	local plot = plotOf[player]
 	local character = player.Character
 	if plot and character then
+		local data = DataService.get(player)
+		if data and isFirstCrop(data) then
+			-- Beside the first soil tile and facing it, close enough to tap Plant.
+			character:PivotTo(CFrame.new(plot.tiles[1].part.Position + Vector3.new(0, 4, 5.5)))
+			return
+		end
 		character:PivotTo(CFrame.new(plot.model.Base.Position + Vector3.new(0, 5, plot.model.Base.Size.Z / 2 + 4)))
 	end
 end

@@ -158,8 +158,9 @@ function DailyService.track(player, kind, amount)
 end
 
 function DailyService.addPlayer(player)
-	local _, d = ensure(player)
-	if d and d.loginDay < today() then
+	local data, d = ensure(player)
+	-- Brand new players get to play first; the Daily button shows a red dot later.
+	if d and data.tutorialDone and d.loginDay < today() then
 		notify(player, "Your daily reward is ready! Open the Daily menu.", Color3.fromRGB(255, 215, 0))
 	end
 end

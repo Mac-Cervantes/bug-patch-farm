@@ -43,6 +43,50 @@ local p1 = makePlayer(101, "Tester")
 local co = coroutine.create(function() PLAYERS.PlayerAdded:Fire(p1) end)
 local ok2, err2 = coroutine.resume(co)
 print(ok2 and ("JOIN ran, status " .. coroutine.status(co)) or ("JOIN FAILED: " .. tostring(err2) .. "\n" .. debug.traceback(co)))
+do -- the opening: plant, quick first harvest, then the bugs, then the menus
+	local Plot = require(servicesFolder.PlotService)
+	local Bug = require(servicesFolder.BugService)
+	local Guide = require(servicesFolder.GuideService)
+	local data = require(servicesFolder.DataService).get(p1)
+	local realOs, shift = os, 0
+	os = setmetatable({ clock = function() return realOs.clock() + shift end, time = function(t) if t then return realOs.time(t) end return realOs.time() + shift end }, { __index = realOs })
+	local function step(seconds)
+		shift += seconds
+		local w = WAITERS WAITERS = {}
+		for _, item in w do RESUME(item.co) end
+	end
+	local plot = Plot.getPlot(p1)
+	local entry = plot.tiles[1]
+	local function tap() for _, h in entry.prompt.Triggered.handlers do h(p1) end end
+	local hiddenAtStart = p1:GetAttribute("Opening")
+	print("opening guide 1:", Guide.get(p1).text)
+	tap()
+	print("opening guide 2:", Guide.get(p1).text)
+	step(2) step(4)
+	print("opening guide 3:", Guide.get(p1).text, "| crop", table.concat(data.tiles["1"].mutations, " "))
+	local early = Bug.view(p1).active
+	tap()
+	print("opening harvest: crops", data.stats.harvested, "worth", data.backpack[1].value)
+	step(1) step(3)
+	local during = Bug.view(p1)
+	local base, far = plot.model.Base.Position, 0
+	for _, x in workspace.Bugs:GetChildren() do if x:FindFirstChild("Face") then far = math.max(far, (x.Position - base).Magnitude) end end
+	print("opening bugs: before harvest", early, "after", during.active, "tutorial", during.tutorial, "bugs", during.bugs, "furthest from garden", math.floor(far))
+	Bug.useMeteor(p1)
+	local q = QUEUE QUEUE = {}
+	for _, item in q do item.fn(table.unpack(item.args)) end
+	print("opening menus: hidden", hiddenAtStart, "then", p1:GetAttribute("Opening"), "| done", data.tutorialDone, "coins", data.coins, "(want hidden true then nil, done true, coins 200)")
+	-- A player who does nothing still gets the bugs within about half a minute.
+	local p2 = makePlayer(102, "Idler")
+	task.spawn(function() PLAYERS.PlayerAdded:Fire(p2) end)
+	local waited = 0
+	while not Bug.view(p2).active and waited < 90 do step(1) waited += 1 end
+	print("opening idle player: bugs after", waited, "seconds (want about 31)")
+	for _, h in PLAYERS.PlayerRemoving.handlers do h(p2) end
+	table.remove(PLAYERLIST, table.find(PLAYERLIST, p2))
+	p2:Destroy()
+	os = realOs
+end
 -- Run queued delays, waiting threads and heartbeats.
 for round = 1, (ROUNDS or 60) do
 	local w = WAITERS WAITERS = {}

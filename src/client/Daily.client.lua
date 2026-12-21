@@ -207,6 +207,7 @@ local dailyButton = button({
 }, function()
 	dailyWindow.Visible = not dailyWindow.Visible
 end)
+dailyButton:SetAttribute("SideMenu", true)
 local readyDot = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -2, 0, -12), BackgroundColor3 = Color3.fromRGB(255, 50, 50), Visible = false, Parent = dailyButton }, { corner(9), outline(2, Color3.new(1, 1, 1)) })
 
 -- Daily window -------------------------------------------------------------

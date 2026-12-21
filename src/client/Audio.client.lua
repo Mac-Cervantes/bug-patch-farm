@@ -64,7 +64,7 @@ local folder = Instance.new("Folder")
 folder.Name = "SwarmAudio"
 folder.Parent = SoundService
 
-local allSounds = {}
+local assetIds = {} -- [Sound] = its asset, until it is needed (see load)
 
 -- Never errors: a bad or blocked id just gives a silent Sound.
 local function sound(name, id, volume, looped)
@@ -73,11 +73,19 @@ local function sound(name, id, volume, looped)
 		s.Name = name
 		s.Volume = volume
 		s.Looped = looped or false
-		s.SoundId = "rbxassetid://" .. tostring(id)
 		s.Parent = folder
 	end)
-	table.insert(allSounds, s)
+	assetIds[s] = "rbxassetid://" .. tostring(id)
 	return s
+end
+
+-- A sound's file is only downloaded and kept in memory from its first use.
+local function load(s)
+	if s.SoundId == "" then
+		pcall(function()
+			s.SoundId = assetIds[s]
+		end)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -113,6 +121,7 @@ local function fade(key, volume)
 			tweens[key]:Cancel()
 		end
 		if volume > 0 and not s.Playing then
+			load(s)
 			s.Playing = true
 		end
 		local tween = TweenService:Create(s, TweenInfo.new(FADE_TIME, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Volume = volume })
@@ -194,6 +203,7 @@ local function play(name, pitch, wobble)
 	lastPlayed[name] = now
 	pcall(function()
 		local s = entry[1]
+		load(s)
 		local speed = pitch or 1
 		if wobble then
 			speed += rng:NextNumber(-wobble, wobble)
@@ -207,7 +217,13 @@ end
 
 task.spawn(function()
 	pcall(function()
-		ContentProvider:PreloadAsync(allSounds)
+		-- Only what the first minute needs; the rest loads when first played.
+		local first = {}
+		for _, name in { "plant", "pop", "coin", "click", "alarm", "win" } do
+			load(sfx[name][1])
+			table.insert(first, sfx[name][1])
+		end
+		ContentProvider:PreloadAsync(first)
 	end)
 end)
 
@@ -229,6 +245,7 @@ toggle.Text = "🎵 Music On"
 local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(0, 10)
 corner.Parent = toggle
+toggle:SetAttribute("SideMenu", true)
 toggle.Parent = gui
 toggle.Activated:Connect(function()
 	muted = not muted

@@ -37,7 +37,7 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 
 ## Bug swarms, Meteor Shower and store
 
-- **Opening invasion:** a new player's garden is swarmed in the first seconds. They get one free Meteor Shower to wipe the bugs out. Opening bugs never eat anything, and if the player does nothing the bugs leave after 75 seconds.
+- **The opening:** a new player starts right beside their soil with only the essentials on screen. The first Carrot is ready in 5 seconds and always comes out Shocked, then the bugs invade (or after 30 seconds if nothing is planted). They get one free Meteor Shower to wipe the bugs out, and the menus appear once it is over. Opening bugs never eat anything, and if the player does nothing they leave after 75 seconds.
 - **Weekend waves:** every 30 minutes on Saturday and Sunday (UTC), Aphids, Beetles, Locusts and flying Hornets attack every online player's plot. Tap bugs to swat them; equipped Guard pets and combat Powers (lasers, freeze, fire, chain lightning) fight automatically. Kills pay Bug Shells.
 - **Teamwork:** anyone can swat bugs in any garden. Stand in a friend's garden and your pets fight there too. Helpers earn the same Bug Shells per kill plus 250 Coins per garden defended, and the owner loses nothing.
 - **Fair-play limits:** a wave eats at most 3 plants per plot and never Legendary or Mythic plants.

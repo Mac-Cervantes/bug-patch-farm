@@ -29,6 +29,7 @@ toggle.Font = Enum.Font.FredokaOne
 toggle.TextScaled = true
 toggle.TextColor3 = Color3.new(1, 1, 1)
 toggle.Text = "💃 Dance"
+toggle:SetAttribute("SideMenu", true)
 toggle.Parent = gui
 round(toggle, 12)
 
