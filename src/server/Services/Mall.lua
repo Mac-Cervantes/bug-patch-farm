@@ -244,10 +244,15 @@ function Mall.build()
 	folder.Parent = workspace
 	local top = Mall.FloorY
 
-	-- Upper floor and the wall behind both floors.
+	-- Upper floor.
 	part({ Name = "UpperFloor", Size = Vector3.new(128, 1.5, 24), Position = Vector3.new(0, top - 0.75, -4), Color = CREAM, Material = Enum.Material.Concrete })
 	part({ Name = "FloorTrim", Size = Vector3.new(128, 1.7, 0.4), Position = Vector3.new(0, top - 0.75, 8.2), Color = TRIM, Material = Enum.Material.Metal, CanCollide = false })
-	part({ Name = "BackWall", Size = Vector3.new(128, 34, 1), Position = Vector3.new(0, 17, -16.5), Color = CREAM, Material = Enum.Material.Concrete })
+	-- No back wall (Mac asked for it gone): a glass rail keeps players on the
+	-- upper floor, and two posts hold up the mall sign.
+	part({ Name = "BackRail", Size = Vector3.new(128, 3.5, 0.4), Position = Vector3.new(0, top + 1.75, -15.8), Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.6, CastShadow = false })
+	for _, side in { -1, 1 } do
+		part({ Name = "SignPost", Size = Vector3.new(1, 35 - top, 1), Position = Vector3.new(side * 20, top + (35 - top) / 2, -16), Color = TRIM, Material = Enum.Material.Metal })
+	end
 	-- Glass rails: along the balcony (open at the two ramps) and at both ends.
 	part({ Name = "BalconyRail", Size = Vector3.new(104, 3.5, 0.4), Position = Vector3.new(0, top + 1.75, 7.8), Color = GLASS, Material = Enum.Material.Glass, Transparency = 0.6, CastShadow = false })
 	for _, side in { -1, 1 } do
