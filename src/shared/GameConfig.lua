@@ -90,7 +90,7 @@ local GameConfig = {
 	SizeMin = 0.8,
 	SizeMax = 1.6,
 
-	DataStoreName = "PlayerData_v1",
+	DataStoreName = "PlayerData_v2", -- v2 on 2026-12-20: Mac asked for a full reset before launch. Old saves are still in PlayerData_v1.
 }
 
 -- Swarm Weekend runs all of Saturday and Sunday, UTC.
