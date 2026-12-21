@@ -290,6 +290,17 @@ local HEEL = {
 	Vector3.new(3.5, -1.4, 6.5),
 }
 
+-- While its owner is in a fight (a swarm, a boss or wolves) each pet tucks
+-- in right beside them instead of trailing behind (Mac, 2026-12-21).
+local FIGHT = {
+	Vector3.new(-2.4, -1.4, -0.5),
+	Vector3.new(2.4, -1.4, -0.5),
+	Vector3.new(0, -1.4, 2.4),
+	Vector3.new(-3.6, -1.4, 1.6),
+	Vector3.new(3.6, -1.4, 1.6),
+}
+local fightingUntil = {} -- [Player] = os.clock() time the pets relax again
+
 -- Ties a pet to its owner's character with constraints and hands its physics
 -- to the owner's device. The pet then moves every frame on their screen
 -- instead of waiting for the server, so it follows smoothly.
@@ -552,6 +563,7 @@ end
 
 -- Equipped pets that can fight, with the floating part for each.
 function PetService.getFighters(player)
+	fightingUntil[player] = os.clock() + 2
 	local list = {}
 	local parts = followers[player] or {}
 	for i, pet in PetService.equipped(player) do
@@ -677,6 +689,7 @@ function PetService.addPlayer(player)
 end
 
 function PetService.removePlayer(player)
+	fightingUntil[player] = nil
 	clearFollowers(player)
 	eggLeft[player] = nil
 end
@@ -722,7 +735,8 @@ function PetService.start(deps)
 				if f.root ~= root or not f.anchor or f.anchor.Parent ~= root then
 					attach(player, f, root)
 				end
-				local spot = HEEL[(f.slot - 1) % #HEEL + 1]
+				local spots = (fightingUntil[player] or 0) > os.clock() and FIGHT or HEEL
+				local spot = spots[(f.slot - 1) % #spots + 1]
 				if ride and ride.follower == f then
 					spot = Vector3.new(0, -(RIDE_LIFT + 0.5), 0) -- right under the rider
 				end
