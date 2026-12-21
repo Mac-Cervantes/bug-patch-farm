@@ -106,8 +106,14 @@ Bugs.Bosses = {
 	UFOs = { name = "UFO Mothership", pet = "Tiny UFO" },
 	Snowmen = { name = "Abominable Snowman", pet = "Mini Yeti" },
 	-- `kind`, `color` and `size` pick a special model instead of the theme's tank.
+	-- The Boogie Man: a tall, lanky disco dancer with a mirror-ball head. He
+	-- is not part of any attack theme and has no pet; everyone near the
+	-- fight dances (see BossService and client/DanceFever.client.lua).
+	Disco = { name = "Boogie Man", dance = true, color = rgb(150, 60, 220) },
 	Dinos = { name = "Giant T-Rex", pet = "Baby T-Rex", kind = "Boss", color = rgb(90, 150, 70), size = 8 },
 }
+Bugs.DiscoTheme = { name = "Disco", looks = { Beetle = { name = "Boogie Man", color = rgb(150, 60, 220), shape = "Block" } } }
+Bugs.BoogieEvery = 60 * 60 -- on days that are not boss days, the Boogie Man still visits this often
 Bugs.BossFirstDelay = 5 * 60 -- after the server starts, on a boss day
 Bugs.BossEvery = 30 * 60 -- seconds between bosses on a boss day
 Bugs.BossSeconds = 180 -- the boss leaves after this long

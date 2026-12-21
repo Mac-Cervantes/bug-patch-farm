@@ -24,6 +24,9 @@ local folder
 local boss = nil -- the boss in the plaza right now, if any
 local nextBossAt = 0
 local nextTheme = Bugs.Themes[1]
+-- Every boss that can turn up on a boss day: one per attack theme, plus the Boogie Man.
+local POOL = table.clone(Bugs.Themes)
+table.insert(POOL, Bugs.DiscoTheme)
 local lastTap = {}
 
 local ARENA = Vector3.new(0, 0, 60) -- open grass just in front of the plaza
@@ -127,6 +130,10 @@ local function finish(won)
 	local info = fight.info
 	local position = fight.root.Position
 	fight.root:Destroy()
+	if fight.floor then
+		fight.floor:Destroy()
+	end
+	workspace:SetAttribute("DanceFever", false)
 
 	local best, bestDamage = nil, 0
 	for player, dealt in fight.damage do
@@ -175,9 +182,9 @@ local function finish(won)
 			end
 			-- The mini boss pet: a free lucky drop, and a sure thing by the
 			-- fifth win for anyone who still does not have it.
-			local owns = data.petIndex and data.petIndex[info.pet]
+			local owns = info.pet and data.petIndex and data.petIndex[info.pet]
 			local lucky = rng:NextNumber() < Bugs.BossPetChance
-			if lucky or (not owns and wins >= Bugs.BossPetPity) then
+			if info.pet and (lucky or (not owns and wins >= Bugs.BossPetPity)) then
 				PetService.grantPet(player, info.pet)
 				notify(player, ("BOSS PET! You got the %s!"):format(info.pet), Color3.fromRGB(255, 60, 120), true)
 				announce(("%s won the %s boss pet!"):format(player.DisplayName, info.pet), Color3.fromRGB(255, 60, 120))
@@ -290,12 +297,103 @@ local function crownBoss(root)
 	end
 end
 
+-- The Boogie Man: very tall and thin, purple disco suit, white bell-bottoms,
+-- gold platform shoes, a mirror-ball head with star sunglasses and a big
+-- grin. Funny, not scary. Returns the root and the two shoulder joints so
+-- the dance can swing his long arms.
+local function buildBoogie()
+	local purple = Color3.fromRGB(150, 60, 220)
+	local gold = Color3.fromRGB(255, 205, 50)
+	local white = Color3.fromRGB(250, 250, 250)
+	local root = Instance.new("Part")
+	root.Size = Vector3.new(3.2, 6, 2)
+	root.Color = purple
+	root.Material = Enum.Material.Fabric
+	root.Anchored = true
+	root.CFrame = CFrame.new()
+	local function add(size, offset, color, material, shape, weldTo)
+		local p = Instance.new("Part")
+		if shape then
+			p.Shape = shape
+		end
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CFrame = typeof(offset) == "CFrame" and offset or CFrame.new(offset)
+		if weldTo ~= false then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = weldTo or root, p
+			weld.Parent = p
+		end
+		p.Parent = root
+		return p
+	end
+	local ball, cyl = Enum.PartType.Ball, Enum.PartType.Cylinder
+	local up = CFrame.Angles(0, 0, math.pi / 2)
+	-- Suit: gold lapels, open collar, big gold medallion.
+	for _, side in { -1, 1 } do
+		add(Vector3.new(0.7, 3.4, 0.2), CFrame.new(side * 0.7, 1.2, -1.05) * CFrame.Angles(0, 0, side * math.rad(-14)), gold, Enum.Material.Metal)
+		-- Long legs in white bell-bottoms, on gold platform shoes.
+		add(Vector3.new(1.1, 8, 1.1), Vector3.new(side * 0.9, -7, 0), white, Enum.Material.Fabric)
+		add(Vector3.new(1.6, 1.6, 1.6), Vector3.new(side * 0.9, -11, 0), white, Enum.Material.Fabric)
+		add(Vector3.new(2.2, 1.6, 2.2), Vector3.new(side * 0.9, -12.2, 0), white, Enum.Material.Fabric)
+		add(Vector3.new(2.2, 1.2, 3.2), Vector3.new(side * 0.9, -13.6, -0.5), gold, Enum.Material.Metal)
+	end
+	add(Vector3.new(0.25, 1.5, 1.5), CFrame.new(0, 0.4, -1.1) * CFrame.Angles(0, math.pi / 2, 0), gold, Enum.Material.Neon, cyl) -- medallion
+	add(Vector3.new(3.4, 0.6, 2.2), Vector3.new(0, -3, 0), gold, Enum.Material.Metal) -- belt
+	add(Vector3.new(1.4, 0.7, 0.7), CFrame.new(0, 3.5, 0) * up, Color3.fromRGB(235, 235, 245), nil, cyl) -- neck
+	-- Mirror-ball head.
+	local head = add(Vector3.new(4.4, 4.4, 4.4), Vector3.new(0, 6, 0), Color3.fromRGB(215, 220, 235), Enum.Material.Glass, ball)
+	head.Reflectance = 0.45
+	for i = 1, 10 do -- little mirror tiles catching the light
+		local a, h = i * 2.4, ((i * 37) % 10) / 10 * 2.6 - 1.3
+		local r = math.sqrt(2.2 * 2.2 - h * h)
+		if math.sin(a) > -0.2 then -- keep them off his face
+			add(Vector3.new(0.5, 0.5, 0.15), CFrame.lookAt(Vector3.new(math.cos(a) * r, 6 + h, math.sin(a) * r), Vector3.new(0, 6, 0)), Color3.fromRGB(255, 255, 255), Enum.Material.Neon)
+		end
+	end
+	for _, side in { -1, 1 } do -- big round sunglasses
+		add(Vector3.new(0.25, 1.5, 1.5), CFrame.new(side * 0.9, 6.5, -2.0) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(20, 20, 30), Enum.Material.Glass, cyl)
+		add(Vector3.new(0.3, 1.75, 1.75), CFrame.new(side * 0.9, 6.5, -1.92) * CFrame.Angles(0, math.pi / 2, 0), gold, Enum.Material.Metal, cyl)
+	end
+	add(Vector3.new(0.7, 0.2, 0.2), Vector3.new(0, 6.6, -2.1), gold, Enum.Material.Metal)
+	add(Vector3.new(1.8, 0.35, 0.25), Vector3.new(0, 5.1, -2.0), Color3.fromRGB(255, 90, 170), Enum.Material.Neon) -- wide grin
+	for _, side in { -1, 1 } do
+		add(Vector3.new(0.35, 0.35, 0.25), CFrame.new(side * 1.0, 5.3, -1.95) * CFrame.Angles(0, 0, side * math.rad(35)), Color3.fromRGB(255, 90, 170), Enum.Material.Neon)
+	end
+	-- Long noodle arms on shoulder joints, with white gloves.
+	local joints = {}
+	for _, side in { -1, 1 } do
+		local arm = add(Vector3.new(0.9, 9, 0.9), Vector3.new(side * 2.1, -1.9, 0), purple, Enum.Material.Fabric, nil, false)
+		local joint = Instance.new("Weld")
+		joint.Part0, joint.Part1 = root, arm
+		joint.C0 = CFrame.new(side * 2.1, 2.6, 0)
+		joint.C1 = CFrame.new(0, 4.5, 0) -- the top of the arm sits at the shoulder
+		joint.Parent = arm
+		add(Vector3.new(1.3, 0.8, 1.3), Vector3.new(side * 2.1, -5.6, 0), gold, Enum.Material.Metal, nil, arm) -- cuff
+		add(Vector3.new(1.7, 1.7, 1.7), Vector3.new(side * 2.1, -6.8, 0), white, nil, ball, arm) -- glove
+		joints[side] = joint
+	end
+	return root, joints
+end
+
 local function spawnBoss(theme)
 	local info = bossInfo(theme)
 	local look = theme.looks.Beetle
 	local size = info.size or Bugs.BossSize
 	local color = info.color or look.color
-	local built, root = pcall(AttackerModels.build, theme.name, info.kind or "Beetle", { name = info.name, color = color, shape = look.shape, extra = look.extra }, size)
+	local built, root, joints
+	if info.dance then
+		built, root, joints = pcall(buildBoogie)
+	else
+		built, root = pcall(AttackerModels.build, theme.name, info.kind or "Beetle", { name = info.name, color = color, shape = look.shape, extra = look.extra }, size)
+	end
 	if not built or typeof(root) ~= "Instance" then
 		root = Instance.new("Part")
 		root.Shape = Enum.PartType.Ball
@@ -392,7 +490,37 @@ local function spawnBoss(theme)
 	root.Parent = folder
 	root.CFrame = CFrame.lookAt(ARENA + Vector3.new(8, height, 0), ARENA + Vector3.new(8, height, 8))
 
+	local floor
+	if info.dance then
+		-- A glowing dance floor, disco music, and dance fever for everyone.
+		floor = Instance.new("Part")
+		floor.Name = "DanceFloor"
+		floor.Shape = Enum.PartType.Cylinder
+		floor.Anchored = true
+		floor.CanCollide = false
+		floor.CanQuery = false
+		floor.Material = Enum.Material.Neon
+		floor.Transparency = 0.55
+		floor.Size = Vector3.new(0.2, 44, 44)
+		floor.CFrame = CFrame.new(ARENA.X, 0.25, ARENA.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		floor.Parent = folder
+		local music = Instance.new("Sound")
+		music.Name = "Disco"
+		music.SoundId = "rbxassetid://9038367768" -- "Funky Disco Beats", APM Music on Roblox (creator 7462718749), checked by name
+		music.Looped = true
+		music.Volume = 0.7
+		music.RollOffMinDistance = 60
+		music.RollOffMaxDistance = 260
+		music.Parent = root
+		music:Play()
+		workspace:SetAttribute("DanceFever", true)
+	end
+
 	boss = {
+		joints = joints,
+		floor = floor,
+		light = light,
+		beat = 0,
 		theme = theme,
 		info = info,
 		color = color,
@@ -408,7 +536,11 @@ local function spawnBoss(theme)
 		stompAt = os.clock() + 5,
 	}
 	updateBar()
-	announce(("BOSS! The %s is at the plaza! Everyone attack it!"):format(info.name), Color3.fromRGB(255, 60, 60))
+	if info.dance then
+		announce("BOSS! The BOOGIE MAN is at the plaza! Get down and boogie while you battle him!", Color3.fromRGB(255, 90, 220))
+	else
+		announce(("BOSS! The %s is at the plaza! Everyone attack it!"):format(info.name), Color3.fromRGB(255, 60, 60))
+	end
 	syncAll()
 end
 
@@ -532,7 +664,25 @@ function BossService.start(deps, petService, bugService)
 	local sinceTick = 0
 	RunService.Heartbeat:Connect(function(dt)
 		local fight = boss
-		if fight then
+		if fight and fight.info.dance then
+			-- The Boogie Man does not pace: he dances. Side-steps, bounces,
+			-- swings his arms up and down in turn, and spins every 8 seconds.
+			fight.beat += dt
+			local t = fight.beat
+			local swing = math.sin(t * math.pi)
+			local spin = (t % 8 < 1) and (t % 8) * math.pi * 2 or 0
+			local spot = ARENA + Vector3.new(swing * 5, fight.height + math.abs(math.sin(t * math.pi * 2)) * 0.9, 0)
+			fight.root.CFrame = CFrame.new(spot) * CFrame.Angles(0, math.sin(t * math.pi / 2) * 0.5 + spin, swing * 0.12)
+			if fight.joints then
+				fight.joints[1].C0 = CFrame.new(2.1, 2.6, 0) * CFrame.Angles(0, 0, math.rad(85 + 65 * swing))
+				fight.joints[-1].C0 = CFrame.new(-2.1, 2.6, 0) * CFrame.Angles(0, 0, math.rad(-85 + 65 * swing))
+			end
+			local color = Color3.fromHSV((t * 0.4) % 1, 0.85, 1)
+			fight.light.Color = color
+			if fight.floor then
+				fight.floor.Color = color
+			end
+		elseif fight then
 			fight.angle += dt * 0.35
 			local spot = ARENA + Vector3.new(math.cos(fight.angle) * 8, fight.height + math.sin(fight.angle * 6) * 0.6, math.sin(fight.angle) * 8)
 			local ahead = ARENA + Vector3.new(math.cos(fight.angle + 0.3) * 8, spot.Y, math.sin(fight.angle + 0.3) * 8)
@@ -548,15 +698,21 @@ function BossService.start(deps, petService, bugService)
 		end
 	end)
 
-	nextTheme = Bugs.Themes[rng:NextInteger(1, #Bugs.Themes)]
+	nextTheme = POOL[rng:NextInteger(1, #POOL)]
 	nextBossAt = os.time() + Bugs.BossFirstDelay
 	task.spawn(function()
 		local warned = false
 		while true do
 			task.wait(1)
 			local now = os.time()
-			if boss or not BossService.isBossDay(now) then
+			if boss then
 				continue
+			end
+			-- Boss days (Sundays) have a boss every half hour. On other days
+			-- only the Boogie Man drops by, once an hour.
+			local bossDay = BossService.isBossDay(now)
+			if not bossDay then
+				nextTheme = Bugs.DiscoTheme
 			end
 			local left = nextBossAt - now
 			if left <= 60 and left > 0 and not warned then
@@ -567,9 +723,9 @@ function BossService.start(deps, petService, bugService)
 				warned = false
 				local theme = nextTheme
 				repeat
-					nextTheme = Bugs.Themes[rng:NextInteger(1, #Bugs.Themes)]
+					nextTheme = POOL[rng:NextInteger(1, #POOL)]
 				until nextTheme ~= theme
-				nextBossAt = now + Bugs.BossEvery
+				nextBossAt = now + (bossDay and Bugs.BossEvery or Bugs.BoogieEvery)
 				if #Players:GetPlayers() > 0 then
 					local ok, err = pcall(spawnBoss, theme)
 					if not ok then

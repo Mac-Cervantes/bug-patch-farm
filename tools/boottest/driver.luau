@@ -98,8 +98,28 @@ do -- boss fight: jump ahead in time so the boss arrives, then let it stomp
 		for _, item in q2 do item.fn(table.unpack(item.args)) end
 		seen = seen or Boss.view().active
 	end
+	-- Two days on (not a boss day): only the Boogie Man visits. Watch him dance.
+	shift += 2 * 86400
+	local boogie, fever, moved, name = false, false, {}, nil
+	for step = 1, 200 do
+		shift += (boogie and 2 or 30)
+		local w = WAITERS WAITERS = {}
+		for _, item in w do RESUME(item.co) end
+		local q = QUEUE QUEUE = {}
+		for _, item in q do item.fn(table.unpack(item.args)) end
+		for _, h in HEARTBEAT.handlers do h(0.3) end
+		local q2 = QUEUE QUEUE = {}
+		for _, item in q2 do item.fn(table.unpack(item.args)) end
+		if Boss.view().active then
+			boogie = true name = Boss.view().name
+			fever = fever or workspace:GetAttribute("DanceFever") == true
+			for _, x in workspace.Boss:GetChildren() do if x.Name == "Boss" then moved[math.floor(x.Position.X)] = true end end
+		end
+	end
+	local spots = 0 for _ in moved do spots += 1 end
 	os = realOs
 	print("boss day", Boss.view().day, "boss appeared", seen, "stomp damage dealt", DAMAGED)
+	print("weekday boss:", name, "| dance fever on", fever, "| off after", workspace:GetAttribute("DanceFever"), "| side-step spots", spots, "| still active", Boss.view().active)
 end
 do
 	local n = 0
