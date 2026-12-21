@@ -106,6 +106,16 @@ do
 	for _, x in workspace:GetDescendants() do if x.Name == "Showpiece" then n += 1 end end
 	print("showpieces on counters", n, "(want 40)")
 end
+do -- window prompts: trigger every mall window as the player
+	local n = 0
+	for _, x in workspace:GetDescendants() do
+		if x.Name == "DisplayGlass" then
+			local pr = x:FindFirstChildOfClass("ProximityPrompt")
+			if pr then n += 1 for _, h in pr.Triggered.handlers do h(p1) end end
+		end
+	end
+	print("window prompts", n, "(want 9)")
+end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)
 	local out = {}

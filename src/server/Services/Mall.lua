@@ -69,7 +69,10 @@ local function show(display)
 		display.mesh.Scale = Vector3.new(0.9, 0.9, 0.9)
 	elseif entry.shape == "egg" then
 		display.mesh.MeshType = Enum.MeshType.Sphere
-		display.mesh.Scale = Vector3.new(0.85, 1.15, 0.85)
+		display.mesh.Scale = Vector3.new(0.8, 1.25, 0.8)
+	elseif entry.shape == "packet" then
+		display.mesh.MeshType = Enum.MeshType.Brick
+		display.mesh.Scale = Vector3.new(0.75, 1, 0.12)
 	else
 		display.mesh.MeshType = Enum.MeshType.Sphere
 		display.mesh.Scale = Vector3.new(1, 1, 1)
@@ -80,7 +83,7 @@ end
 
 -- A glass case with one item turning inside it. `position` is on the floor.
 -- `columnTo` (optional) continues the case up as a pillar to that height.
-local function window(position, items, columnTo)
+local function window(position, items, columnTo, header, shop, action)
 	if #items == 0 then
 		return
 	end
@@ -103,8 +106,8 @@ local function window(position, items, columnTo)
 	CollectionService:AddTag(item, "WindowSpin") -- the client turns it (see Mall.client.lua)
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(8, 2.4)
-	gui.StudsOffset = Vector3.new(0, 4.6, 0)
+	gui.Size = UDim2.fromScale(11, 4.2)
+	gui.StudsOffset = Vector3.new(0, 5.6, 0)
 	gui.MaxDistance = 28
 	local function line(y, height, color)
 		local t = Instance.new("TextLabel")
@@ -118,8 +121,25 @@ local function window(position, items, columnTo)
 		t.Parent = gui
 		return t
 	end
-	local display = { item = item, mesh = mesh, name = line(0, 0.55, Color3.new(1, 1, 1)), price = line(0.55, 0.45, GOLD), items = items, index = 1 }
+	-- Top line: which shop this window belongs to. Then the item and its price.
+	line(0, 0.26, rgb(170, 225, 255)).Text = header or ""
+	local display = { item = item, mesh = mesh, name = line(0.26, 0.42, Color3.new(1, 1, 1)), price = line(0.68, 0.32, GOLD), items = items, index = 1 }
 	gui.Parent = glass
+	-- Tapping the case opens that shop, so "can I buy this?" is always yes.
+	if shop then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = action or "Open"
+		prompt.ObjectText = header or ""
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = glass
+		prompt.Triggered:Connect(function(player)
+			if Mall.onOpen then
+				Mall.onOpen(player, shop)
+			end
+		end)
+	end
 	show(display)
 	table.insert(displays, display)
 end
@@ -147,7 +167,7 @@ local function seedItems()
 	local list = {}
 	for _, name in Seeds.Order do
 		local info = Seeds.ByName[name]
-		table.insert(list, { name = name .. " seed", price = coins(info.cost), color = info.color, shape = "ball" })
+		table.insert(list, { name = name .. " seeds", price = coins(info.cost), color = info.color, shape = "packet" })
 	end
 	return list
 end
@@ -294,15 +314,15 @@ function Mall.build()
 	-- Window displays. Downstairs they stand between the shops and hold up
 	-- the balcony; upstairs they stand between the three stores.
 	local under = top - 1.5
-	window(Vector3.new(-50, 0, 5), seedItems(), under)
-	window(Vector3.new(-25.5, 0, 5), eggItems(), under)
-	window(Vector3.new(0, 0, 5), packItems(), under)
-	window(Vector3.new(25.5, 0, 5), marketItems(), under)
-	window(Vector3.new(50, 0, 5), skinItems(), under)
-	window(Vector3.new(-21, top, -4), gymItems())
-	window(Vector3.new(-13, top, -4), decorItems())
-	window(Vector3.new(19, top, -4), defenseItems())
-	window(Mall.FoodCart + Vector3.new(-7.5, -0.2, 0), snackItems())
+	window(Vector3.new(-50, 0, 5), seedItems(), under, "🌱 Seed Shop", "seeds")
+	window(Vector3.new(-25.5, 0, 5), eggItems(), under, "🥚 Rancher Roy's Eggs", "pets")
+	window(Vector3.new(0, 0, 5), packItems(), under, "🎁 Boutique Packs", "boutique")
+	window(Vector3.new(25.5, 0, 5), marketItems(), under, "💰 Market: rare crops sell for more", "market", "Sell all crops")
+	window(Vector3.new(50, 0, 5), skinItems(), under, "🎨 Boutique Garden Skins", "boutique")
+	window(Vector3.new(-21, top, -4), gymItems(), nil, "💪 Pet Gym Abilities", "gym")
+	window(Vector3.new(-13, top, -4), decorItems(), nil, "🪑 Garden Decor", "decor")
+	window(Vector3.new(19, top, -4), defenseItems(), nil, "🛡️ Garden Defense", "defense")
+	window(Mall.FoodCart + Vector3.new(-7.5, -0.2, 0), snackItems(), nil, "🍦 Chef Crumb's Snacks", "snacks")
 
 	-- One item at a time: every few seconds each window moves to its next.
 	task.spawn(function()

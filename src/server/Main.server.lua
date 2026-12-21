@@ -29,6 +29,7 @@ local HolidayService = require(Services.HolidayService)
 local DecorService = require(Services.DecorService)
 local FireworksService = require(Services.FireworksService)
 local ThanksService = require(Services.ThanksService)
+local Mall = require(Services.Mall)
 local RatingService = require(Services.RatingService)
 local EmoteService = require(Services.EmoteService)
 local SnackService = require(Services.SnackService)
@@ -493,6 +494,30 @@ TrainPet.OnServerInvoke = function(player, petId)
 	return PetService.train(player, petId)
 end
 
+-- Tapping a mall window display opens the shop it belongs to.
+Mall.onOpen = function(player, shop)
+	if tooFast(player, "MallWindow") then
+		return
+	end
+	if shop == "seeds" then
+		OpenShop:FireClient(player)
+		onChanged(player)
+	elseif shop == "pets" then
+		OpenPetShop:FireClient(player)
+	elseif shop == "boutique" then
+		OpenBoutique:FireClient(player)
+	elseif shop == "decor" then
+		OpenDecor:FireClient(player)
+	elseif shop == "defense" then
+		OpenDefense:FireClient(player)
+	elseif shop == "gym" then
+		OpenGym:FireClient(player)
+	elseif shop == "snacks" then
+		OpenSnacks:FireClient(player)
+	elseif shop == "market" then
+		PlotService.sellAll(player)
+	end
+end
 world.shopPrompt.Triggered:Connect(function(player)
 	OpenShop:FireClient(player)
 	onChanged(player)
