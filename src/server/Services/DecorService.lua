@@ -89,6 +89,25 @@ BUILD["Pink Flamingo"] = function(add)
 	add("Block", Vector3.new(0.2, 0.2, 0.6), Vector3.new(0, 4.4, -1.5), rgb(30, 30, 30))
 end
 
+BUILD["Firefly Lantern"] = function(add)
+	add("Block", Vector3.new(0.3, 3.4, 0.3), Vector3.new(0, 1.7, 0), WOOD, Enum.Material.Wood)
+	add("Block", Vector3.new(1.6, 0.25, 0.3), Vector3.new(0.6, 3.5, 0), WOOD, Enum.Material.Wood)
+	add("Block", Vector3.new(0.08, 0.6, 0.08), Vector3.new(1.2, 3.1, 0), rgb(60, 60, 65), Enum.Material.Metal)
+	add("Cyl", Vector3.new(0.2, 1.0, 1.0), CFrame.new(1.2, 2.8, 0) * CFrame.Angles(0, 0, math.pi / 2), rgb(190, 150, 60), Enum.Material.Metal) -- lid
+	local jar = add("Cyl", Vector3.new(1.3, 1.1, 1.1), CFrame.new(1.2, 2.1, 0) * CFrame.Angles(0, 0, math.pi / 2), rgb(200, 235, 255), Enum.Material.Glass)
+	jar.Transparency = 0.6
+	for i, offset in { Vector3.new(0.15, 0.2, 0.1), Vector3.new(-0.2, -0.1, -0.15), Vector3.new(0.05, -0.3, 0.2), Vector3.new(-0.1, 0.35, -0.05), Vector3.new(0.2, -0.05, -0.2) } do
+		local fly = add("Ball", Vector3.new(0.22, 0.22, 0.22), Vector3.new(1.2, 2.1, 0) + offset, rgb(210, 255, 110), Enum.Material.Neon)
+		if i == 1 then
+			local light = Instance.new("PointLight")
+			light.Color = rgb(210, 255, 110)
+			light.Range = 14
+			light.Brightness = 1.4
+			light.Parent = fly
+		end
+	end
+end
+
 BUILD["Bench"] = function(add)
 	add("Seat", Vector3.new(5, 0.4, 1.6), Vector3.new(0, 1.5, 0), WOOD, Enum.Material.Wood)
 	add("Block", Vector3.new(5, 1.6, 0.3), Vector3.new(0, 2.5, 0.8), WOOD, Enum.Material.Wood, true)
@@ -386,6 +405,9 @@ function DecorService.buy(player, name, action)
 	end
 	if (data.decorStored[name] or 0) > 0 then
 		data.decorStored[name] -= 1
+	elseif item.earn then
+		notify(player, ("The %s is earned, not sold: %s in the Wilds."):format(name, item.earn:lower()), Color3.fromRGB(200, 255, 120))
+		return
 	else
 		if data.coins < item.cost then
 			notify(player, ("The %s costs %d Coins."):format(name, item.cost), Color3.fromRGB(255, 120, 120))

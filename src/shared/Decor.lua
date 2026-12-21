@@ -21,6 +21,8 @@ Decor.List = {
 	{ name = "Hammock", cost = 10000, color = rgb(90, 190, 220), seat = true },
 	{ name = "Statue", cost = 25000, color = rgb(215, 215, 220) },
 	{ name = "Fountain", cost = 50000, color = rgb(110, 190, 255) },
+	-- Earned, never sold: catch fireflies in the Wilds at night and carry them home.
+	{ name = "Firefly Lantern", cost = 0, color = rgb(200, 255, 120), earn = "Catch 5 fireflies at night" },
 }
 -- Attackers never go around decor: they smash straight through it. A
 -- smashed piece lies broken where it stood until its owner fixes it, which

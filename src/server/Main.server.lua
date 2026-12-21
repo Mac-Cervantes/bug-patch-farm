@@ -282,7 +282,8 @@ LevelService.start(deps, PetService)
 CosmeticsService.start(deps, PlotService, PetService)
 StoreService.cosmetics = CosmeticsService
 BugService.meteorLook = CosmeticsService.meteorLook
-WildsQuests.start(deps, { WildsService = WildsService, PetService = PetService, CosmeticsService = CosmeticsService, GnomeService = GnomeService, World = World, Mall = Mall, PlotService = PlotService })
+WildsQuests.start(deps, { WildsService = WildsService, PetService = PetService, CosmeticsService = CosmeticsService, GnomeService = GnomeService, World = World, Mall = Mall, PlotService = PlotService, NightService = NightService })
+BugService.onMeteor = WildsQuests.meteorLanded
 SeasonService.start(deps, PetService, BugService, CosmeticsService)
 StoreService.season = SeasonService
 StoreService.blaster = BlasterService

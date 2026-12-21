@@ -252,11 +252,39 @@ do -- wilds quests: sights, trophies, ship parts, lost item, hermit, alpha
 	root.CFrame = CFrame.new(0, 3, 40) steps(3)
 	local s = 0 for _ in data.sights or {} do s += 1 end
 	local pup = false for _, pet in data.pets do if pet.name == "Wolf Pup" then pup = true end end
-	print("quests: prompts", asked, "(want 3) | alpha came out", alpha, "| sights", s, "(want 4) | ufo parts", data.ufoParts, "(want 3) | alpha wins", data.alphaWins, "wolf pup", pup, "| lost returned", data.lostReturned and data.lostReturned.Roy, "| shelf", (function() for _, x in workspace:GetDescendants() do if x.Name == "ExplorerShelf" then return #x:GetChildren() end end return false end)())
+	print("quests: prompts", asked, "(want 3) | alpha came out", alpha, "| sights", s, "(want 4 of 7) | ufo parts", data.ufoParts, "(want 3) | alpha wins", data.alphaWins, "wolf pup", pup, "| lost returned", data.lostReturned and data.lostReturned.Roy, "| shelf", (function() for _, x in workspace:GetDescendants() do if x.Name == "ExplorerShelf" then return #x:GetChildren() end end return false end)())
 	for _, x in workspace.WildsQuests:GetDescendants() do
 		if x.ClassName == "ProximityPrompt" then x.Triggered:Fire(p1) end
 	end
 	steps(4)
+	do -- round two: campfire, crater, baby, fireflies, Bigfoot
+		local dbg = Quests.debug()
+		local Night = require(servicesFolder.NightService)
+		local realNight = Night.isNight
+		Night.isNight = function() return true end
+		data.forageUntil = 0
+		local camp = Config.Wilds.Sites.Camp1
+		root.CFrame = CFrame.new(camp.X + 3, 3, camp.Z) steps(6)
+		local safe = dbg.safe(p1, root)
+		Quests.meteorLanded()
+		dbg = Quests.debug()
+		local craterAt = dbg.crater
+		if craterAt then root.CFrame = CFrame.new(craterAt.X, 3, craterAt.Z) steps(2) end
+		dbg.peek()
+		local foot = Quests.debug().bigfoot
+		if foot then root.CFrame = CFrame.new(foot.X + 10, 3, foot.Z) steps(2) end
+		local flies = #Quests.debug().fireflies
+		for i = 1, 5 do
+			local f = Quests.debug().fireflies[1]
+			if f then root.CFrame = CFrame.new(f.position.X, 3, f.position.Z) steps(1) end
+		end
+		local babyAt = Quests.debug().baby
+		if babyAt then root.CFrame = CFrame.new(babyAt.X, 3, babyAt.Z) steps(2) end
+		root.CFrame = CFrame.new(0, 3, 40) steps(3)
+		Night.isNight = realNight
+		local s2 = 0 for _ in data.sights or {} do s2 += 1 end
+		print("round two: safe at camp", safe, "| crater", craterAt ~= nil, "star seeds", data.seeds.Starbloom, "(want 1) | bigfoot out", foot ~= nil, "| fireflies out", flies, "lanterns", data.decorStored and data.decorStored["Firefly Lantern"], "(want 1) | baby found", babyAt ~= nil, "saved", data.babiesSaved, "| sights", s2, "(want 6)")
+	end
 	print("quests after talking again: ufo fixed", data.ufoFixed, "antennae", data.wear and data.wear["Alien Antennae"], "hermit", data.hermit and data.hermit.day ~= nil)
 	os = realOs
 end

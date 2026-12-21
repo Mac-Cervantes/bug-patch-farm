@@ -464,6 +464,9 @@ function BugService.useMeteor(player)
 	end
 	if not wave and BugService.bossMeteor and BugService.bossMeteor(player) then
 		data.meteors -= 1 -- no garden attack right now, so it lands on the boss
+		if BugService.onMeteor then
+			task.spawn(BugService.onMeteor, player)
+		end
 		onChanged(player)
 		return true
 	end
@@ -473,6 +476,9 @@ function BugService.useMeteor(player)
 	wave.casting = true
 	wave.spawning = false
 	data.meteors -= 1
+	if BugService.onMeteor then
+		task.spawn(BugService.onMeteor, player) -- a stray one lands in the Wilds
+	end
 	local center = plotCenter(player)
 	local look = BugService.meteorLook and BugService.meteorLook(player) or nil
 	for i = 1, 14 do

@@ -581,7 +581,7 @@ for _, item in DecorData.List do
 	local row = shopRow(50, Color3.fromRGB(35, 95, 95), item.color)
 	make("Frame", { Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = item.color, ZIndex = 6, Parent = row }, { corner(8) })
 	local title = text({ Size = UDim2.new(1, -230, 0, 24), Position = UDim2.fromOffset(48, 4), Text = item.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-	text({ Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(48, 29), Text = item.seat and "You can sit on it" or "Looks only", TextColor3 = Color3.fromRGB(200, 240, 235), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -230, 0, 16), Position = UDim2.fromOffset(48, 29), Text = item.earn and (item.earn .. " in the Wilds") or item.seat and "You can sit on it" or "Looks only", TextColor3 = Color3.fromRGB(200, 240, 235), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 	local buy = button({ Size = UDim2.fromOffset(110, 38), Position = UDim2.new(1, -120, 0, 6), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "", ZIndex = 6, Parent = row }, function()
 		Remotes:WaitForChild("DecorBuy"):FireServer(item.name, "buy")
 	end)
@@ -609,7 +609,7 @@ local function renderDecor()
 			row.buy.Text = ("PLACE (%d)"):format(stored)
 			row.buy.BackgroundColor3 = Color3.fromRGB(80, 190, 80)
 		else
-			row.buy.Text = "💰 " .. coinsText(row.item.cost)
+			row.buy.Text = row.item.earn and "EARN IT" or ("💰 " .. coinsText(row.item.cost))
 			row.buy.BackgroundColor3 = (state.coins or 0) >= row.item.cost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 		end
 	end

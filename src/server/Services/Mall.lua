@@ -422,6 +422,9 @@ local function seedItems()
 	local list = {}
 	for _, name in Seeds.Order do
 		local info = Seeds.ByName[name]
+		if info.wildOnly then
+			continue
+		end
 		table.insert(list, { name = name .. " seeds", price = coins(info.cost), color = info.color, shape = "packet", id = name, cost = info.cost, kind = "crop" })
 	end
 	return list
@@ -500,6 +503,9 @@ end
 local function decorItems()
 	local list = {}
 	for _, item in Decor.List do
+		if item.earn then
+			continue -- earned, never sold
+		end
 		table.insert(list, { name = item.name, price = coins(item.cost), color = item.color, shape = "box", id = item.name, cost = item.cost, kind = "decor" })
 	end
 	return list

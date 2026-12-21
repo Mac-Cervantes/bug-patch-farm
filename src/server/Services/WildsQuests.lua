@@ -12,6 +12,18 @@
 --   5. Abandoned garden: an overgrown old garden with glowing mushrooms.
 --      Scenery only; players near it sometimes hear a faint child's laugh
 --      (played on their own device by client/Wilds.client.lua).
+--   7. Bigfoot: now and then he peeks out between the trees near someone
+--      foraging and runs off when they get close. Spotting him is the
+--      rarest Explorer trophy. He never attacks.
+--   8. Lookout tree: a giant tree with a ladder up to a treehouse. Wolves
+--      cannot reach anyone up there.
+--   9. Campfires: three safe camps wolves will not enter. Danger stops
+--      rising while resting there, but never goes down.
+--  10. Fireflies: at night they fill the woods; carry 5 home for a Firefly
+--      Lantern for the backyard.
+--  11. Lost baby animals: lead a fawn or bear cub home for a small gift.
+--  12. Meteor crater: after any Meteor Shower a crater appears in the woods
+--      with star seeds: one per player per crater (Mac's rule).
 -- Rewards lean on collectibles; Coin rewards are small on purpose.
 
 local Players = game:GetService("Players")
@@ -21,10 +33,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Gnomes = require(ReplicatedStorage.Shared.Gnomes)
+local PetModels = require(ReplicatedStorage.Shared.PetModels)
+local TweenService = game:GetService("TweenService")
 
 local WildsQuests = {}
 
-local DataService, onChanged, notify, WildsService, PetService, CosmeticsService, GnomeService, World, PlotService
+local DataService, onChanged, notify, announce, WildsService, PetService, CosmeticsService, GnomeService, World, PlotService, NightService
 local W = GameConfig.Wilds
 local rng = Random.new()
 local folder
@@ -638,6 +652,9 @@ local SIGHTS = {
 	{ key = "Ufo", name = "The Crashed UFO" },
 	{ key = "Cabin", name = "The Hermit's Cabin" },
 	{ key = "Den", name = "The Wolf Den" },
+	{ key = "Lookout", name = "The Lookout Tree", high = 36 }, -- only counts from the top
+	{ key = "Crater", name = "A Meteor Crater", roaming = true },
+	{ key = "Bigfoot", name = "BIGFOOT", roaming = true }, -- the rarest
 }
 local SEE_RANGE = 28 -- studs from a sight to count as having seen it
 local explorerShelves = {} -- [Player] = Model
@@ -663,6 +680,26 @@ MINI.Cabin = function(m, at)
 		P(m, "Block", Vector3.new(0.85, 0.1, 1.15), CFrame.new(at + Vector3.new(side * 0.32, 1.0, 0)) * CFrame.Angles(0, 0, side * math.rad(-32)), rgb(70, 50, 40), Enum.Material.WoodPlanks)
 	end
 	P(m, "Block", Vector3.new(0.3, 0.3, 0.05), at + Vector3.new(0.25, 0.45, -0.52), rgb(255, 200, 110), Enum.Material.Neon)
+end
+MINI.Lookout = function(m, at)
+	P(m, "Cyl", Vector3.new(1.3, 0.35, 0.35), CFrame.new(at + Vector3.new(0, 0.65, 0)) * UP, rgb(110, 75, 45), Enum.Material.Wood)
+	P(m, "Cyl", Vector3.new(0.12, 1.1, 1.1), CFrame.new(at + Vector3.new(0, 1.0, 0)) * UP, rgb(150, 100, 55), Enum.Material.Wood)
+	P(m, "Ball", Vector3.new(1.3, 1.0, 1.3), at + Vector3.new(0, 1.75, 0), rgb(50, 120, 60), Enum.Material.Grass)
+end
+MINI.Crater = function(m, at)
+	P(m, "Cyl", Vector3.new(0.15, 1.5, 1.5), CFrame.new(at + Vector3.new(0, 0.08, 0)) * UP, rgb(45, 38, 32), Enum.Material.Slate)
+	P(m, "Ball", Vector3.new(0.6, 0.6, 0.6), at + Vector3.new(0, 0.35, 0), rgb(255, 140, 40), Enum.Material.Neon)
+	P(m, "Block", Vector3.new(0.35, 0.35, 0.12), CFrame.new(at + Vector3.new(0.45, 0.9, 0)) * CFrame.Angles(0, 0, math.pi / 4), rgb(255, 240, 120), Enum.Material.Neon)
+end
+MINI.Bigfoot = function(m, at)
+	local fur = rgb(95, 65, 45)
+	P(m, "Block", Vector3.new(0.7, 0.9, 0.5), at + Vector3.new(0, 0.95, 0), fur, Enum.Material.Fabric)
+	P(m, "Ball", Vector3.new(0.55, 0.55, 0.55), at + Vector3.new(0, 1.65, 0), fur, Enum.Material.Fabric)
+	for _, side in { -1, 1 } do
+		P(m, "Block", Vector3.new(0.22, 0.9, 0.22), at + Vector3.new(side * 0.48, 0.85, 0), fur, Enum.Material.Fabric)
+		P(m, "Block", Vector3.new(0.3, 0.5, 0.3), at + Vector3.new(side * 0.2, 0.25, 0), fur, Enum.Material.Fabric)
+		P(m, "Block", Vector3.new(0.34, 0.12, 0.6), at + Vector3.new(side * 0.2, 0.06, -0.12), fur, Enum.Material.Fabric)
+	end
 end
 MINI.Den = function(m, at)
 	P(m, "Ball", Vector3.new(1.6, 1.3, 1.4), at + Vector3.new(0, 0.3, 0), rgb(85, 85, 92), Enum.Material.Slate)
@@ -697,13 +734,13 @@ local function buildShelf(player)
 	local base = plot.model.Base
 	local origin = base.Position + Vector3.new(-base.Size.X / 2 - 6, base.Size.Y / 2, 13.5)
 	local m = model("ExplorerShelf")
-	local top = P(m, "Block", Vector3.new(2, 0.25, 8.4), origin + Vector3.new(0, 2.2, 0), rgb(120, 85, 55), Enum.Material.Wood)
-	for _, z in { -3.8, 3.8 } do
+	local top = P(m, "Block", Vector3.new(2, 0.25, 13.4), origin + Vector3.new(0, 2.2, 0), rgb(120, 85, 55), Enum.Material.Wood)
+	for _, z in { -6.3, 6.3 } do
 		P(m, "Block", Vector3.new(1.8, 2.1, 0.3), origin + Vector3.new(0, 1.05, z), rgb(95, 65, 40), Enum.Material.Wood)
 	end
 	for i, sight in SIGHTS do
 		if data.sights[sight.key] then
-			MINI[sight.key](m, origin + Vector3.new(0, 2.33, (i - 2.5) * 2))
+			MINI[sight.key](m, origin + Vector3.new(0, 2.33, (i - 4) * 1.8))
 		end
 	end
 	sign(top, ("🧭 Explorer  %d / %d"):format(sightCount(data), #SIGHTS), rgb(255, 230, 150), 3, 24, 9)
@@ -718,18 +755,427 @@ function WildsQuests.addPlayer(player)
 	end
 end
 
+-- Seen on the move (Bigfoot, a crater): same rule, home alive for the trophy.
+local function spotted(player, key, text)
+	local state = carry[player]
+	local data = DataService.get(player)
+	if not state or not data or state.seen[key] or (data.sights and data.sights[key]) then
+		return
+	end
+	state.seen[key] = true
+	notify(player, text, rgb(255, 230, 150), true)
+end
+
+local function flat(a, b)
+	return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+
+-- Campfires and the lookout tree -------------------------------------------------------
+local CAMPS = { "Camp1", "Camp2", "Camp3" }
+
+local function isSafe(_player, root)
+	for _, key in CAMPS do
+		if flat(W.Sites[key], root.Position) < W.SafeRadius then
+			return true
+		end
+	end
+	return root.Position.Y > 25 and flat(W.Sites.Lookout, root.Position) < 18 -- up the lookout tree
+end
+
+local function buildCamp(key)
+	local at = W.Sites[key]
+	local centre = Vector3.new(at.X, 0, at.Z)
+	local m = model("Campfire")
+	m.Parent = folder
+	-- A warm circle on the ground shows where it is safe.
+	local ring = P(m, "Cyl", Vector3.new(0.1, W.SafeRadius * 2, W.SafeRadius * 2), CFrame.new(centre + Vector3.new(0, 0.12, 0)) * UP, rgb(255, 170, 80), Enum.Material.Neon)
+	ring.Transparency = 0.88
+	for i = 1, 9 do
+		local a = i / 9 * math.pi * 2
+		P(m, "Ball", Vector3.new(1.1, 0.9, 1.1), centre + Vector3.new(math.cos(a) * 2.3, 0.4, math.sin(a) * 2.3), rgb(130, 130, 135), Enum.Material.Slate, true)
+	end
+	for i = 1, 3 do
+		P(m, "Cyl", Vector3.new(3.2, 0.6, 0.6), CFrame.new(centre + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, i * 2.1, math.rad(35)), rgb(90, 60, 40), Enum.Material.Wood)
+	end
+	local heart = P(m, "Ball", Vector3.new(1.2, 1.2, 1.2), centre + Vector3.new(0, 0.8, 0), rgb(255, 120, 30), Enum.Material.Neon)
+	local fire = Instance.new("Fire")
+	fire.Heat = 9
+	fire.Size = 7
+	fire.Parent = heart
+	local light = Instance.new("PointLight")
+	light.Color = rgb(255, 170, 80)
+	light.Range = 26
+	light.Brightness = 1.6
+	light.Parent = heart
+	-- Log seats to rest and meet on.
+	for i = 0, 2 do
+		local a = i / 3 * math.pi * 2 + 0.5
+		local spot = centre + Vector3.new(math.cos(a) * 6, 0, math.sin(a) * 6)
+		local seat = Instance.new("Seat")
+		seat.Anchored = true
+		seat.Size = Vector3.new(4, 1, 1.4)
+		seat.Color = rgb(120, 85, 55)
+		seat.Material = Enum.Material.Wood
+		seat.TopSurface = Enum.SurfaceType.Smooth
+		seat.CFrame = CFrame.lookAt(spot + Vector3.new(0, 0.7, 0), centre + Vector3.new(0, 0.7, 0))
+		seat.Parent = m
+	end
+	sign(heart, "🔥 Safe camp", rgb(255, 200, 120), 5, 40, 7)
+end
+
+local function buildLookout()
+	local at = W.Sites.Lookout
+	local face = CFrame.lookAt(Vector3.new(at.X, 0, at.Z), Vector3.new(0, 0, 0)) -- ladder on the garden side
+	local m = model("LookoutTree")
+	m.Parent = folder
+	local bark = rgb(100, 68, 42)
+	local function add(shape, size, offset, color, material, solid)
+		return P(m, shape, size, face * offset, color, material, solid)
+	end
+	add("Cyl", Vector3.new(52, 9, 9), CFrame.new(0, 26, 0) * UP, bark, Enum.Material.Wood, true) -- the trunk
+	for i = 1, 5 do -- roots
+		local a = i / 5 * math.pi * 2
+		add("Ball", Vector3.new(4, 3, 4), CFrame.new(math.cos(a) * 5, 0.8, math.sin(a) * 5), bark, Enum.Material.Wood, true)
+	end
+	-- The deck, 42 studs up, with a railing.
+	add("Cyl", Vector3.new(1, 24, 24), CFrame.new(0, 42, 0) * UP, rgb(150, 100, 55), Enum.Material.WoodPlanks, true)
+	for i = 1, 18 do
+		local a = i / 18 * math.pi * 2
+		local x, z = math.sin(a) * 11.4, -math.cos(a) * 11.4
+		if i ~= 18 and i ~= 1 and i ~= 17 then -- gap where the ladder comes up
+			add("Block", Vector3.new(0.5, 3.4, 0.5), CFrame.new(x, 44.2, z), bark, Enum.Material.Wood, true)
+			add("Block", Vector3.new(4.2, 0.4, 0.4), CFrame.new(x, 45.8, z) * CFrame.Angles(0, -a, 0), bark, Enum.Material.Wood, true)
+		end
+	end
+	-- The treehouse roof and the leaves above.
+	add("Cyl", Vector3.new(1, 19, 19), CFrame.new(0, 51.5, 0) * UP, rgb(120, 45, 40), Enum.Material.WoodPlanks)
+	add("Cyl", Vector3.new(1.2, 12, 12), CFrame.new(0, 52.6, 0) * UP, rgb(140, 55, 45), Enum.Material.WoodPlanks)
+	for i = 1, 4 do
+		local a = i / 4 * math.pi * 2 + 0.6
+		add("Block", Vector3.new(0.6, 9, 0.6), CFrame.new(math.cos(a) * 8, 46.8, math.sin(a) * 8), bark, Enum.Material.Wood, true)
+	end
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		add("Ball", Vector3.new(20, 14, 20), CFrame.new(math.cos(a) * 9, 60, math.sin(a) * 9), rgb(45, 110, 55), Enum.Material.Grass)
+	end
+	add("Ball", Vector3.new(24, 18, 24), CFrame.new(0, 66, 0), rgb(55, 125, 60), Enum.Material.Grass)
+	local lamp = add("Ball", Vector3.new(1, 1, 1), CFrame.new(0, 49.5, -5.2), rgb(255, 220, 140), Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Color = rgb(255, 210, 140)
+	light.Range = 30
+	light.Parent = lamp
+	-- A ladder anyone can climb (Roblox climbs truss parts by itself).
+	local ladder = Instance.new("TrussPart")
+	ladder.Anchored = true
+	ladder.Size = Vector3.new(2, 46, 2)
+	ladder.Color = rgb(170, 120, 70)
+	ladder.CFrame = face * CFrame.new(0, 23, -13.1)
+	ladder.Parent = m
+	sign(ladder, "🌳 Lookout Tree: climb up!", rgb(190, 255, 170), -16, 45, 12)
+end
+
+-- Bigfoot ----------------------------------------------------------------------------------
+local bigfoot = nil -- { root, hideAt, fleeing }
+
+local function buildBigfoot()
+	local fur = rgb(95, 65, 45)
+	local dark = rgb(70, 48, 34)
+	local root = Instance.new("Part")
+	root.Name = "Bigfoot"
+	root.Size = Vector3.new(5, 7, 3.4)
+	root.Color = fur
+	root.Material = Enum.Material.Fabric
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.CFrame = CFrame.new()
+	local function add(size, offset, color, shape, material)
+		local p = Instance.new("Part")
+		if shape then
+			p.Shape = shape
+		end
+		p.Size = size
+		p.Color = color
+		p.Material = material or Enum.Material.Fabric
+		p.Massless = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CFrame = typeof(offset) == "CFrame" and offset or CFrame.new(offset)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = root, p
+		weld.Parent = p
+		p.Parent = root
+		return p
+	end
+	local ball = Enum.PartType.Ball
+	add(Vector3.new(3.8, 3.8, 3.8), Vector3.new(0, 5, -0.2), fur, ball) -- head
+	add(Vector3.new(2.4, 1.6, 1), Vector3.new(0, 4.6, -1.7), rgb(150, 110, 80), ball) -- face
+	add(Vector3.new(4, 1.4, 3.6), Vector3.new(0, 6.4, 0), dark, ball) -- shaggy brow
+	for _, side in { -1, 1 } do
+		add(Vector3.new(0.6, 0.6, 0.3), Vector3.new(side * 0.6, 5.1, -2.05), rgb(255, 255, 255), ball, Enum.Material.SmoothPlastic) -- wide, shy eyes
+		add(Vector3.new(0.3, 0.3, 0.2), Vector3.new(side * 0.6, 5.1, -2.2), rgb(20, 20, 20), ball, Enum.Material.SmoothPlastic)
+		add(Vector3.new(1.7, 8, 1.7), CFrame.new(side * 3.3, -0.6, 0) * CFrame.Angles(0, 0, side * math.rad(6)), fur) -- long arms
+		add(Vector3.new(2.1, 2.1, 2.1), Vector3.new(side * 3.7, -5, 0), dark, ball) -- hands
+		add(Vector3.new(2.1, 5.5, 2.1), Vector3.new(side * 1.3, -6.2, 0), fur) -- legs
+		add(Vector3.new(2.6, 1.1, 5), Vector3.new(side * 1.3, -9.4, -1.2), dark) -- very big feet
+	end
+	add(Vector3.new(4, 4.5, 0.6), Vector3.new(0, -0.3, -1.6), rgb(125, 90, 62)) -- lighter chest
+	return root, 10 -- root, height of its centre above the ground
+end
+
+local function bigfootLeaves(fast)
+	local b = bigfoot
+	if not b or b.fleeing then
+		return
+	end
+	b.fleeing = true
+	local here = b.root.Position
+	local out = Vector3.new(here.X, 0, here.Z)
+	out = out.Magnitude > 1 and out.Unit or Vector3.new(1, 0, 0)
+	local away = here + out * 70 -- off toward the mountains
+	b.root.CFrame = CFrame.lookAt(here, Vector3.new(away.X, here.Y, away.Z))
+	TweenService:Create(b.root, TweenInfo.new(fast and 2.2 or 4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.lookAt(away, away + out) }):Play()
+	task.delay(fast and 2.3 or 4.1, function()
+		b.root:Destroy()
+		if bigfoot == b then
+			bigfoot = nil
+		end
+	end)
+end
+
+local function bigfootPeeks()
+	if bigfoot then
+		return
+	end
+	-- Somewhere among the trees, a little way from someone who is foraging.
+	local watchers = {}
+	for player in carry do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			table.insert(watchers, root)
+		end
+	end
+	if #watchers == 0 then
+		return
+	end
+	local near = watchers[rng:NextInteger(1, #watchers)].Position
+	local a = rng:NextNumber() * math.pi * 2
+	local spot = Vector3.new(near.X + math.cos(a) * 58, 0, near.Z + math.sin(a) * 58)
+	local distance = math.clamp(spot.Magnitude, W.Inner + 22, W.Outer - 4)
+	spot = spot.Unit * distance
+	local root, height = buildBigfoot()
+	root.CFrame = CFrame.lookAt(Vector3.new(spot.X, height, spot.Z), Vector3.new(near.X, height, near.Z))
+	root.Parent = folder
+	bigfoot = { root = root, hideAt = os.clock() + 40 }
+end
+
+-- Fireflies ---------------------------------------------------------------------------------
+local fireflies = {} -- { part, position }
+
+local function spawnFirefly()
+	local position = WildsService.freeSpot(W.Inner + 8, W.Outer - 6, 3.2)
+	local fly = P(folder, "Ball", Vector3.new(0.5, 0.5, 0.5), position, rgb(210, 255, 110), Enum.Material.Neon)
+	fly.Name = "Firefly"
+	local light = Instance.new("PointLight")
+	light.Color = rgb(210, 255, 110)
+	light.Range = 10
+	light.Brightness = 1.5
+	light.Parent = fly
+	local trail = Instance.new("Sparkles")
+	trail.SparkleColor = rgb(210, 255, 110)
+	trail.Parent = fly
+	local entry = { part = fly, position = position }
+	table.insert(fireflies, entry)
+	table.insert(WildsService.extra, entry)
+end
+
+local function clearFirefly(entry)
+	local index = table.find(fireflies, entry)
+	if index then
+		table.remove(fireflies, index)
+	end
+	index = table.find(WildsService.extra, entry)
+	if index then
+		table.remove(WildsService.extra, index)
+	end
+	entry.part:Destroy()
+end
+
+local wasNight = false
+local function nightCheck()
+	local night = NightService ~= nil and NightService.isNight() == true
+	if night and not wasNight then
+		for _ = 1, W.FireflyCount do
+			spawnFirefly()
+		end
+	elseif not night and wasNight then
+		for i = #fireflies, 1, -1 do
+			clearFirefly(fireflies[i])
+		end
+	end
+	wasNight = night
+end
+
+-- Lost baby animals ---------------------------------------------------------------------------
+local BABIES = {
+	{ pet = "Deer", name = "fawn", parent = "mother deer" },
+	{ pet = "Polar Bear", name = "bear cub", parent = "mother bear" },
+}
+local baby = nil -- { def, root, spot = { position }, follower = Player? }
+local babyIndex = 0
+
+local function placeBaby()
+	local position = WildsService.freeSpot(W.Inner + W.SeedDeep + 4, W.Outer - 8, 1.7)
+	baby.spot = { position = position }
+	table.insert(WildsService.extra, baby.spot)
+	baby.root.CFrame = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber() * 6, 0)
+	baby.label.Text = ("😢 Lost %s"):format(baby.def.name)
+end
+
+local function spawnBaby()
+	if baby then
+		return
+	end
+	babyIndex = babyIndex % #BABIES + 1
+	local def = BABIES[babyIndex]
+	local ok, root = pcall(PetModels.build, def.pet, false)
+	if not ok or typeof(root) ~= "Instance" then
+		return
+	end
+	root.Name = "LostBaby"
+	root.Anchored = true
+	root.Parent = folder
+	baby = { def = def, root = root }
+	baby.label = sign(root, "", rgb(255, 235, 170), 3, 45, 7)
+	placeBaby()
+end
+
+local function babyFree()
+	if baby and baby.spot then
+		local index = table.find(WildsService.extra, baby.spot)
+		if index then
+			table.remove(WildsService.extra, index)
+		end
+		baby.spot = nil
+	end
+end
+
+-- Meteor crater ---------------------------------------------------------------------------------
+local crater = nil -- { model, position, taken = { [userId] = true } }
+
+local nextCraterAt = 0
+function WildsQuests.meteorLanded()
+	-- At most one crater every 10 minutes, so it stays an event.
+	if crater or not folder or os.clock() < nextCraterAt then
+		return
+	end
+	nextCraterAt = os.clock() + 600
+	local position = WildsService.freeSpot(W.Inner + W.SeedDeep, W.Outer - 8, 0)
+	local centre = Vector3.new(position.X, 0, position.Z)
+	local m = model("MeteorCrater")
+	m.Parent = folder
+	P(m, "Cyl", Vector3.new(0.3, 18, 18), CFrame.new(centre + Vector3.new(0, 0.14, 0)) * UP, rgb(40, 34, 30), Enum.Material.Slate)
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2
+		P(m, "Ball", Vector3.new(2.6, 1.8 + (i % 3) * 0.5, 2.6), centre + Vector3.new(math.cos(a) * 8.6, 0.5, math.sin(a) * 8.6), rgb(70, 60, 55), Enum.Material.Slate, true)
+	end
+	local rock = P(m, "Ball", Vector3.new(4, 3.4, 4), centre + Vector3.new(0, 1.2, 0), rgb(255, 130, 40), Enum.Material.Neon)
+	local fire = Instance.new("Fire")
+	fire.Heat = 6
+	fire.Size = 6
+	fire.Parent = rock
+	local light = Instance.new("PointLight")
+	light.Color = rgb(255, 220, 120)
+	light.Range = 40
+	light.Brightness = 2
+	light.Parent = rock
+	-- Star seeds lying around it.
+	local gold = rgb(255, 240, 120)
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2 + 0.4
+		local at = CFrame.new(centre + Vector3.new(math.cos(a) * 5, 1.1, math.sin(a) * 5)) * CFrame.Angles(0, a, 0)
+		P(m, "Block", Vector3.new(1, 1, 0.4), at, gold, Enum.Material.Neon)
+		P(m, "Block", Vector3.new(1, 1, 0.4), at * CFrame.Angles(0, 0, math.pi / 4), rgb(255, 250, 200), Enum.Material.Neon)
+	end
+	-- A beam into the sky so everyone can race to it.
+	local beam = P(m, "Cyl", Vector3.new(160, 1.2, 1.2), CFrame.new(centre + Vector3.new(0, 80, 0)) * UP, gold, Enum.Material.Neon)
+	beam.Transparency = 0.5
+	sign(rock, "☄️ Star seeds: one each!", gold, 6, 70, 12)
+	local entry = { model = m, position = centre, taken = {} }
+	crater = entry
+	table.insert(WildsService.extra, entry)
+	announce("☄️ A meteor crashed in the Wilds! Follow the golden beam: one star seed for everyone who gets there.", gold)
+	task.delay(W.CraterSeconds, function()
+		if crater == entry then
+			crater = nil
+		end
+		local index = table.find(WildsService.extra, entry)
+		if index then
+			table.remove(WildsService.extra, index)
+		end
+		m:Destroy()
+	end)
+end
+
 -- Hooks from the Wilds -------------------------------------------------------------------
-local function onTick(player, _run, root)
+local function onTick(player, run, root, dt)
 	local state = carry[player]
 	if not state then
-		state = { parts = 0, seen = {} }
+		state = { parts = 0, flies = 0, seen = {} }
 		carry[player] = state
+	end
+	-- Bigfoot is shy: get close and he is off.
+	if bigfoot and not bigfoot.fleeing and flat(bigfoot.root.Position, root.Position) < 36 then
+		spotted(player, "Bigfoot", "You spotted BIGFOOT! Get home alive to earn the rarest trophy.")
+		bigfootLeaves(true)
+	end
+	-- Fireflies: walk into one to catch it.
+	for i = #fireflies, 1, -1 do
+		local entry = fireflies[i]
+		if flat(entry.position, root.Position) < 5 then
+			clearFirefly(entry)
+			state.flies += 1
+			notify(player, ("Caught a firefly! Carrying %d. Walk home to keep them."):format(state.flies), rgb(210, 255, 110))
+			task.delay(20, function()
+				if wasNight then
+					spawnFirefly()
+				end
+			end)
+		end
+	end
+	-- A lost baby animal follows whoever finds it first.
+	if baby then
+		if not baby.follower and baby.spot and flat(baby.spot.position, root.Position) < 7 then
+			baby.follower = player
+			babyFree()
+			baby.label.Text = ("%s's %s"):format(player.DisplayName, baby.def.name)
+			notify(player, ("The lost %s trusts you! Lead it home."):format(baby.def.name), rgb(255, 235, 170), true)
+		end
+		if baby.follower == player then
+			local here = baby.root.Position
+			local goal = (root.CFrame * CFrame.new(2.5, 0, 5)).Position
+			goal = Vector3.new(goal.X, here.Y, goal.Z)
+			local step = goal - here
+			if step.Magnitude > 0.6 then
+				local nextSpot = here + step.Unit * math.min(step.Magnitude, 22 * (dt or 0.03))
+				baby.root.CFrame = CFrame.lookAt(nextSpot, Vector3.new(goal.X, nextSpot.Y, goal.Z))
+			end
+		end
+	end
+	-- Meteor crater: one star seed each.
+	if crater and not crater.taken[player.UserId] and flat(crater.position, root.Position) < 10 then
+		crater.taken[player.UserId] = true
+		run.haul.Starbloom = (run.haul.Starbloom or 0) + 1
+		run.carried += 1
+		notify(player, "You grabbed a STAR SEED! Walk home to keep it.", rgb(255, 240, 120), true)
+		spotted(player, "Crater", "Discovered: A Meteor Crater! Get home alive to earn the trophy.")
 	end
 	-- Sights: seen now, but the trophy only counts once they get home.
 	local data = DataService.get(player)
 	for _, sight in SIGHTS do
 		local site = W.Sites[sight.key]
-		if not state.seen[sight.key] and data and not (data.sights and data.sights[sight.key]) and (Vector3.new(site.X, root.Position.Y, site.Z) - root.Position).Magnitude < SEE_RANGE then
+		if site and root.Position.Y >= (sight.high or -100) and not state.seen[sight.key] and data and not (data.sights and data.sights[sight.key]) and (Vector3.new(site.X, root.Position.Y, site.Z) - root.Position).Magnitude < (sight.high and 16 or SEE_RANGE) then
 			state.seen[sight.key] = true
 			notify(player, ("Discovered: %s! Get home alive to earn the trophy."):format(sight.name), rgb(255, 230, 150), true)
 		end
@@ -787,6 +1233,39 @@ local function onHome(player)
 	if lost and lost.holder == player then
 		lostDelivered(player)
 	end
+	if data and (state.flies or 0) > 0 then
+		data.fireflies = (data.fireflies or 0) + state.flies
+		local made = data.fireflies // W.FirefliesPerLantern
+		if made > 0 then
+			data.fireflies -= made * W.FirefliesPerLantern
+			data.decorStored = data.decorStored or {}
+			data.decorStored["Firefly Lantern"] = (data.decorStored["Firefly Lantern"] or 0) + made
+			notify(player, "Your fireflies made a Firefly Lantern! Place it from Garden Decor at the mall.", rgb(210, 255, 110), true)
+		else
+			notify(player, ("Fireflies safe: %d of %d for a Firefly Lantern."):format(data.fireflies, W.FirefliesPerLantern), rgb(210, 255, 110), true)
+		end
+		onChanged(player)
+	end
+	if baby and baby.follower == player then
+		local def = baby.def
+		baby.root:Destroy()
+		baby = nil
+		task.delay(W.BabyEvery, spawnBaby)
+		if data then
+			local options = {}
+			for _, name in Seeds.Order do
+				if Seeds.ByName[name].rarity == "Uncommon" then
+					table.insert(options, name)
+				end
+			end
+			local seed = options[rng:NextInteger(1, math.max(1, #options))] or Seeds.Order[1]
+			data.seeds[seed] = (data.seeds[seed] or 0) + 2
+			data.coins += W.BabyCoins
+			data.babiesSaved = (data.babiesSaved or 0) + 1
+			notify(player, ("The %s is home! Its %s left you a gift: %d Coins and 2 %s seeds."):format(def.name, def.parent, W.BabyCoins, seed), rgb(120, 255, 140), true)
+			onChanged(player)
+		end
+	end
 end
 
 -- The wolves won, or the carrier left: whatever they carried is dropped.
@@ -795,6 +1274,13 @@ local function onDropped(player)
 	carry[player] = nil
 	if state and state.model then
 		state.model:Destroy()
+	end
+	if baby and baby.follower == player then
+		baby.follower = nil
+		placeBaby() -- it ran back into the woods, scared
+		if player.Parent then
+			notify(player, ("The %s got scared and ran back into the woods."):format(baby.def.name), rgb(255, 160, 120))
+		end
 	end
 	if lost and lost.holder == player then
 		lost.holder = nil
@@ -876,6 +1362,18 @@ function WildsQuests.selfTest()
 	return built, lost ~= nil, #shipParts
 end
 
+-- For the boot test: Bigfoot, the baby, the crater and fireflies right now.
+function WildsQuests.debug()
+	return {
+		bigfoot = bigfoot and bigfoot.root.Position or nil,
+		peek = bigfootPeeks,
+		baby = baby and baby.spot and baby.spot.position or nil,
+		crater = crater and crater.position or nil,
+		fireflies = fireflies,
+		safe = isSafe,
+	}
+end
+
 function WildsQuests.start(deps, services)
 	DataService = deps.DataService
 	onChanged = deps.onChanged
@@ -886,6 +1384,8 @@ function WildsQuests.start(deps, services)
 	GnomeService = services.GnomeService
 	World = services.World
 	PlotService = services.PlotService
+	NightService = services.NightService
+	announce = deps.announce
 	Mall = services.Mall
 	LOST[1].at = Vector3.new(-13, 0, 0) -- Rancher Roy, middle of the plaza (see World.build)
 	LOST[2].at = Mall.Defense
@@ -895,7 +1395,11 @@ function WildsQuests.start(deps, services)
 	folder.Name = "WildsQuests"
 	folder.Parent = workspace
 
-	for name, build in { UFO = buildUfoSite, Cabin = buildCabin, Den = buildDen, Garden = buildGarden } do
+	for _, key in CAMPS do
+		pcall(buildCamp, key)
+	end
+	WildsService.safeCheck = isSafe
+	for name, build in { UFO = buildUfoSite, Cabin = buildCabin, Den = buildDen, Garden = buildGarden, Lookout = buildLookout } do
 		local ok, err = pcall(build)
 		if not ok then
 			warn("[WildsQuests] " .. name .. " failed to build:", err)
@@ -909,6 +1413,27 @@ function WildsQuests.start(deps, services)
 	WildsService.hooks.defeat = onDropped
 	WildsService.hooks.wolf = onWolf
 	task.delay(45, loseNext)
+	task.delay(90, spawnBaby)
+	-- Slow jobs: night fireflies, and Bigfoot coming and going.
+	task.spawn(function()
+		local nextPeek = os.clock() + W.BigfootEvery[1]
+		while true do
+			task.wait(2)
+			local ok, err = pcall(function()
+				nightCheck()
+				local now = os.clock()
+				if bigfoot and not bigfoot.fleeing and now >= bigfoot.hideAt then
+					bigfootLeaves(false) -- nobody came: he wanders off
+				elseif not bigfoot and now >= nextPeek then
+					nextPeek = now + rng:NextNumber(W.BigfootEvery[1], W.BigfootEvery[2])
+					bigfootPeeks()
+				end
+			end)
+			if not ok then
+				warn("[WildsQuests] slow loop failed:", err)
+			end
+		end
+	end)
 end
 
 return WildsQuests

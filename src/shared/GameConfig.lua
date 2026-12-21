@@ -63,7 +63,15 @@ local GameConfig = {
 		WolfBitePerLevel = 5,
 		WolfCoins = 15, -- per danger level, when your pets beat one
 		-- Fixed places deep in the woods (see WildsQuests.lua). Trees and finds keep clear.
-		Sites = { Ufo = Vector3.new(-162, 0, -59), Cabin = Vector3.new(29, 0, 165), Den = Vector3.new(142, 0, -120), Garden = Vector3.new(-130, 0, 109) },
+		Sites = { Ufo = Vector3.new(-162, 0, -59), Cabin = Vector3.new(29, 0, 165), Den = Vector3.new(142, 0, -120), Garden = Vector3.new(-130, 0, 109), Lookout = Vector3.new(-28, 0, -158), Camp1 = Vector3.new(150, 0, 40), Camp2 = Vector3.new(-158, 0, 28), Camp3 = Vector3.new(55, 0, -150) },
+		SafeRadius = 14, -- studs around a campfire where wolves will not come
+		SafeRing = 19, -- how far back the pack waits while the player is somewhere safe
+		BigfootEvery = { 90, 200 }, -- seconds between Bigfoot peeking out
+		FireflyCount = 12, -- out at night
+		FirefliesPerLantern = 5,
+		BabyEvery = 300, -- seconds between lost baby animals
+		BabyCoins = 50,
+		CraterSeconds = 240, -- how long a meteor crater stays
 		Alpha = { Hp = 300, Bite = 18, Speed = 14, Coins = 150, RestSeconds = 300 }, -- the den's mini-boss
 		LostEvery = 240, -- seconds after one lost thing is returned before a vendor loses the next
 		LostCoins = 75, -- Coins for bringing a vendor's lost thing home

@@ -39,7 +39,7 @@ local function pickSeed()
 	local rarity = roll < RARE.Epic and "Epic" or (roll < RARE.Epic + RARE.Legendary and "Legendary" or "Mythic")
 	local options = {}
 	for _, name in Seeds.Order do
-		if Seeds.ByName[name].rarity == rarity then
+		if Seeds.ByName[name].rarity == rarity and not Seeds.ByName[name].wildOnly then
 			table.insert(options, name)
 		end
 	end

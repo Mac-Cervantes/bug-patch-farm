@@ -12,6 +12,7 @@ export type SeedInfo = {
 	restockChance: number,
 	stock: { number },
 	color: Color3,
+	wildOnly: boolean?, -- never sold or foraged: only found in a meteor crater in the Wilds
 }
 
 local Seeds = {}
@@ -38,6 +39,7 @@ local list: { SeedInfo } = {
 	{ name = "Dragon Pepper", rarity = "Epic", cost = 3500, growTime = 1650, sellValue = 9000, restockChance = 0.15, stock = { 2, 4 }, color = Color3.fromRGB(200, 20, 20) },
 	{ name = "Moonflower", rarity = "Legendary", cost = 25000, growTime = 3600, sellValue = 80000, restockChance = 0.05, stock = { 1, 1 }, color = Color3.fromRGB(200, 210, 255) },
 	{ name = "Candy Tree", rarity = "Legendary", cost = 28000, growTime = 3900, sellValue = 90000, restockChance = 0.05, stock = { 1, 1 }, color = Color3.fromRGB(255, 150, 220) },
+	{ name = "Starbloom", rarity = "Epic", cost = 0, growTime = 900, sellValue = 2500, restockChance = 0, stock = { 0, 0 }, color = Color3.fromRGB(255, 240, 120), wildOnly = true },
 	{ name = "Starfruit Vine", rarity = "Mythic", cost = 200000, growTime = 10800, sellValue = 750000, restockChance = 0.01, stock = { 1, 1 }, color = Color3.fromRGB(255, 250, 120) },
 }
 

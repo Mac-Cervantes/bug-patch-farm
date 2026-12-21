@@ -345,6 +345,22 @@ builders["Starfruit Vine"] = function(m, color)
 	glow(middle, color, 2, 16)
 end
 
+-- Starbloom: grown from a star seed out of a meteor crater. A dark stem
+-- with one big glowing star for a flower and two small ones budding.
+builders["Starbloom"] = function(m, color)
+	cyl(m, 0.3, 3.2, CFrame.new(0, 1.6, 0), STEM, GRASS)
+	leaf(m, 0.4, 1.0, 0.1, 1.5, 0.8, 0.5, LEAF_DARK)
+	leaf(m, 0.4 + math.pi, 1.5, 0.1, 1.4, 0.8, 0.5, LEAF)
+	local function star(pos: Vector3, size: number): Part
+		block(m, Vector3.new(size, size, size * 0.4), CFrame.new(pos), color)
+		return block(m, Vector3.new(size, size, size * 0.4), CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 4), lighter(color, 0.3), NEON)
+	end
+	local top = star(Vector3.new(0, 3.9, 0), 1.5)
+	star(Vector3.new(-0.9, 2.5, 0), 0.6)
+	star(Vector3.new(0.9, 2.9, 0), 0.6)
+	glow(top, color, 1.5, 12)
+end
+
 -- Fallback ----------------------------------------------------------
 
 local function buildSprout(m: Model, color: Color3)

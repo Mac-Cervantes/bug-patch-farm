@@ -53,7 +53,7 @@ local function seedFor(distance, edge)
 	end
 	local options = {}
 	for _, name in Seeds.Order do
-		if Seeds.ByName[name].rarity == rarity then
+		if Seeds.ByName[name].rarity == rarity and not Seeds.ByName[name].wildOnly then
 			table.insert(options, name)
 		end
 	end
@@ -253,7 +253,7 @@ local function treasureSeed()
 	end
 	local options = {}
 	for _, name in Seeds.Order do
-		if Seeds.ByName[name].rarity == rarity then
+		if Seeds.ByName[name].rarity == rarity and not Seeds.ByName[name].wildOnly then
 			table.insert(options, name)
 		end
 	end
@@ -545,10 +545,15 @@ local function tick(dt)
 			run.told = true
 			notify(player, "THE WILDS! Grab glowing seeds, then walk home to keep them. Wolves get tougher the longer you stay.", Color3.fromRGB(255, 200, 90), true)
 		end
-		run.time += dt
+		-- Safe places (campfires, the lookout tree): the danger stops rising
+		-- there and wolves keep back, but it never goes down.
+		run.safe = WildsService.safeCheck ~= nil and WildsService.safeCheck(player, root) == true
+		if not run.safe then
+			run.time += dt
+		end
 		local danger = level(run)
 		hook("tick", player, run, root, dt)
-		run.label.Text = ("Danger %d   Seeds %d"):format(danger, run.carried)
+		run.label.Text = run.safe and ("🔥 Safe here   Seeds %d"):format(run.carried) or ("Danger %d   Seeds %d"):format(danger, run.carried)
 		run.label.TextColor3 = Color3.fromRGB(120, 255, 140):Lerp(Color3.fromRGB(255, 50, 50), math.min(danger - 1, 6) / 6)
 
 		-- Dig up treasure by staying on an X. Each player has their own
@@ -605,7 +610,7 @@ local function tick(dt)
 		-- pack comes a while after the last one is beaten.
 		if #run.wolves > 0 then
 			run.nextWolf = math.max(run.nextWolf, run.time + W.WolfEvery)
-		elseif run.time >= run.nextWolf then
+		elseif run.time >= run.nextWolf and not run.safe then
 			run.nextWolf = run.time + W.WolfEvery
 			local first = rng:NextNumber() * math.pi * 2
 			for n = 1, W.PackSize do
@@ -637,12 +642,13 @@ local function tick(dt)
 		for i = #run.wolves, 1, -1 do
 			local wolf = run.wolves[i]
 			local position = wolf.part.Position
-			local lunging = i == math.clamp(run.lunger or 1, 1, #run.wolves)
+			local lunging = not run.safe and i == math.clamp(run.lunger or 1, 1, #run.wolves)
 			local goal = Vector3.new(root.Position.X, wolf.height, root.Position.Z)
 			if not lunging then
 				-- Hold its place in the ring, cutting off the way out.
 				local a = wolf.slot + run.circle
-				goal += Vector3.new(math.cos(a) * W.PackRing, 0, math.sin(a) * W.PackRing)
+				local ring = run.safe and W.SafeRing or W.PackRing -- they wait outside a safe place
+				goal += Vector3.new(math.cos(a) * ring, 0, math.sin(a) * ring)
 			end
 			local offset = goal - position
 			local speed = wolf.speed or math.min(W.WolfSpeed + wolf.level * W.WolfSpeedPerLevel, W.WolfSpeedMax)
