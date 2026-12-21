@@ -10,6 +10,7 @@
 --   ground       Seed Shop, Rancher Roy, Boutique, Market under the balcony
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -79,6 +80,10 @@ local function show(display)
 	end
 	display.name.Text = entry.name
 	display.price.Text = entry.price
+	if display.prompt then
+		display.prompt.ActionText = entry.action or "Buy"
+		display.prompt.ObjectText = ("%s  %s"):format(entry.name, entry.price)
+	end
 end
 
 -- A glass case with one item turning inside it. `position` is on the floor.
@@ -125,7 +130,7 @@ local function window(position, items, columnTo, header, shop, action)
 	line(0, 0.26, rgb(170, 225, 255)).Text = header or ""
 	local display = { item = item, mesh = mesh, name = line(0.26, 0.42, Color3.new(1, 1, 1)), price = line(0.68, 0.32, GOLD), items = items, index = 1 }
 	gui.Parent = glass
-	-- Tapping the case opens that shop, so "can I buy this?" is always yes.
+	-- Walk up and buy what the case is showing.
 	if shop then
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = action or "Open"
@@ -134,9 +139,12 @@ local function window(position, items, columnTo, header, shop, action)
 		prompt.MaxActivationDistance = 9
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = glass
+		display.prompt = prompt
+		display.at = position
+		-- Buys the item on show right now (or opens its screen, see Main).
 		prompt.Triggered:Connect(function(player)
-			if Mall.onOpen then
-				Mall.onOpen(player, shop)
+			if Mall.onBuy then
+				Mall.onBuy(player, shop, display.items[display.index])
 			end
 		end)
 	end
@@ -167,7 +175,7 @@ local function seedItems()
 	local list = {}
 	for _, name in Seeds.Order do
 		local info = Seeds.ByName[name]
-		table.insert(list, { name = name .. " seeds", price = coins(info.cost), color = info.color, shape = "packet" })
+		table.insert(list, { name = name .. " seeds", price = coins(info.cost), color = info.color, shape = "packet", id = name })
 	end
 	return list
 end
@@ -176,7 +184,7 @@ local function eggItems()
 	local list = {}
 	for _, egg in Pets.Eggs do
 		if egg.currency == "Coins" then
-			table.insert(list, { name = egg.name, price = coins(egg.cost), color = egg.color, shape = "egg" })
+			table.insert(list, { name = egg.name, price = coins(egg.cost), color = egg.color, shape = "egg", id = egg.name, action = "Open" })
 		end
 	end
 	return list
@@ -185,7 +193,7 @@ end
 local function marketItems()
 	local list = {}
 	for _, m in Mutations.List do
-		table.insert(list, { name = m.name .. " crops", price = ("sell for x%d"):format(m.multiplier), color = m.color, shape = "ball", neon = true })
+		table.insert(list, { name = m.name .. " crops", price = ("sell for x%d"):format(m.multiplier), color = m.color, shape = "ball", neon = true, action = "Sell all crops" })
 	end
 	return list
 end
@@ -196,7 +204,7 @@ local function packItems()
 	for i, pack in Products.Packs do
 		local product = Products[pack.key]
 		if product and product.id ~= 0 then
-			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = colors[i % #colors + 1], shape = "box" })
+			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = colors[i % #colors + 1], shape = "box", id = pack.key, pack = true })
 		end
 	end
 	return list
@@ -209,7 +217,7 @@ local function skinItems()
 		local product = skin.product and Products[skin.product]
 		local featuredNow = Cosmetics.featured(os.time()) == name
 		if product and product.id ~= 0 and not skin.holiday and (not skin.featured or featuredNow) then
-			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = skin.lawn, shape = "box" })
+			table.insert(list, { name = product.name, price = ("%d Robux"):format(product.price), color = skin.lawn, shape = "box", id = skin.product, skin = name })
 		end
 	end
 	return list
@@ -219,7 +227,7 @@ local function gymItems()
 	local list = {}
 	local colors = { speed = rgb(90, 200, 255), grow = rgb(110, 220, 110), luck = rgb(255, 215, 60), sell = rgb(255, 160, 60) }
 	for _, ability in Abilities.List do
-		table.insert(list, { name = ability.name, price = ability.text, color = colors[ability.kind] or rgb(220, 220, 220), shape = "ball", neon = ability.tier >= 3 })
+		table.insert(list, { name = ability.name, price = ability.text, color = colors[ability.kind] or rgb(220, 220, 220), shape = "ball", neon = ability.tier >= 3, action = "Open" })
 	end
 	return list
 end
@@ -227,16 +235,16 @@ end
 local function defenseItems()
 	local list = {}
 	for _, blaster in Bugs.Blasters do
-		table.insert(list, { name = blaster.name, price = blaster.cost > 0 and coins(blaster.cost) or "Free", color = blaster.color, shape = "box" })
+		table.insert(list, { name = blaster.name, price = blaster.cost > 0 and coins(blaster.cost) or "Free", color = blaster.color, shape = "box", action = "Open" })
 	end
-	table.insert(list, { name = Bugs.Confetti.name, price = coins(Bugs.Confetti.cost), color = rgb(255, 70, 90), shape = "box" })
+	table.insert(list, { name = Bugs.Confetti.name, price = coins(Bugs.Confetti.cost), color = rgb(255, 70, 90), shape = "box", action = "Open" })
 	for _, fence in Bugs.Fences do
 		if fence.cost > 0 then
-			table.insert(list, { name = fence.name .. " Fence", price = coins(fence.cost), color = fence.color, shape = "box" })
+			table.insert(list, { name = fence.name .. " Fence", price = coins(fence.cost), color = fence.color, shape = "box", action = "Open" })
 		end
 	end
 	for _, gnome in Gnomes.List do
-		table.insert(list, { name = gnome.name, price = "in Gnome Crates", color = gnome.hat, shape = "egg" })
+		table.insert(list, { name = gnome.name, price = "in Gnome Crates", color = gnome.hat, shape = "egg", action = "Open" })
 	end
 	return list
 end
@@ -244,7 +252,7 @@ end
 local function decorItems()
 	local list = {}
 	for _, item in Decor.List do
-		table.insert(list, { name = item.name, price = coins(item.cost), color = item.color, shape = "box" })
+		table.insert(list, { name = item.name, price = coins(item.cost), color = item.color, shape = "box", id = item.name })
 	end
 	return list
 end
@@ -252,9 +260,19 @@ end
 local function snackItems()
 	local list = {}
 	for _, snack in Snacks.List do
-		table.insert(list, { name = snack.icon .. " " .. snack.name, price = coins(snack.cost), color = snack.color, shape = "ball" })
+		table.insert(list, { name = snack.icon .. " " .. snack.name, price = coins(snack.cost), color = snack.color, shape = "ball", id = snack.name })
 	end
 	return list
+end
+
+local function someoneAt(position)
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - position).Magnitude <= 13 then
+			return true
+		end
+	end
+	return false
 end
 
 -- Building -------------------------------------------------------------------
@@ -329,6 +347,9 @@ function Mall.build()
 		while true do
 			task.wait(3.5)
 			for _, display in displays do
+				if display.at and someoneAt(display.at) then
+					continue -- hold the item while a player is at the case
+				end
 				display.index = display.index % #display.items + 1
 				local ok, err = pcall(show, display)
 				if not ok then

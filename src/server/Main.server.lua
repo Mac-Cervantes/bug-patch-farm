@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
+local Products = require(ReplicatedStorage.Shared.Products)
+local MarketplaceService = game:GetService("MarketplaceService")
 local Services = script.Parent:WaitForChild("Services")
 local World = require(Services.World)
 local DataService = require(Services.DataService)
@@ -494,26 +496,38 @@ TrainPet.OnServerInvoke = function(player, petId)
 	return PetService.train(player, petId)
 end
 
--- Tapping a mall window display opens the shop it belongs to.
-Mall.onOpen = function(player, shop)
-	if tooFast(player, "MallWindow") then
+-- Walking up to a mall window and tapping Buy buys the item on show, with
+-- the same checks as the vendor. Eggs open their own screen (odds are shown
+-- there); Robux items use Roblox's own purchase prompt.
+Mall.onBuy = function(player, shop, entry)
+	if tooFast(player, "MallWindow") or not DataService.get(player) or typeof(entry) ~= "table" then
 		return
 	end
+	local red, green = Color3.fromRGB(255, 120, 120), Color3.fromRGB(150, 255, 170)
 	if shop == "seeds" then
-		OpenShop:FireClient(player)
-		onChanged(player)
+		local ok, message = ShopService.buy(player, entry.id)
+		notify(player, ok and ("+1 %s"):format(entry.name) or message, ok and green or red)
 	elseif shop == "pets" then
-		OpenPetShop:FireClient(player)
+		OpenEgg:FireClient(player, entry.id)
 	elseif shop == "boutique" then
-		OpenBoutique:FireClient(player)
+		local product = Products[entry.id]
+		if not product or product.id == 0 then
+			OpenBoutique:FireClient(player)
+		elseif entry.skin and CosmeticsService.ownsSkin(player, entry.skin) then
+			notify(player, "You already own this skin. Put it on in the Shop.", green)
+		elseif entry.pack and StoreService.view(player).owned[entry.id] then
+			notify(player, "You already own this pack.", green)
+		else
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		end
 	elseif shop == "decor" then
-		OpenDecor:FireClient(player)
+		DecorService.buy(player, entry.id, "buy")
+	elseif shop == "snacks" then
+		SnackService.buy(player, entry.id)
 	elseif shop == "defense" then
 		OpenDefense:FireClient(player)
 	elseif shop == "gym" then
 		OpenGym:FireClient(player)
-	elseif shop == "snacks" then
-		OpenSnacks:FireClient(player)
 	elseif shop == "market" then
 		PlotService.sellAll(player)
 	end

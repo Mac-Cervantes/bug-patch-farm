@@ -106,14 +106,27 @@ do
 	for _, x in workspace:GetDescendants() do if x.Name == "Showpiece" then n += 1 end end
 	print("showpieces on counters", n, "(want 40)")
 end
-do -- window prompts: trigger every mall window as the player
-	local n = 0
+do -- mall windows: buy what each one shows, for every item in its rotation
+	local MallMod = require(servicesFolder.Mall)
+	local n, tries = 0, 0
 	for _, x in workspace:GetDescendants() do
 		if x.Name == "DisplayGlass" then
 			local pr = x:FindFirstChildOfClass("ProximityPrompt")
-			if pr then n += 1 for _, h in pr.Triggered.handlers do h(p1) end end
+			if pr then n += 1 for _, h in pr.Triggered.handlers do h(p1) tries += 1 end end
 		end
 	end
+	local realOs = os
+	local shift = 0
+	os = setmetatable({ clock = function() return realOs.clock() + shift end }, { __index = realOs })
+	local kinds = {}
+	local realOnBuy = MallMod.onBuy
+	for _, shop in { "seeds", "pets", "boutique", "decor", "snacks", "defense", "gym", "market" } do
+		for _, entry in { { id = "Carrot", name = "Carrot seeds" }, { id = "StarterPack", pack = true }, { id = "CandySkin", skin = "Candy" }, { id = "Bench" }, { id = "Ice Cream" }, { id = "nope" }, {} } do
+			shift += 1
+			realOnBuy(p1, shop, entry)
+		end
+	end
+	os = realOs
 	print("window prompts", n, "(want 9)")
 end
 do -- weapon hotbar
