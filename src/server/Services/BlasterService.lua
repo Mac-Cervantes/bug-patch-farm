@@ -4,6 +4,7 @@
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bugs = require(ReplicatedStorage.Shared.Bugs)
@@ -42,7 +43,17 @@ local function usingConfetti(player)
 	return data ~= nil and data.confetti == true and data.weapon == "confetti"
 end
 
+local function usingSnow(player)
+	local data = DataService.get(player)
+	return data ~= nil and data.weapon == "snow"
+end
+
 local PARTY = { Color3.fromRGB(255, 70, 90), Color3.fromRGB(255, 200, 40), Color3.fromRGB(70, 210, 110), Color3.fromRGB(70, 150, 255), Color3.fromRGB(200, 90, 255) }
+
+local function putAway(player)
+	local data = DataService.get(player)
+	return data ~= nil and data.blasterAway == true
+end
 
 -- Builds the blaster and welds it into the character's right hand.
 local function equip(player)
@@ -54,6 +65,9 @@ local function equip(player)
 	if old then
 		old:Destroy()
 	end
+	if putAway(player) then
+		return -- empty hands
+	end
 	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
 	if not hand then
 		return
@@ -62,6 +76,18 @@ local function equip(player)
 	local info = Bugs.Blasters[tier]
 	local model = Instance.new("Model")
 	model.Name = "WaterBlaster"
+	if usingSnow(player) then
+		-- A snowball held ready in the hand.
+		local ball = piece(model, Vector3.new(1.1, 1.1, 1.1), CFrame.new(0, hand.Name == "Right Arm" and -1.3 or -0.5, -0.2), Color3.fromRGB(245, 250, 255), Enum.Material.Snow, Enum.PartType.Ball)
+		ball.Name = "Barrel"
+		ball.CFrame = hand.CFrame * ball:GetAttribute("Offset")
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = hand, ball
+		weld.Parent = ball
+		model.PrimaryPart = ball
+		model.Parent = character
+		return
+	end
 	local grow = 1 + (tier - 1) * 0.18 -- better blasters are bigger
 	-- The character faces -Z; the barrel points forward from the hand.
 	local below = hand.Name == "Right Arm" and -1 or -0.2
@@ -157,13 +183,45 @@ local function burst(from, to)
 	Debris:AddItem(muzzle, 1.5)
 end
 
+-- A snowball flies from `from` to `to` and bursts into a puff of snow.
+local function snowball(from, to)
+	local ball = Instance.new("Part")
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.Shape = Enum.PartType.Ball
+	ball.Material = Enum.Material.Snow
+	ball.Color = Color3.fromRGB(245, 250, 255)
+	ball.Size = Vector3.new(1.1, 1.1, 1.1)
+	ball.Position = from
+	ball.Parent = folder
+	local flight = math.clamp((to - from).Magnitude / 70, 0.12, 0.6)
+	TweenService:Create(ball, TweenInfo.new(flight, Enum.EasingStyle.Linear), { Position = to }):Play()
+	task.delay(flight, function()
+		ball.Transparency = 1
+		local puff = Instance.new("ParticleEmitter")
+		puff.Enabled = false
+		puff.Color = ColorSequence.new(Color3.new(1, 1, 1))
+		puff.Size = NumberSequence.new(0.5)
+		puff.Lifetime = NumberRange.new(0.3, 0.6)
+		puff.Speed = NumberRange.new(6, 14)
+		puff.SpreadAngle = Vector2.new(180, 180)
+		puff.Acceleration = Vector3.new(0, -20, 0)
+		puff.Parent = ball
+		puff:Emit(16)
+	end)
+	Debris:AddItem(ball, flight + 0.8)
+end
+
 local lastBurst = {} -- [Player] = os.clock() of the last confetti shot
+local lastThrow = {} -- [Player] = os.clock() of the last snowball
 
 local function fire(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not root or not humanoid or humanoid.Health <= 0 or not DataService.get(player) then
+	if not root or not humanoid or humanoid.Health <= 0 or not DataService.get(player) or putAway(player) then
 		return
 	end
 	if usingConfetti(player) then
@@ -183,6 +241,21 @@ local function fire(player)
 			local blaster = character:FindFirstChild("WaterBlaster")
 			local barrel = blaster and blaster:FindFirstChild("Barrel")
 			burst(barrel and barrel.Position or root.Position, hits[1])
+		end
+		return
+	end
+	if usingSnow(player) then
+		local s = Bugs.Snowball
+		if os.clock() - (lastThrow[player] or 0) < s.reload then
+			return
+		end
+		local hit = BugService.blast(player, root.Position, s.range, s.damage)
+		if not hit and BossService then
+			hit = BossService.blast(player, root.Position, s.range, s.damage)
+		end
+		if hit then
+			lastThrow[player] = os.clock()
+			snowball(root.Position + Vector3.new(0, 2, 0), hit)
 		end
 		return
 	end
@@ -255,8 +328,43 @@ function BlasterService.grantConfetti(player)
 	onChanged(player)
 end
 
+-- The weapon hotbar: "none" (empty hands), "water", "confetti" or "snow".
+function BlasterService.select(player, which)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	if which == "none" then
+		data.blasterAway = true
+	elseif which == "water" or which == "snow" or (which == "confetti" and data.confetti == true) then
+		data.blasterAway = nil
+		data.weapon = which
+	else
+		return
+	end
+	equip(player)
+	onChanged(player)
+end
+
+-- For fun: with snowballs out and nothing to fight, a tap throws one
+-- straight ahead. It is only a picture: it never hurts, pushes or slows anyone.
+function BlasterService.throwForFun(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or putAway(player) or not usingSnow(player) then
+		return
+	end
+	if os.clock() - (lastThrow[player] or 0) < 0.6 then
+		return
+	end
+	lastThrow[player] = os.clock()
+	local from = root.Position + Vector3.new(0, 2, 0)
+	snowball(from, from + root.CFrame.LookVector * 45 + Vector3.new(0, -3, 0))
+end
+
 function BlasterService.removePlayer(player)
 	lastBurst[player] = nil
+	lastThrow[player] = nil
 end
 
 function BlasterService.view(player)
@@ -266,6 +374,8 @@ function BlasterService.view(player)
 		tier = tier,
 		confettiOwned = DataService.get(player) ~= nil and DataService.get(player).confetti == true,
 		confettiOn = usingConfetti(player),
+		weapon = putAway(player) and "none" or usingSnow(player) and "snow" or usingConfetti(player) and "confetti" or "water",
+		range = usingSnow(player) and Bugs.Snowball.range or usingConfetti(player) and Bugs.Confetti.range or info.range,
 		name = info.name,
 		damage = info.damage,
 		nextName = nextInfo and nextInfo.name or nil,

@@ -7,6 +7,7 @@
 --     touch Legendary or Mythic plants.
 --   * Bugs only attack plots whose owner is online.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
@@ -323,6 +324,7 @@ local function spawnBug(player, wave, kind)
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = 48
 	click.Parent = part
+	CollectionService:AddTag(part, "Attacker") -- the blaster crosshair locks onto these
 	part.Parent = folder
 	-- Placed after parenting so the welded pieces come along. Faces the garden.
 	part.CFrame = CFrame.lookAt(start, Vector3.new(center.X, start.Y, center.Z))

@@ -255,6 +255,7 @@ local function spawnBoss(theme)
 		root.Material = Enum.Material.SmoothPlastic
 	end
 	root.Name = "Boss"
+	game:GetService("CollectionService"):AddTag(root, "Attacker")
 	root.Anchored = true
 	root.CanCollide = false
 	-- Stand it on the ground: find how far the model reaches below its root.

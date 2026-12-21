@@ -74,6 +74,7 @@ local SetSkin = remote("RemoteEvent", "SetSkin") -- client -> server: skin name 
 local ToggleWear = remote("RemoteEvent", "ToggleWear") -- client -> server: outfit piece name
 local BuyGnome = remote("RemoteEvent", "BuyGnome") -- client -> server: one Gnome Crate for Coins
 local UpgradeBlaster = remote("RemoteEvent", "UpgradeBlaster") -- client -> server
+local SelectWeapon = remote("RemoteEvent", "SelectWeapon") -- client -> server: "none", "water", "confetti", "snow", or "throw" (a snowball for fun)
 local ChooseGarden = remote("RemoteEvent", "ChooseGarden") -- server -> client: friends to start beside, seconds to choose
 local GardenChosen = remote("RemoteEvent", "GardenChosen") -- client -> server: friend's user id, or 0 for anywhere
 local PetPicked = remote("RemoteEvent", "PetPicked") -- server -> client: pet name, to play the reveal
@@ -235,6 +236,16 @@ UpgradeBlaster.OnServerEvent:Connect(function(player, which)
 		BlasterService.confetti(player)
 	else
 		BlasterService.upgrade(player)
+	end
+end)
+SelectWeapon.OnServerEvent:Connect(function(player, which)
+	if tooFast(player, "SelectWeapon") or typeof(which) ~= "string" then
+		return
+	end
+	if which == "throw" then
+		BlasterService.throwForFun(player)
+	else
+		BlasterService.select(player, which)
 	end
 end)
 BugService.bossMeteor = BossService.meteor

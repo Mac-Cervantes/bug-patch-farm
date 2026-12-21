@@ -80,6 +80,16 @@ do -- the rating popup: blocked in the first 5 minutes and during a swarm, then 
 	os = realOs
 	print("rating popups: early", early, "during swarm", during, "common hatch", common, "epic hatch", first, "same day again", again, "(want 0 0 0 1 0)")
 end
+do -- weapon hotbar
+	local Blaster = require(servicesFolder.BlasterService)
+	local out = {}
+	for _, w in { "none", "snow", "confetti", "water", "bogus" } do
+		Blaster.select(p1, w)
+		table.insert(out, Blaster.view(p1).weapon .. (p1.Character:FindFirstChild("WaterBlaster") and "+held" or ""))
+	end
+	Blaster.select(p1, "snow") Blaster.throwForFun(p1)
+	print("weapons:", table.concat(out, " "), "(want none snow+held snow+held water+held water+held)")
+end
 if FUZZ then
 	local Decor, Snacks, Emotes = require(sharedFolder.Decor), require(sharedFolder.Snacks), require(sharedFolder.Emotes)
 	local firstKey = function(t) for k, v in t do if type(k) == "string" then return k end end end

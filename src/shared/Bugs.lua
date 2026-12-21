@@ -204,4 +204,8 @@ Bugs.Blasters = {
 -- the player switches between it and the water blaster in the Shop.
 Bugs.Confetti = { name = "Confetti Blaster", cost = 50000, damage = 3, range = 15, targets = 5, reload = 1.5 }
 
+-- Snowballs: free for everyone. Thrown by themselves at the nearest attacker:
+-- slower than the water blaster but each one hits harder and reaches further.
+Bugs.Snowball = { name = "Snowballs", damage = 3, range = 34, reload = 1.2 }
+
 return Bugs
