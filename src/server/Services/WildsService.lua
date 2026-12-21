@@ -179,9 +179,12 @@ local function treasureSeed()
 end
 
 -- Wolves ---------------------------------------------------------------------
-local function buildWolf(level)
+-- Grey, white and black: every pack has one of each.
+local FURS = { Color3.fromRGB(125, 130, 140), Color3.fromRGB(238, 240, 246), Color3.fromRGB(32, 32, 38) }
+
+local function buildWolf(level, furIndex)
 	local scale = 1 + math.min(level - 1, 8) * 0.12
-	local fur = Color3.fromRGB(110, 115, 125):Lerp(Color3.fromRGB(40, 35, 45), math.min(level - 1, 8) / 8)
+	local fur = FURS[(furIndex or rng:NextInteger(1, #FURS) - 1) % #FURS + 1]
 	local root = Instance.new("Part")
 	root.Name = "Wolf"
 	root.Size = Vector3.new(1.6, 1.6, 3.6) * scale
@@ -211,7 +214,7 @@ local function buildWolf(level)
 		p.Parent = root
 		return p
 	end
-	local dark = fur:Lerp(Color3.new(0, 0, 0), 0.35)
+	local dark = fur:Lerp(Color3.new(0, 0, 0), 0.3) -- ears, legs, snout and tail a shade darker
 	bit(Vector3.new(1.5, 1.5, 1.5), Vector3.new(0, 0.7, -2.2), fur, "Ball") -- head
 	bit(Vector3.new(0.7, 0.6, 1.1), Vector3.new(0, 0.45, -3.1), dark) -- snout
 	bit(Vector3.new(0.3, 0.25, 0.25), Vector3.new(0, 0.6, -3.65), Color3.fromRGB(20, 20, 20), "Ball") -- nose
@@ -520,7 +523,7 @@ local function tick(dt)
 			run.nextWolf = run.time + W.WolfEvery
 			local first = rng:NextNumber() * math.pi * 2
 			for n = 1, W.PackSize do
-				local ok, part, height, fill = pcall(buildWolf, danger)
+				local ok, part, height, fill = pcall(buildWolf, danger, n)
 				if ok then
 					-- Each wolf has its own place in the ring around the player.
 					local slot = first + (n - 1) / W.PackSize * math.pi * 2
