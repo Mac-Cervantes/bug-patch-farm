@@ -66,7 +66,7 @@ local function vendor(model, position, shirt, hatColor, vendorName)
 	piece(Vector3.new(0.7, 0.15, 0.1), Vector3.new(0, 4.5, 0.75), Color3.fromRGB(150, 60, 60)) -- smile
 	piece(Vector3.new(2.8, 0.25, 2.8), Vector3.new(0, 5.55, 0), hatColor) -- hat brim
 	piece(Vector3.new(1.5, 0.8, 1.5), Vector3.new(0, 6, 0), hatColor) -- hat top
-	label(head, vendorName, Color3.fromRGB(255, 240, 170), 2.4, 7, 1.3, 60)
+	label(head, vendorName, Color3.fromRGB(255, 240, 170), 2.4, 7, 1.3, 30)
 end
 
 -- A real Roblox humanoid shopkeeper. Falls back to the block figure if

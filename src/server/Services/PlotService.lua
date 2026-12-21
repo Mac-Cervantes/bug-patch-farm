@@ -45,7 +45,7 @@ local function buildPlot(index, center, folder)
 		Material = Enum.Material.Grass,
 	})
 	base.Parent = model
-	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 9, 20, 3, 160)
+	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 9, 20, 3, 55)
 	sign.Name = "OwnerSign"
 
 	local plot = { model = model, owner = nil, tiles = {}, sign = sign }

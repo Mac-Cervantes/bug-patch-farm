@@ -105,7 +105,7 @@ local function window(position, items, columnTo)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(8, 2.4)
 	gui.StudsOffset = Vector3.new(0, 4.6, 0)
-	gui.MaxDistance = 60
+	gui.MaxDistance = 28
 	local function line(y, height, color)
 		local t = Instance.new("TextLabel")
 		t.Size = UDim2.fromScale(1, height)

@@ -79,7 +79,7 @@ local function build(player)
 	local sign = Instance.new("BillboardGui")
 	sign.Size = UDim2.fromScale(12, 1.8)
 	sign.StudsOffset = Vector3.new(0, #KINDS * 2 + 3.5, 0)
-	sign.MaxDistance = 60
+	sign.MaxDistance = 24 -- only when you walk up to the shelf
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
