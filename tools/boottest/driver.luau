@@ -101,6 +101,11 @@ do -- boss fight: jump ahead in time so the boss arrives, then let it stomp
 	os = realOs
 	print("boss day", Boss.view().day, "boss appeared", seen, "stomp damage dealt", DAMAGED)
 end
+do
+	local n = 0
+	for _, x in workspace:GetDescendants() do if x.Name == "Showpiece" then n += 1 end end
+	print("showpieces on counters", n, "(want 40)")
+end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)
 	local out = {}

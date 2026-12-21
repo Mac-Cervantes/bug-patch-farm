@@ -112,7 +112,7 @@ end
 
 -- A market stall: counter, back wall, striped awning, sign, crates and a vendor.
 -- The open front faces +Z (toward the spawn).
-local function stand(name, position, color, title, actionText, vendorName, goods)
+local function stand(name, position, color, title, actionText, vendorName, goods, promptTitle)
 	local model = Instance.new("Model")
 	model.Name = name
 	local wood = Color3.fromRGB(120, 80, 40)
@@ -174,14 +174,88 @@ local function stand(name, position, color, title, actionText, vendorName, goods
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = actionText
-	prompt.ObjectText = vendorName
+	prompt.ObjectText = promptTitle or vendorName -- says what the stall sells
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 14
+	prompt.MaxActivationDistance = 18
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counter
 	model.PrimaryPart = counter
 	model.Parent = workspace
-	return prompt
+	return prompt, model
+end
+
+-- Small things on a counter that show what a stall sells. `at` is the middle
+-- of the counter top.
+local function showpiece(model, size, position, color, material, shape)
+	local p = part({ Name = "Showpiece", Size = size, Position = position, Color = color, Material = material or Enum.Material.SmoothPlastic, CanCollide = false })
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = model
+	return p
+end
+
+-- A little pet (body, head, ears) for a counter display. Returns the top of its head.
+local function miniPet(model, at, color)
+	showpiece(model, Vector3.new(1.3, 1, 1.6), at + Vector3.new(0, 0.5, 0), color)
+	showpiece(model, Vector3.new(1.1, 1.1, 1.1), at + Vector3.new(0, 1.35, 0.5), color)
+	for _, x in { -0.35, 0.35 } do
+		showpiece(model, Vector3.new(0.3, 0.45, 0.2), at + Vector3.new(x, 2.05, 0.5), color)
+		showpiece(model, Vector3.new(0.16, 0.16, 0.1), at + Vector3.new(x * 0.7, 1.5, 1.06), Color3.fromRGB(30, 30, 30))
+	end
+	return at + Vector3.new(0, 1.9, 0.5)
+end
+
+-- The Boutique: a pet in a top hat, a pet in a party hat, a gift-wrapped
+-- pack, and three garden skin swatches.
+local function boutiqueDisplay(model, position)
+	local top = position + Vector3.new(0, 3.9, 2)
+	local black, gold = Color3.fromRGB(35, 35, 40), Color3.fromRGB(255, 205, 40)
+	local head = miniPet(model, top + Vector3.new(-6, 0, 0), Color3.fromRGB(245, 240, 230))
+	showpiece(model, Vector3.new(1.5, 0.15, 1.5), head + Vector3.new(0, 0.1, 0), black)
+	showpiece(model, Vector3.new(0.95, 0.9, 0.95), head + Vector3.new(0, 0.6, 0), black)
+	showpiece(model, Vector3.new(1, 0.2, 1), head + Vector3.new(0, 0.3, 0), gold)
+	head = miniPet(model, top + Vector3.new(-3, 0, 0), Color3.fromRGB(255, 170, 200))
+	for i = 0, 3 do -- a striped party hat, narrowing to a pom-pom
+		local w = 0.9 - i * 0.22
+		showpiece(model, Vector3.new(w, 0.3, w), head + Vector3.new(0, 0.2 + i * 0.3, 0), i % 2 == 0 and Color3.fromRGB(70, 150, 255) or gold)
+	end
+	showpiece(model, Vector3.new(0.35, 0.35, 0.35), head + Vector3.new(0, 1.45, 0), Color3.fromRGB(255, 70, 90), nil, Enum.PartType.Ball)
+	-- Gift-wrapped pack.
+	local box = top + Vector3.new(0, 0.8, 0)
+	showpiece(model, Vector3.new(1.6, 1.6, 1.6), box, Color3.fromRGB(235, 90, 160))
+	showpiece(model, Vector3.new(1.66, 1.66, 0.3), box, gold)
+	showpiece(model, Vector3.new(0.3, 1.66, 1.66), box, gold)
+	showpiece(model, Vector3.new(0.7, 0.4, 0.3), box + Vector3.new(0, 0.95, 0), gold)
+	-- Garden skin swatches on a small rack beside the vendor's free side.
+	for i, swatch in { Color3.fromRGB(255, 150, 200), Color3.fromRGB(240, 100, 40), Color3.fromRGB(90, 60, 170) } do
+		local tile = showpiece(model, Vector3.new(1.3, 1.3, 0.25), top + Vector3.new(1.3 + i * 0.1, 0.75, -0.9 + i * 0.6), swatch)
+		tile.CFrame = tile.CFrame * CFrame.Angles(math.rad(-15), 0, 0)
+	end
+end
+
+-- Garden Decor: a mini bench, a lamp and a garden gnome.
+local function decorDisplay(model, position)
+	local top = position + Vector3.new(0, 3.9, 2)
+	local wood = Color3.fromRGB(150, 100, 55)
+	local bench = top + Vector3.new(-5.5, 0, 0)
+	showpiece(model, Vector3.new(2.4, 0.2, 0.9), bench + Vector3.new(0, 0.7, 0), wood, Enum.Material.Wood)
+	showpiece(model, Vector3.new(2.4, 0.8, 0.2), bench + Vector3.new(0, 1.2, -0.4), wood, Enum.Material.Wood)
+	for _, x in { -1, 1 } do
+		showpiece(model, Vector3.new(0.2, 0.7, 0.8), bench + Vector3.new(x, 0.35, 0), Color3.fromRGB(60, 60, 65))
+	end
+	local lamp = top + Vector3.new(-2.5, 0, 0)
+	showpiece(model, Vector3.new(0.8, 0.2, 0.8), lamp + Vector3.new(0, 0.1, 0), Color3.fromRGB(50, 50, 55))
+	showpiece(model, Vector3.new(0.2, 2, 0.2), lamp + Vector3.new(0, 1.1, 0), Color3.fromRGB(50, 50, 55))
+	showpiece(model, Vector3.new(0.6, 0.6, 0.6), lamp + Vector3.new(0, 2.3, 0), Color3.fromRGB(255, 225, 150), Enum.Material.Glass, Enum.PartType.Ball)
+	local gnome = top + Vector3.new(0.3, 0, 0)
+	showpiece(model, Vector3.new(0.9, 0.9, 0.7), gnome + Vector3.new(0, 0.45, 0), Color3.fromRGB(60, 120, 220))
+	showpiece(model, Vector3.new(0.7, 0.7, 0.7), gnome + Vector3.new(0, 1.2, 0), Color3.fromRGB(245, 205, 170), nil, Enum.PartType.Ball)
+	showpiece(model, Vector3.new(0.6, 0.5, 0.3), gnome + Vector3.new(0, 0.95, 0.3), Color3.fromRGB(250, 250, 250))
+	for i = 0, 2 do
+		local w = 0.75 - i * 0.22
+		showpiece(model, Vector3.new(w, 0.35, w), gnome + Vector3.new(0, 1.65 + i * 0.35, 0), Color3.fromRGB(225, 50, 50))
+	end
 end
 
 -- Rancher Roy: stands in the open on the plaza behind a hay-bale counter and
@@ -466,7 +540,7 @@ function World.build()
 	end
 
 	-- Town plaza in the middle of the map.
-	part({ Name = "Plaza", Size = Vector3.new(100, 0.2, 54), Position = Vector3.new(0, 0.1, 13), Color = Color3.fromRGB(170, 165, 155), Material = Enum.Material.Cobblestone }).Parent = workspace
+	part({ Name = "Plaza", Size = Vector3.new(100, 0.2, 54), Position = Vector3.new(0, 0.1, 13), Color = Color3.fromRGB(120, 116, 112), Material = Enum.Material.Cobblestone }).Parent = workspace -- dark stone, so shop lights do not glare off it
 	local rgb = Color3.fromRGB
 	local shopPrompt = stand("SeedShop", Vector3.new(-38, 0, 0), rgb(90, 170, 90), "Seed Shop", "Browse seeds", "Farmer Sprout",
 		{ rgb(255, 140, 0), rgb(120, 220, 90), rgb(250, 220, 70), rgb(230, 50, 40), rgb(255, 120, 20) })
@@ -479,11 +553,11 @@ function World.build()
 	-- (The Pet Gym is upstairs in the mall now.)
 	local gymPrompt = trainer(Mall.Gym)
 	-- Where the gym was: the Boutique, for packs, skins and outfits.
-	local boutiquePrompt = stand("Boutique", Mall.Boutique, rgb(235, 90, 160), "Boutique", "Browse packs", "Stylist Starla",
-		{ rgb(255, 90, 120), rgb(90, 170, 255), rgb(255, 200, 60) })
+	local boutiquePrompt, boutique = stand("Boutique", Mall.Boutique, rgb(235, 90, 160), "👗 Skins & Pet Hats", "Open", "Stylist Starla", {}, "Skins & Pet Hats")
+	pcall(boutiqueDisplay, boutique, Mall.Boutique)
 	-- Upstairs, in the middle: garden furniture and decor.
-	local decorPrompt = stand("DecorStore", Mall.Decor, rgb(60, 180, 170), "Garden Decor", "Browse decor", "Designer Dash",
-		{ rgb(255, 120, 170), rgb(110, 190, 255), rgb(215, 215, 220) })
+	local decorPrompt, decorStore = stand("DecorStore", Mall.Decor, rgb(60, 180, 170), "🪑 Garden Decor", "Open", "Designer Dash", {}, "Garden Decor")
+	pcall(decorDisplay, decorStore, Mall.Decor)
 
 	-- Upstairs in the mall, the Department of Garden Defense: blasters,
 	-- fences, gnomes and robots.

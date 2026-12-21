@@ -202,7 +202,7 @@ function Scenery.build(isWinter: boolean)
 	if isWinter then
 		-- Cool and crisp; a little dimmer so the white snow doesn't glare.
 		Lighting.Brightness = 1.9
-		Lighting.ExposureCompensation = -0.1
+		Lighting.ExposureCompensation = -0.3
 		Lighting.Ambient = rgb(105, 115, 135)
 		Lighting.OutdoorAmbient = rgb(140, 150, 170)
 		Lighting.ColorShift_Top = rgb(225, 235, 255)
@@ -217,9 +217,9 @@ function Scenery.build(isWinter: boolean)
 		color.Contrast = 0.06
 		color.Saturation = 0.12
 		color.TintColor = rgb(234, 241, 255)
-		bloom.Intensity = 0.3
-		bloom.Size = 24
-		bloom.Threshold = 1.7
+		bloom.Intensity = 0.1 -- only a faint glow: phones were washing out
+		bloom.Size = 18
+		bloom.Threshold = 2.4
 		rays.Intensity = 0.05
 		rays.Spread = 0.7
 	else
@@ -239,9 +239,9 @@ function Scenery.build(isWinter: boolean)
 		color.Contrast = 0.08
 		color.Saturation = 0.2
 		color.TintColor = rgb(255, 250, 242)
-		bloom.Intensity = 0.45
-		bloom.Size = 28
-		bloom.Threshold = 1.3
+		bloom.Intensity = 0.18
+		bloom.Size = 20
+		bloom.Threshold = 2
 		rays.Intensity = 0.08
 		rays.Spread = 0.6
 	end
@@ -388,8 +388,8 @@ function Scenery.build(isWinter: boolean)
 			end
 			local light = Instance.new("PointLight")
 			light.Color = glow
-			light.Brightness = 1.3
-			light.Range = 22
+			light.Brightness = 0.7
+			light.Range = 18
 			light.Shadows = false
 			light.Parent = lantern
 		end

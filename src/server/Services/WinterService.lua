@@ -80,7 +80,7 @@ local function christmasTree(base)
 	end
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromRGB(255, 230, 140)
-	glow.Brightness = 3
+	glow.Brightness = 1.2
 	glow.Range = 40
 	glow.Parent = star
 	-- Presents around the trunk.

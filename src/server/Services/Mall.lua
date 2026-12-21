@@ -93,8 +93,8 @@ local function window(position, items, columnTo)
 		part({ Name = "Pillar", Size = Vector3.new(2.4, height, 2.4), Position = position + Vector3.new(0, 7.5 + height / 2, 0), Color = CREAM, Material = Enum.Material.Concrete })
 	end
 	local spot = Instance.new("PointLight")
-	spot.Range = 9
-	spot.Brightness = 1.2
+	spot.Range = 7
+	spot.Brightness = 0.45
 	spot.Parent = glass
 
 	local item = part({ Name = "DisplayItem", Size = Vector3.new(1.9, 1.9, 1.9), Position = position + Vector3.new(0, 3.9, 0), CanCollide = false, CanQuery = false, CastShadow = false })
@@ -262,10 +262,10 @@ function Mall.build()
 	end
 	-- Lights under the balcony so the ground-floor shops are not in the dark.
 	for _, x in { -44, -15, 15, 44 } do
-		local strip = part({ Name = "CeilingLight", Size = Vector3.new(10, 0.3, 1), Position = Vector3.new(x, top - 1.7, 5), Color = rgb(255, 245, 215), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false })
+		local strip = part({ Name = "CeilingLight", Size = Vector3.new(10, 0.3, 1), Position = Vector3.new(x, top - 1.7, 5), Color = rgb(235, 225, 195), Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false })
 		local light = Instance.new("PointLight")
-		light.Range = 34
-		light.Brightness = 1.3
+		light.Range = 22
+		light.Brightness = 0.45
 		light.Color = rgb(255, 240, 210)
 		light.Parent = strip
 	end
