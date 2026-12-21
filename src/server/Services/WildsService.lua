@@ -59,43 +59,87 @@ local function seedFor(distance, edge)
 	return options[rng:NextInteger(1, math.max(1, #options))] or Seeds.Order[1]
 end
 
+-- Seed bags and treasure marks keep apart, so gathering means moving
+-- through the woods rather than scooping up a cluster.
+local SPREAD = 22
+local treasures = {} -- { part, position }
+
+local function crowded(position)
+	for _, other in pickups do
+		if (Vector3.new(other.position.X, 0, other.position.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude < SPREAD then
+			return true
+		end
+	end
+	for _, other in treasures do
+		if (Vector3.new(other.position.X, 0, other.position.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude < SPREAD then
+			return true
+		end
+	end
+	return false
+end
+
 local function spawnPickup()
 	local position
 	local edge = false
-	for _ = 1, 20 do
+	for _ = 1, 40 do
 		local angle = rng:NextNumber() * math.pi * 2
 		-- Most seeds lie deep in the woods; one in five is near the edge.
 		edge = rng:NextNumber() < 0.2
 		local distance = edge and rng:NextNumber(W.Inner + 8, W.Inner + W.SeedDeep) or rng:NextNumber(W.Inner + W.SeedDeep, W.Outer - 4)
-		position = Vector3.new(math.cos(angle) * distance, 2, math.sin(angle) * distance)
-		if (position - Vector3.new(W.Pond.X, 2, W.Pond.Z)).Magnitude > 26 then -- keep out of the pond
+		position = Vector3.new(math.cos(angle) * distance, 1.2, math.sin(angle) * distance)
+		if (position - Vector3.new(W.Pond.X, 1.2, W.Pond.Z)).Magnitude > 26 and not crowded(position) then -- out of the pond, away from other finds
 			break
 		end
 	end
 	local seedName = seedFor(flatDistance(position), edge)
 	local info = Seeds.ByName[seedName]
 	local color = Seeds.RarityColors[info.rarity] or Color3.new(1, 1, 1)
+	-- A burlap sack tied at the neck, with a patch in the crop's colour.
+	local burlap = Color3.fromRGB(190, 150, 95)
 	local part = Instance.new("Part")
 	part.Name = "WildSeed"
 	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.new(1.6, 1.6, 1.6)
+	part.Size = Vector3.new(2.4, 2.4, 2.4)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
-	part.Material = Enum.Material.Neon
-	part.Color = info.color
-	part.Position = position
-	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Range = 12
-	light.Brightness = 2
-	light.Parent = part
-	local sparkles = Instance.new("Sparkles")
-	sparkles.SparkleColor = color
-	sparkles.Parent = part
+	part.Material = Enum.Material.Fabric
+	part.Color = burlap
+	part.CFrame = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0)
+	local function bit(shape, size, offset, bitColor, material)
+		local p = Instance.new("Part")
+		if shape == "Ball" then
+			p.Shape = Enum.PartType.Ball
+		elseif shape == "Cyl" then
+			p.Shape = Enum.PartType.Cylinder
+		end
+		p.Size = size
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Material = material or Enum.Material.Fabric
+		p.Color = bitColor
+		p.CFrame = part.CFrame * offset
+		p.Parent = part
+		return p
+	end
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	bit("Cyl", Vector3.new(0.5, 2.2, 2.2), CFrame.new(0, -0.95, 0) * upright, burlap) -- flat bottom so it sits on the ground
+	bit("Cyl", Vector3.new(0.8, 1.2, 1.2), CFrame.new(0, 1.3, 0) * upright, burlap) -- gathered neck
+	bit("Cyl", Vector3.new(0.22, 1.35, 1.35), CFrame.new(0, 1.15, 0) * upright, Color3.fromRGB(120, 85, 45)) -- rope tie
+	bit("Cyl", Vector3.new(0.5, 1.6, 1.6), CFrame.new(0, 1.85, 0) * upright, burlap) -- open top flaring out
+	bit("Cyl", Vector3.new(0.12, 1.3, 1.3), CFrame.new(0, 2.08, 0) * upright, info.color, Enum.Material.SmoothPlastic) -- seeds showing in the top
+	bit("Cyl", Vector3.new(0.12, 1.2, 1.2), CFrame.new(0, 0.05, -1.17) * CFrame.Angles(0, math.pi / 2, 0), info.color, Enum.Material.SmoothPlastic) -- patch on the front
+	bit("Cyl", Vector3.new(0.12, 1.2, 1.2), CFrame.new(0, 0.05, 1.17) * CFrame.Angles(0, math.pi / 2, 0), info.color, Enum.Material.SmoothPlastic) -- and the back
+	if info.rarity ~= "Common" and info.rarity ~= "Uncommon" then
+		local sparkles = Instance.new("Sparkles") -- a gentle twinkle on the rare ones
+		sparkles.SparkleColor = color
+		sparkles.Parent = part
+	end
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(7, 1.4)
-	gui.StudsOffset = Vector3.new(0, 2.2, 0)
+	gui.StudsOffset = Vector3.new(0, 3.4, 0)
 	gui.MaxDistance = 25
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -104,7 +148,7 @@ local function spawnPickup()
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0.2
-	label.Text = seedName .. " seed"
+	label.Text = seedName .. " seeds"
 	label.Parent = gui
 	gui.Parent = part
 	part.Parent = folder
@@ -112,15 +156,13 @@ local function spawnPickup()
 end
 
 -- Buried treasure ------------------------------------------------------------
-local treasures = {} -- { part, position }
-
 local function spawnTreasure()
 	local position
-	for _ = 1, 20 do
+	for _ = 1, 40 do
 		local angle = rng:NextNumber() * math.pi * 2
 		local distance = rng:NextNumber(W.Inner + 14, W.Outer - 4) -- a little deeper in than the first seeds
 		position = Vector3.new(math.cos(angle) * distance, 0.25, math.sin(angle) * distance)
-		if (position - Vector3.new(W.Pond.X, 0.25, W.Pond.Z)).Magnitude > 26 then
+		if (position - Vector3.new(W.Pond.X, 0.25, W.Pond.Z)).Magnitude > 26 and not crowded(position) then
 			break
 		end
 	end

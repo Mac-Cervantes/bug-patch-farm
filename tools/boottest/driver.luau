@@ -179,6 +179,10 @@ do -- wilds trip: walk deep into the woods with a pet and let wolves come
 	os = realOs
 	local seeds, deep = 0, 0
 	for _, x in workspace:GetDescendants() do if x.Name == "WildSeed" then seeds += 1 local pos = x.Position local r = math.sqrt(pos.X * pos.X + pos.Z * pos.Z) DIST = (DIST or "") .. math.floor(r) .. " " if r >= 156 then deep += 1 end end end
+	local finds, closest = {}, 999
+	for _, x in workspace:GetDescendants() do if x.Name == "WildSeed" or x.Name == "TreasureX" and x.Parent.Name ~= "TreasureX" then table.insert(finds, x.Position) end end
+	for i = 1, #finds do for j = i + 1, #finds do local dd = Vector3.new(finds[i].X - finds[j].X, 0, finds[i].Z - finds[j].Z).Magnitude closest = math.min(closest, dd) end end
+	print("finds", #finds, "closest two finds", math.floor(closest), "(want 22 or more)")
 	local trees = 0
 	for _, x in workspace:GetDescendants() do if x.Name == "Trunk" then trees += 1 end end
 	print("seed distances", DIST) print("wilds trip: most wolves at once", wolves, "| seeds", seeds, "deep ones", deep, "| trees", trees)
