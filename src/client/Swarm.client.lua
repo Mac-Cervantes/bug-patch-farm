@@ -429,7 +429,7 @@ local blasterNote = text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fr
 local blasterButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "UPGRADE", ZIndex = 6, Parent = blasterRow }, function()
 	Remotes:WaitForChild("UpgradeBlaster"):FireServer()
 end)
-local confettiCoins = "🪙 " .. tostring(Bugs.Confetti.cost):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+local confettiCoins = "💰 " .. tostring(Bugs.Confetti.cost):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 local confettiRow = shopRow(64, Color3.fromRGB(120, 50, 110), Color3.fromRGB(255, 200, 40))
 text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🎉 Confetti Blaster", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = confettiRow })
 text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Get close: one POP hits 5 attackers.", TextColor3 = Color3.fromRGB(255, 225, 245), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = confettiRow })
@@ -461,7 +461,7 @@ local function renderBlaster()
 	blasterTitle.Text = ("🔫 %s  (power %d)"):format(b.name, b.damage)
 	if b.nextName then
 		blasterNote.Text = ("Next: %s (power %d)"):format(b.nextName, b.nextDamage)
-		blasterButton.Text = ("🪙 %s"):format(tostring(b.nextCost):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+		blasterButton.Text = ("💰 %s"):format(tostring(b.nextCost):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
 		blasterButton.BackgroundColor3 = (state.coins or 0) >= b.nextCost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 	else
 		blasterNote.Text = "The best blaster there is!"
@@ -476,7 +476,7 @@ shopHeader("GARDEN GNOMES")
 local gnomeRow = shopRow(64, Color3.fromRGB(110, 50, 50), Color3.fromRGB(255, 130, 110))
 local gnomeTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🧙 Gnome Crate", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
 text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "One gnome. Gnomes fight attackers in your garden.", TextColor3 = Color3.fromRGB(255, 220, 210), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
-local gnomeButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 5,000", ZIndex = 6, Parent = gnomeRow }, function()
+local gnomeButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "💰 5,000", ZIndex = 6, Parent = gnomeRow }, function()
 	Remotes:WaitForChild("BuyGnome"):FireServer()
 end)
 local function renderGnomes()
@@ -509,7 +509,7 @@ shopHeader("ROBOT")
 local robotRow = shopRow(64, Color3.fromRGB(60, 65, 80), Color3.fromRGB(255, 90, 90))
 text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🤖 Personal Robot", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = robotRow })
 text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "Guards your garden for 15 minutes.", TextColor3 = Color3.fromRGB(220, 225, 240), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = robotRow })
-button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 " .. coinsText(Bugs.PersonalCost), ZIndex = 6, Parent = robotRow }, function()
+button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "💰 " .. coinsText(Bugs.PersonalCost), ZIndex = 6, Parent = robotRow }, function()
 	Remotes:WaitForChild("DefenseBuy"):FireServer("robot")
 end)
 local function renderFence()
@@ -520,10 +520,10 @@ local function renderFence()
 	fenceTitle.Text = ("🧱 %s Fence"):format(f.name)
 	if f.hurt then
 		fenceNote.Text = "Your fence is damaged."
-		fenceButton.Text = "FIX 🪙 " .. coinsText(f.repair)
+		fenceButton.Text = "FIX 💰 " .. coinsText(f.repair)
 	elseif f.nextName then
 		fenceNote.Text = ("Next: %s Fence"):format(f.nextName)
-		fenceButton.Text = "🪙 " .. coinsText(f.nextCost)
+		fenceButton.Text = "💰 " .. coinsText(f.nextCost)
 	else
 		fenceNote.Text = "The strongest fence there is!"
 		fenceButton.Text = "MAX"
@@ -599,7 +599,7 @@ local function renderDecor()
 	end
 	decorSpace.Text = ("🏡 Backyard: %d of %d spots used"):format(view.cells - view.free, view.cells)
 	decorFix.Visible = view.broken > 0
-	decorFix.Text = ("FIX %d 🪙 %s"):format(view.broken, coinsText(view.broken * DecorData.RemoteFixCost))
+	decorFix.Text = ("FIX %d 💰 %s"):format(view.broken, coinsText(view.broken * DecorData.RemoteFixCost))
 	for name, row in decorRows do
 		local placed = view.placed[name] or 0
 		local stored = view.stored[name] or 0
@@ -609,7 +609,7 @@ local function renderDecor()
 			row.buy.Text = ("PLACE (%d)"):format(stored)
 			row.buy.BackgroundColor3 = Color3.fromRGB(80, 190, 80)
 		else
-			row.buy.Text = "🪙 " .. coinsText(row.item.cost)
+			row.buy.Text = "💰 " .. coinsText(row.item.cost)
 			row.buy.BackgroundColor3 = (state.coins or 0) >= row.item.cost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 		end
 	end
@@ -650,7 +650,7 @@ for _, snack in SnackData.List do
 	text({ Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(6, 5), Text = snack.icon, ZIndex = 6, Parent = row })
 	text({ Size = UDim2.new(1, -200, 0, 24), Position = UDim2.fromOffset(56, 4), Text = snack.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 	text({ Size = UDim2.new(1, -200, 0, 18), Position = UDim2.fromOffset(56, 30), Text = snack.effect .. " for 3 minutes", TextColor3 = Color3.fromRGB(255, 225, 200), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
-	button({ Size = UDim2.fromOffset(124, 40), Position = UDim2.new(1, -134, 0, 7), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "🪙 " .. tostring(snack.cost), ZIndex = 6, Parent = row }, function()
+	button({ Size = UDim2.fromOffset(124, 40), Position = UDim2.new(1, -134, 0, 7), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "💰 " .. tostring(snack.cost), ZIndex = 6, Parent = row }, function()
 		Remotes:WaitForChild("BuySnack"):FireServer(snack.name)
 		snackWindow.Visible = false -- so you can see yourself
 	end)
@@ -696,7 +696,7 @@ shopHeader("COINS")
 for _, bundle in Products.Coins do
 	if bundle.id ~= 0 then
 		local row = shopRow(44, Color3.fromRGB(110, 90, 30), Color3.fromRGB(255, 215, 0))
-		text({ Size = UDim2.new(1, -150, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "🪙 " .. bundle.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
+		text({ Size = UDim2.new(1, -150, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "💰 " .. bundle.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = row })
 		button({ Size = UDim2.fromOffset(124, 34), Position = UDim2.new(1, -134, 0, 5), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(bundle.price), ZIndex = 6, Parent = row }, function()
 			MarketplaceService:PromptProductPurchase(player, bundle.id)
 		end)

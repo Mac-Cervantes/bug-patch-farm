@@ -58,7 +58,8 @@ end
 local function coins(n)
 	local s = tostring(math.floor(n))
 	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-	return "🪙 " .. (out:gsub("^,", ""))
+	-- In words: a coin picture can fail to draw on phones and be mistaken for Robux.
+	return (out:gsub("^,", "")) .. " Coins"
 end
 
 -- Each case is a deal: one item for DEAL_SECONDS, at DEAL_OFF off its Coin
@@ -93,10 +94,11 @@ local function show(display)
 	end
 	display.name.Text = entry.name
 	local deal = dealPrice(entry)
-	display.price.Text = deal and ("DEAL %s  <s>%d</s>"):format(coins(deal), entry.cost) or entry.price
+	local was = entry.cost and coins(entry.cost):gsub(" Coins", "") or ""
+	display.price.Text = deal and ("<s>%s</s>  now %s"):format(was, coins(deal)) or entry.price
 	if display.prompt then
 		display.prompt.ActionText = entry.action or "Buy"
-		display.prompt.ObjectText = deal and ("%s  %s (first %d)"):format(entry.name, coins(deal), DEAL_LIMIT) or ("%s  %s"):format(entry.name, entry.price)
+		display.prompt.ObjectText = deal and ("%s: %s (deal, %d each)"):format(entry.name, coins(deal), DEAL_LIMIT) or ("%s: %s"):format(entry.name, entry.price)
 	end
 end
 
@@ -125,7 +127,7 @@ local function window(position, items, columnTo, header, shop, action)
 	CollectionService:AddTag(item, "WindowSpin") -- the client turns it (see Mall.client.lua)
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(11, 4.2)
+	gui.Size = UDim2.fromScale(7.5, 4.2) -- narrower than the gap between cases, so labels never run together
 	gui.StudsOffset = Vector3.new(0, 5.6, 0)
 	gui.MaxDistance = 28
 	local function line(y, height, color)
@@ -357,10 +359,10 @@ function Mall.build()
 	window(Vector3.new(-50, 0, 5), seedItems(), under, "🌱 Seed Shop", "seeds")
 	window(Vector3.new(-25.5, 0, 5), eggItems(), under, "🥚 Rancher Roy's Eggs", "pets")
 	window(Vector3.new(0, 0, 5), packItems(), under, "🎁 Boutique Packs", "boutique")
-	window(Vector3.new(25.5, 0, 5), marketItems(), under, "💰 Market: rare crops sell for more", "market", "Sell all crops")
+	window(Vector3.new(25.5, 0, 5), marketItems(), under, "💰 Market", "market", "Sell all crops")
 	window(Vector3.new(50, 0, 5), skinItems(), under, "🎨 Boutique Garden Skins", "boutique")
-	window(Vector3.new(-21, top, -4), gymItems(), nil, "💪 Pet Gym Abilities", "gym")
-	window(Vector3.new(-13, top, -4), decorItems(), nil, "🪑 Garden Decor", "decor")
+	window(Vector3.new(-24, top, -4), gymItems(), nil, "💪 Pet Gym Abilities", "gym")
+	window(Vector3.new(-12, top, -4), decorItems(), nil, "🪑 Garden Decor", "decor")
 	window(Vector3.new(19, top, -4), defenseItems(), nil, "🛡️ Garden Defense", "defense")
 	window(Mall.FoodCart + Vector3.new(-7.5, -0.2, 0), snackItems(), nil, "🍦 Chef Crumb's Snacks", "snacks")
 

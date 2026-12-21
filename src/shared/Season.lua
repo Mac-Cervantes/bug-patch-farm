@@ -45,7 +45,7 @@ local MONTHLY = {
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
 local DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
-local ICON = { coins = "🪙", seeds = "🌱", meteors = "☄️", shells = "🐚", robot = "🤖", pet = "🐾", power = "⚡", wear = "🎩", skin = "🏡", egg = "🥚" }
+local ICON = { coins = "💰", seeds = "🌱", meteors = "☄️", shells = "🐚", robot = "🤖", pet = "🐾", power = "⚡", wear = "🎩", skin = "🏡", egg = "🥚" }
 
 local function commas(n)
 	local s = tostring(n)
