@@ -41,6 +41,15 @@ local function label(parent, text, color, height, width, tall, range)
 	return gui
 end
 World.label = label
+-- Rancher Roy's straw hat, so it can vanish while it is lost in the Wilds.
+World.royHat = {}
+World.royHatOff = false
+function World.setRoyHat(on)
+	World.royHatOff = not on
+	for _, p in World.royHat do
+		p.Transparency = on and 0 or 1
+	end
+end
 World.part = part
 
 -- A blocky shopkeeper built from parts (swap for a real character model later).
@@ -308,9 +317,19 @@ local function rancher(position)
 		end
 		local top = head.Position + Vector3.new(0, head.Size.Y / 2, 0)
 		local flat = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X by default
-		part({ Name = "HatBrim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 3.6, 3.6), Color = straw, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.05, 0)) * flat }).Parent = model
-		part({ Name = "HatBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.95, 1.95), Color = Color3.fromRGB(170, 50, 40), CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.3, 0)) * flat }).Parent = model
-		part({ Name = "HatCrown", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 1.8, 1.8), Color = straw, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.65, 0)) * flat }).Parent = model
+		for _, old in World.royHat do
+			old:Destroy()
+		end
+		table.clear(World.royHat)
+		local function hat(props)
+			local p = part(props)
+			p.Transparency = World.royHatOff and 1 or 0
+			p.Parent = model
+			table.insert(World.royHat, p)
+		end
+		hat({ Name = "HatBrim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 3.6, 3.6), Color = straw, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.05, 0)) * flat })
+		hat({ Name = "HatBand", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 1.95, 1.95), Color = Color3.fromRGB(170, 50, 40), CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.3, 0)) * flat })
+		hat({ Name = "HatCrown", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 1.8, 1.8), Color = straw, Material = Enum.Material.Fabric, CanCollide = false, CFrame = CFrame.new(top + Vector3.new(0, 0.65, 0)) * flat })
 	end)
 
 	local prompt = Instance.new("ProximityPrompt")

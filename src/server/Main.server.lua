@@ -22,6 +22,7 @@ local FenceService = require(Services.FenceService)
 local JarService = require(Services.JarService)
 local MerchantService = require(Services.MerchantService)
 local WildsService = require(Services.WildsService)
+local WildsQuests = require(Services.WildsQuests)
 local LevelService = require(Services.LevelService)
 local CosmeticsService = require(Services.CosmeticsService)
 local SeasonService = require(Services.SeasonService)
@@ -281,6 +282,7 @@ LevelService.start(deps, PetService)
 CosmeticsService.start(deps, PlotService, PetService)
 StoreService.cosmetics = CosmeticsService
 BugService.meteorLook = CosmeticsService.meteorLook
+WildsQuests.start(deps, { WildsService = WildsService, PetService = PetService, CosmeticsService = CosmeticsService, GnomeService = GnomeService, World = World, Mall = Mall, PlotService = PlotService })
 SeasonService.start(deps, PetService, BugService, CosmeticsService)
 StoreService.season = SeasonService
 StoreService.blaster = BlasterService
@@ -668,6 +670,7 @@ local function onPlayerAdded(player)
 	RatingService.addPlayer(player)
 	DecorService.refresh(player)
 	JarService.addPlayer(player)
+	WildsQuests.addPlayer(player)
 	CosmeticsService.applySkin(player)
 	PetService.refreshFollowers(player) -- now that outfits can be read
 
@@ -720,6 +723,7 @@ Players.PlayerRemoving:Connect(function(player)
 	PetService.removePlayer(player)
 	StoreService.removePlayer(player)
 	BugService.removePlayer(player)
+	WildsQuests.removePlayer(player)
 	WildsService.removePlayer(player)
 	JarService.removePlayer(player)
 	BossService.removePlayer(player)

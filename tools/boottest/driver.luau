@@ -188,6 +188,58 @@ do -- wilds trip: walk deep into the woods with a pet and let wolves come
 	print("seed distances", DIST) print("wilds trip: most wolves at once", wolves, "| seeds", seeds, "deep ones", deep, "| trees", trees)
 	p1.Character.HumanoidRootPart.CFrame = CFrame.new(0, 3, 40)
 end
+do -- wilds quests: sights, trophies, ship parts, lost item, hermit, alpha
+	local Quests = require(servicesFolder.WildsQuests)
+	local Data = require(servicesFolder.DataService)
+	local Config = require(game:GetService("ReplicatedStorage").Shared.GameConfig)
+	local data = Data.get(p1)
+	local root = p1.Character.HumanoidRootPart
+	local hum = p1.Character:FindFirstChildOfClass("Humanoid")
+	local realOs = os
+	local shift = 0
+	os = setmetatable({ clock = function() return realOs.clock() + shift end, time = function(t) if t then return realOs.time(t) end return realOs.time() + math.floor(shift) end }, { __index = realOs })
+	local function steps(n)
+		for _ = 1, n do
+			shift += 0.5
+			hum.Health = 100
+			for _, h in HEARTBEAT.handlers do h(0.5) end
+			local w = WAITERS WAITERS = {}
+			for _, item in w do if item.t <= 2 then RESUME(item.co) else table.insert(WAITERS, item) end end
+			local q = QUEUE QUEUE = {}
+			for _, item in q do if item.delay <= 2 then item.fn(table.unpack(item.args)) else table.insert(QUEUE, item) end end
+		end
+	end
+	data.forageUntil = 0
+	root.CFrame = CFrame.new(0, 3, 40) steps(3)
+	print("quests selftest (items built, lost active, ship parts out)", Quests.selfTest())
+	for _, site in Config.Wilds.Sites do
+		root.CFrame = CFrame.new(site.X - 12, 3, site.Z) steps(2)
+	end
+	-- pick up every ship part and the lost item
+	for _, spot in Quests.spots() do
+		root.CFrame = CFrame.new(spot) steps(1)
+	end
+	-- the den: challenge the Alpha, then let pets win
+	local den = Config.Wilds.Sites.Den
+	root.CFrame = CFrame.new(den.X - 10, 3, den.Z + 8) steps(1)
+	local asked = 0
+	for _, x in workspace.WildsQuests:GetDescendants() do
+		if x.ClassName == "ProximityPrompt" then asked += 1 x.Triggered:Fire(p1) end
+	end
+	local alpha = false
+	for _, x in workspace:GetDescendants() do if x.Name == "Wolf" and x:FindFirstChildOfClass("PointLight") then alpha = true end end
+	steps(400)
+	root.CFrame = CFrame.new(0, 3, 40) steps(3)
+	local s = 0 for _ in data.sights or {} do s += 1 end
+	local pup = false for _, pet in data.pets do if pet.name == "Wolf Pup" then pup = true end end
+	print("quests: prompts", asked, "(want 3) | alpha came out", alpha, "| sights", s, "(want 4) | ufo parts", data.ufoParts, "(want 3) | alpha wins", data.alphaWins, "wolf pup", pup, "| lost returned", data.lostReturned and data.lostReturned.Roy, "| shelf", (function() for _, x in workspace:GetDescendants() do if x.Name == "ExplorerShelf" then return #x:GetChildren() end end return false end)())
+	for _, x in workspace.WildsQuests:GetDescendants() do
+		if x.ClassName == "ProximityPrompt" then x.Triggered:Fire(p1) end
+	end
+	steps(4)
+	print("quests after talking again: ufo fixed", data.ufoFixed, "antennae", data.wear and data.wear["Alien Antennae"], "hermit", data.hermit and data.hermit.day ~= nil)
+	os = realOs
+end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)
 	local out = {}

@@ -65,7 +65,32 @@ end
 local SPREAD = 22
 local treasures = {} -- { part, position }
 
+-- Other things lying in the woods (quest items) and fixed places (cabin,
+-- den, crashed UFO) that finds must keep clear of. See WildsQuests.lua.
+WildsService.extra = {} -- { { position = Vector3 } }
+WildsService.hooks = {} -- tick(player, run, root, dt), home(player), defeat(player), wolf(player, wolf)
+
+local function hook(name, ...)
+	local f = WildsService.hooks[name]
+	if f then
+		local ok, err = pcall(f, ...)
+		if not ok then
+			warn("[Wilds] hook " .. name .. " failed:", err)
+		end
+	end
+end
+
 local function crowded(position)
+	for _, site in W.Sites do
+		if (Vector3.new(site.X, 0, site.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude < 24 then
+			return true
+		end
+	end
+	for _, other in WildsService.extra do
+		if (Vector3.new(other.position.X, 0, other.position.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude < SPREAD then
+			return true
+		end
+	end
 	for _, other in pickups do
 		if (Vector3.new(other.position.X, 0, other.position.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude < SPREAD then
 			return true
@@ -77,6 +102,20 @@ local function crowded(position)
 		end
 	end
 	return false
+end
+
+-- A clear spot in the woods between two distances from the middle.
+function WildsService.freeSpot(minR, maxR, y)
+	local position
+	for _ = 1, 40 do
+		local angle = rng:NextNumber() * math.pi * 2
+		local distance = rng:NextNumber(minR, maxR)
+		position = Vector3.new(math.cos(angle) * distance, y or 1.2, math.sin(angle) * distance)
+		if (position - Vector3.new(W.Pond.X, position.Y, W.Pond.Z)).Magnitude > 26 and not crowded(position) then
+			break
+		end
+	end
+	return position
 end
 
 local function spawnPickup()
@@ -385,6 +424,7 @@ end
 -- The wolves won: drop most of the haul, start the cooldown, send them home.
 local function defeat(player, run, data, humanoid)
 	data.forageUntil = os.time() + W.Cooldown
+	hook("defeat", player)
 	local kept, lost = bank(player, run, true)
 	notify(player, ("The wolves got you! Kept %d seeds, dropped %d. Forage again in %s."):format(kept, lost, clock(W.Cooldown)), Color3.fromRGB(255, 110, 90), true)
 	endRun(player)
@@ -433,6 +473,7 @@ local function tick(dt)
 			if run.hunted then
 				defeat(player, run, data, nil)
 			else
+				hook("defeat", player) -- anything carried is dropped
 				endRun(player)
 			end
 			continue
@@ -478,6 +519,7 @@ local function tick(dt)
 				if kept > 0 then
 					notify(player, ("Safe! You brought home %d seeds."):format(kept), Color3.fromRGB(120, 255, 140), true)
 				end
+				hook("home", player)
 				endRun(player)
 			end
 			continue
@@ -505,6 +547,7 @@ local function tick(dt)
 		end
 		run.time += dt
 		local danger = level(run)
+		hook("tick", player, run, root, dt)
 		run.label.Text = ("Danger %d   Seeds %d"):format(danger, run.carried)
 		run.label.TextColor3 = Color3.fromRGB(120, 255, 140):Lerp(Color3.fromRGB(255, 50, 50), math.min(danger - 1, 6) / 6)
 
@@ -602,7 +645,7 @@ local function tick(dt)
 				goal += Vector3.new(math.cos(a) * W.PackRing, 0, math.sin(a) * W.PackRing)
 			end
 			local offset = goal - position
-			local speed = math.min(W.WolfSpeed + wolf.level * W.WolfSpeedPerLevel, W.WolfSpeedMax)
+			local speed = wolf.speed or math.min(W.WolfSpeed + wolf.level * W.WolfSpeedPerLevel, W.WolfSpeedMax)
 			-- Only the flat distance counts: the wolf's body bounds up and down.
 			local flat = Vector3.new(offset.X, 0, offset.Z)
 			if os.clock() >= wolf.growlAt and flat.Magnitude < 30 then
@@ -629,7 +672,7 @@ local function tick(dt)
 				wolf.part.Snarl:Play()
 				-- Feet back on the ground, lunging at the player.
 				wolf.part.CFrame = CFrame.lookAt(Vector3.new(position.X, wolf.height, position.Z), goal)
-				local bite = W.WolfBite + wolf.level * W.WolfBitePerLevel
+				local bite = wolf.bite or (W.WolfBite + wolf.level * W.WolfBitePerLevel)
 				if humanoid.Health - bite > 1 then
 					humanoid:TakeDamage(bite)
 				elseif player.Team then
@@ -682,7 +725,8 @@ local function fightTick()
 					table.remove(run.wolves, table.find(run.wolves, target))
 					target.part:Destroy()
 					local data = DataService.get(player)
-					if data then
+					hook("wolf", player, target)
+					if data and not target.alpha then
 						local coins = W.WolfCoins * target.level
 						data.coins += coins
 						notify(player, ("Your pets beat a Lv %d wolf! +%d Coins"):format(target.level, coins), Color3.fromRGB(255, 215, 0))
@@ -692,6 +736,40 @@ local function fightTick()
 			end
 		end
 	end
+end
+
+-- The Alpha Wolf from the den: one huge wolf that joins the player's hunt.
+-- Returns false and a reason if it cannot come out right now.
+function WildsService.spawnAlpha(player, from)
+	local run = runs[player]
+	local data = DataService.get(player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not run or not data or not root or not run.told or (data.forageUntil or 0) > os.time() then
+		return false, "You need a pet with you, and to be rested, to face the Alpha."
+	end
+	for _, wolf in run.wolves do
+		if wolf.alpha then
+			return false, "The Alpha is already after you!"
+		end
+	end
+	local A = W.Alpha
+	local part, height, fill = buildWolf(9, 3) -- the biggest size, black fur
+	local gui = part:FindFirstChildOfClass("BillboardGui")
+	local label = gui and gui:FindFirstChildOfClass("TextLabel")
+	if label then
+		label.Text = "ALPHA WOLF"
+	end
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 60, 40)
+	glow.Range = 14
+	glow.Parent = part
+	part.Parent = folder
+	part.CFrame = CFrame.new(from.X, height, from.Z)
+	table.insert(run.wolves, 1, { part = part, height = height, hp = A.Hp, maxHp = A.Hp, fill = fill, level = 1, alpha = true, bite = A.Bite, speed = A.Speed, biteAt = 0, slot = 0, stride = 0, growlAt = os.clock() + 2 })
+	run.lunger, run.lungeAt = 1, os.clock() + W.LungeSeconds
+	run.hunted = true
+	part.Howl:Play()
+	return true
 end
 
 function WildsService.removePlayer(player)

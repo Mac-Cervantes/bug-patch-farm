@@ -50,6 +50,9 @@ Cosmetics.Wear = {
 	Sunglasses = { text = "Party Bunny Pack" },
 	["Flower Crown"] = { earn = "Reach Level 5", hat = true },
 	["Viking Helmet"] = { earn = "Help beat a boss", hat = true },
+	-- Earned out in the Wilds (see WildsQuests.lua).
+	["Straw Hat"] = { earn = "Return 3 lost things", hat = true },
+	["Alien Antennae"] = { earn = "Fix the crashed UFO", hat = true },
 	-- Winter Pass pieces.
 	["Elf Hat"] = { earn = "Winter Pass tier 5", hat = true },
 	["Winter Scarf"] = { earn = "Winter Pass tier 12" },
@@ -61,7 +64,7 @@ Cosmetics.Wear = {
 	["Wizard Hat"] = { text = "Season Pass Premium", hat = true },
 	Halo = { text = "Season Pass Premium", hat = true },
 }
-Cosmetics.WearOrder = { "Crown", "Cape", "Party Hat", "Sunglasses", "Flower Crown", "Viking Helmet", "Elf Hat", "Winter Scarf", "Santa Hat", "Reindeer Antlers", "Top Hat", "Bow Tie", "Wizard Hat", "Halo" }
+Cosmetics.WearOrder = { "Crown", "Cape", "Party Hat", "Sunglasses", "Flower Crown", "Viking Helmet", "Straw Hat", "Alien Antennae", "Elf Hat", "Winter Scarf", "Santa Hat", "Reindeer Antlers", "Top Hat", "Bow Tie", "Wizard Hat", "Halo" }
 
 -- Funny looks for the Meteor Shower (Silly Meteor Pack). Looks only.
 Cosmetics.Meteors = {

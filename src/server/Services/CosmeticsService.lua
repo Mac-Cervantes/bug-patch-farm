@@ -210,6 +210,17 @@ function CosmeticsService.dress(player, root)
 			bit(root, "Block", Vector3.new(r * 0.14, r * 0.4, r * 0.14), CFrame.new(top + Vector3.new(side * r * 0.35, r * 0.75, 0)) * CFrame.Angles(0, 0, side * math.rad(35)), brown)
 		end
 		bit(root, "Ball", Vector3.new(r * 0.4, r * 0.4, r * 0.4), centre + Vector3.new(0, 0, -r * 1.0), Color3.fromRGB(255, 40, 40), Enum.Material.Neon)
+	elseif on["Straw Hat"] then
+		local straw = Color3.fromRGB(232, 200, 105)
+		bit(root, "Cyl", Vector3.new(r * 0.12, r * 2.1, r * 2.1), CFrame.new(top + Vector3.new(0, -r * 0.05, 0)) * UP, straw, Enum.Material.Fabric)
+		bit(root, "Cyl", Vector3.new(r * 0.2, r * 1.15, r * 1.15), CFrame.new(top + Vector3.new(0, r * 0.1, 0)) * UP, Color3.fromRGB(170, 50, 40))
+		bit(root, "Cyl", Vector3.new(r * 0.6, r * 1.05, r * 1.05), CFrame.new(top + Vector3.new(0, r * 0.35, 0)) * UP, straw, Enum.Material.Fabric)
+	elseif on["Alien Antennae"] then
+		local green = Color3.fromRGB(120, 255, 120)
+		for _, side in { -1, 1 } do
+			bit(root, "Block", Vector3.new(r * 0.1, r * 0.8, r * 0.1), CFrame.new(top + Vector3.new(side * r * 0.4, r * 0.3, 0)) * CFrame.Angles(0, 0, -side * math.rad(15)), Color3.fromRGB(60, 160, 70))
+			bit(root, "Ball", Vector3.new(r * 0.35, r * 0.35, r * 0.35), top + Vector3.new(side * r * 0.52, r * 0.75, 0), green, Enum.Material.Neon)
+		end
 	elseif on["Flower Crown"] then
 		local petals = { Color3.fromRGB(255, 120, 170), Color3.fromRGB(255, 220, 90), Color3.fromRGB(170, 130, 255), Color3.fromRGB(255, 255, 255) }
 		for i = 1, 8 do

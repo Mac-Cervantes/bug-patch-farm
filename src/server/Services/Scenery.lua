@@ -530,6 +530,11 @@ function Scenery.build(isWinter: boolean)
 			if nearPond(x, z, 12) or plotDistance(x, z) < 38 then
 				return false
 			end
+			for _, site in GameConfig.Wilds.Sites do -- clearings for the cabin, den and crashed UFO
+				if (site.X - x) ^ 2 + (site.Z - z) ^ 2 < 17 * 17 then
+					return false
+				end
+			end
 			for _, s in treeSpots do
 				if (s.X - x) ^ 2 + (s.Z - z) ^ 2 < 9 * 9 then
 					return false

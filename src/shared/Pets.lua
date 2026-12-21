@@ -16,6 +16,7 @@ export type PetInfo = {
 	luck: { [string]: number }?,
 	guard: number?,
 	flying: boolean?, -- can hit flying bugs (Hornets)
+	earned: string?, -- where this pet is won (never in an egg)
 	boss: string?, -- attack theme whose boss drops this pet (never in an egg)
 }
 
@@ -97,6 +98,8 @@ local raw = {
 	{ "Mantis", "Rare", "guard", rgb(120, 220, 60), { flying = true } },
 	{ "Beetle Tank", "Epic", "guard", rgb(40, 60, 140) },
 	{ "Bug Queen Jr.", "Mythic", "guard", rgb(180, 60, 220), { flying = true, luck = { Crystal = 2 } } },
+	-- Earned only: beat the Alpha Wolf at the den in the Wilds. Never in an egg.
+	{ "Wolf Pup", "Legendary", "guard", rgb(60, 62, 72), { earned = "Wolf Den" } },
 	-- Boss pets: mini versions of each boss. Only won from boss fights.
 	{ "Baby Queen Bug", "Mythic", "guard", rgb(60, 40, 30), { flying = true, boss = "Bugs" } },
 	{ "Mini Zombie King", "Mythic", "guard", rgb(70, 110, 80), { flying = true, boss = "Zombies" } },

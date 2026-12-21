@@ -682,6 +682,13 @@ local RECIPES = {
 		belly = { color = "light", size = 1.3 },
 		tail = { "bushy", tip = "light" },
 	},
+	["Wolf Pup"] = {
+		body = 1.7, head = HEAD_QUAD, legs = FOUR,
+		ears = { "pointy", color = "dark" },
+		snout = { "muzzle", size = 0.6, color = "light" },
+		belly = { color = "light", size = 1.2 },
+		tail = { "bushy", tip = "light" },
+	},
 	["Silver Stag"] = {
 		head = HEAD_QUAD, legs = { "four", thick = 0.3 },
 		ears = { "horse", size = 0.9 },

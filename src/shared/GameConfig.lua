@@ -62,6 +62,15 @@ local GameConfig = {
 		WolfBite = 14, -- damage per bite, out of 100 health
 		WolfBitePerLevel = 5,
 		WolfCoins = 15, -- per danger level, when your pets beat one
+		-- Fixed places deep in the woods (see WildsQuests.lua). Trees and finds keep clear.
+		Sites = { Ufo = Vector3.new(-162, 0, -59), Cabin = Vector3.new(29, 0, 165), Den = Vector3.new(142, 0, -120), Garden = Vector3.new(-130, 0, 109) },
+		Alpha = { Hp = 300, Bite = 18, Speed = 14, Coins = 150, RestSeconds = 300 }, -- the den's mini-boss
+		LostEvery = 240, -- seconds after one lost thing is returned before a vendor loses the next
+		LostCoins = 75, -- Coins for bringing a vendor's lost thing home
+		ShipParts = 3, -- parts the crashed UFO needs
+		UfoCoins = 80, -- Coins for fixing it again (the first time gives a pet hat)
+		HermitCoins = 120, -- Coins for the Hermit's daily quest
+		HermitGnomeEvery = 3, -- every 3rd finished quest he also carves a gnome
 		Cooldown = 5 * 60, -- no foraging for this long after the wolves win
 		RescueSeconds = 15, -- a caught player's teammate has this long to reach them
 		RescueRange = 9,
