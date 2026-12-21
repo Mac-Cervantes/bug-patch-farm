@@ -512,26 +512,49 @@ local function tick(dt)
 			end
 		end
 
-		-- A new wolf every so often, as tough as the danger level.
-		if run.time >= run.nextWolf and #run.wolves < W.MaxWolves then
+		-- Wolves hunt as a pack of three, as tough as the danger level. A new
+		-- pack comes a while after the last one is beaten.
+		if #run.wolves > 0 then
+			run.nextWolf = math.max(run.nextWolf, run.time + W.WolfEvery)
+		elseif run.time >= run.nextWolf then
 			run.nextWolf = run.time + W.WolfEvery
-			local ok, part, height, fill = pcall(buildWolf, danger)
-			if ok then
-				local angle = rng:NextNumber() * math.pi * 2
-				local start = root.Position + Vector3.new(math.cos(angle) * 45, 0, math.sin(angle) * 45)
-				part.Parent = folder
-				part.CFrame = CFrame.new(start.X, height, start.Z)
-				table.insert(run.wolves, { part = part, height = height, hp = W.WolfHp * danger, maxHp = W.WolfHp * danger, fill = fill, level = danger, biteAt = 0, stride = rng:NextNumber() * 6, growlAt = os.clock() + 3 })
-				part.Howl:Play() -- a howl as it starts hunting
-				run.hunted = true
+			local first = rng:NextNumber() * math.pi * 2
+			for n = 1, W.PackSize do
+				local ok, part, height, fill = pcall(buildWolf, danger)
+				if ok then
+					-- Each wolf has its own place in the ring around the player.
+					local slot = first + (n - 1) / W.PackSize * math.pi * 2
+					local start = root.Position + Vector3.new(math.cos(slot) * 45, 0, math.sin(slot) * 45)
+					part.Parent = folder
+					part.CFrame = CFrame.new(start.X, height, start.Z)
+					table.insert(run.wolves, { part = part, height = height, hp = W.WolfHp * danger, maxHp = W.WolfHp * danger, fill = fill, level = danger, biteAt = 0, slot = slot, stride = rng:NextNumber() * 6, growlAt = os.clock() + 2 + n })
+					if n == 1 then
+						part.Howl:Play() -- the pack leader howls as the hunt begins
+					end
+					run.hunted = true
+				end
 			end
+			run.lunger, run.lungeAt = 1, os.clock() + W.LungeSeconds
+			notify(player, "AWOOO! A wolf pack has your scent! Fight or run home!", Color3.fromRGB(255, 110, 90), true)
 		end
+		-- The pack takes turns: one wolf lunges in while the others circle.
+		if #run.wolves > 0 and os.clock() >= (run.lungeAt or 0) then
+			run.lunger = (run.lunger or 0) % #run.wolves + 1
+			run.lungeAt = os.clock() + W.LungeSeconds
+		end
+		run.circle = (run.circle or 0) + dt * 0.5 -- the ring slowly turns around the player
 
 		-- Wolves chase and bite. They will not follow anyone out of the Wilds.
 		for i = #run.wolves, 1, -1 do
 			local wolf = run.wolves[i]
 			local position = wolf.part.Position
+			local lunging = i == math.clamp(run.lunger or 1, 1, #run.wolves)
 			local goal = Vector3.new(root.Position.X, wolf.height, root.Position.Z)
+			if not lunging then
+				-- Hold its place in the ring, cutting off the way out.
+				local a = wolf.slot + run.circle
+				goal += Vector3.new(math.cos(a) * W.PackRing, 0, math.sin(a) * W.PackRing)
+			end
 			local offset = goal - position
 			local speed = math.min(W.WolfSpeed + wolf.level * W.WolfSpeedPerLevel, W.WolfSpeedMax)
 			-- Only the flat distance counts: the wolf's body bounds up and down.
@@ -540,7 +563,7 @@ local function tick(dt)
 				wolf.growlAt = os.clock() + 4 + rng:NextNumber() * 3
 				wolf.part.Growl:Play()
 			end
-			if flat.Magnitude > 3.5 then
+			if flat.Magnitude > (lunging and 3.5 or 1.5) then
 				-- A bounding run: paws push off the ground, the body rocks
 				-- nose-up on the way up and nose-down on the way down.
 				wolf.stride += dt * (6 + speed * 0.35)
@@ -548,6 +571,13 @@ local function tick(dt)
 				local ground = Vector3.new(position.X, 0, position.Z) + flat.Unit * math.min(flat.Magnitude, speed * dt)
 				local body = Vector3.new(ground.X, wolf.height + hop * 0.9, ground.Z)
 				wolf.part.CFrame = CFrame.lookAt(body, Vector3.new(goal.X, body.Y, goal.Z)) * CFrame.Angles(math.cos(wolf.stride) * math.sin(wolf.stride) * 0.5, 0, 0)
+			elseif not lunging then
+				-- In its place in the ring: stand and stare at the player.
+				local me = Vector3.new(position.X, wolf.height, position.Z)
+				local them = Vector3.new(root.Position.X, wolf.height, root.Position.Z)
+				if (them - me).Magnitude > 0.5 then
+					wolf.part.CFrame = CFrame.lookAt(me, them)
+				end
 			elseif os.clock() >= wolf.biteAt then
 				wolf.biteAt = os.clock() + 1
 				wolf.part.Snarl:Play()
