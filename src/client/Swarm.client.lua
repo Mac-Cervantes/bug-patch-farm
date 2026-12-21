@@ -813,7 +813,7 @@ end
 -- Always on screen.
 local boostButton = button({
 	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 4
-	Position = UDim2.new(0, 10, 0.5, 0),
+	Position = UDim2.new(0, 10, 0.5, -140),
 	BackgroundColor3 = Color3.fromRGB(245, 180, 30),
 	Text = "🛒 Shop",
 	Visible = next(boostRows) ~= nil or next(packRows) ~= nil,
@@ -827,7 +827,7 @@ end)
 local SocialService = game:GetService("SocialService")
 button({
 	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 5
-	Position = UDim2.new(0, 10, 0.5, 48),
+	Position = UDim2.new(0, 10, 0.5, -92),
 	BackgroundColor3 = Color3.fromRGB(70, 160, 235),
 	Text = "👥 Team",
 	Parent = gui,
