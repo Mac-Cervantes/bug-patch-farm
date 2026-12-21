@@ -61,6 +61,19 @@ local function coins(n)
 	return "🪙 " .. (out:gsub("^,", ""))
 end
 
+-- Each case is a deal: one item for DEAL_SECONDS, at DEAL_OFF off its Coin
+-- price for the first DEAL_LIMIT a player buys (each player has their own
+-- two, so nobody can use up someone else's). Only things bought on the spot
+-- for Coins are discounted; Robux prices are never discounted or limited.
+local DEAL_SECONDS = 15 * 60
+local DEAL_OFF = 0.15
+local DEAL_LIMIT = 2
+local changeAt = 0
+
+local function dealPrice(entry)
+	return entry.cost and entry.cost >= 20 and (entry.cost - math.floor(entry.cost * DEAL_OFF)) or nil
+end
+
 local function show(display)
 	local entry = display.items[display.index]
 	display.item.Color = entry.color
@@ -79,10 +92,13 @@ local function show(display)
 		display.mesh.Scale = Vector3.new(1, 1, 1)
 	end
 	display.name.Text = entry.name
-	display.price.Text = entry.price
+	local deal = dealPrice(entry)
+	local minutes = math.max(1, math.ceil((changeAt - os.time()) / 60))
+	display.price.Text = deal and ("DEAL %s  <s>%d</s>"):format(coins(deal), entry.cost) or entry.price
+	display.header.Text = ("%s • new in %d min"):format(display.title, minutes)
 	if display.prompt then
 		display.prompt.ActionText = entry.action or "Buy"
-		display.prompt.ObjectText = ("%s  %s"):format(entry.name, entry.price)
+		display.prompt.ObjectText = deal and ("%s  %s (first %d)"):format(entry.name, coins(deal), DEAL_LIMIT) or ("%s  %s"):format(entry.name, entry.price)
 	end
 end
 
@@ -127,8 +143,8 @@ local function window(position, items, columnTo, header, shop, action)
 		return t
 	end
 	-- Top line: which shop this window belongs to. Then the item and its price.
-	line(0, 0.26, rgb(170, 225, 255)).Text = header or ""
-	local display = { item = item, mesh = mesh, name = line(0.26, 0.42, Color3.new(1, 1, 1)), price = line(0.68, 0.32, GOLD), items = items, index = 1 }
+	local display = { item = item, mesh = mesh, header = line(0, 0.26, rgb(170, 225, 255)), title = header or "", name = line(0.26, 0.42, Color3.new(1, 1, 1)), price = line(0.68, 0.32, GOLD), items = items, index = (#displays * 3) % #items + 1, used = {} }
+	display.price.RichText = true
 	gui.Parent = glass
 	-- Walk up and buy what the case is showing.
 	if shop then
@@ -144,7 +160,20 @@ local function window(position, items, columnTo, header, shop, action)
 		-- Buys the item on show right now (or opens its screen, see Main).
 		prompt.Triggered:Connect(function(player)
 			if Mall.onBuy then
-				Mall.onBuy(player, shop, display.items[display.index])
+				local entry = display.items[display.index]
+				-- The deal, while this player still has some left at this case.
+				local price = dealPrice(entry)
+				local deal = nil
+				if price and (display.used[player] or 0) < DEAL_LIMIT then
+					deal = {
+						off = entry.cost - price,
+						used = function()
+							display.used[player] = (display.used[player] or 0) + 1
+							return DEAL_LIMIT - display.used[player]
+						end,
+					}
+				end
+				Mall.onBuy(player, shop, entry, deal)
 			end
 		end)
 	end
@@ -175,7 +204,7 @@ local function seedItems()
 	local list = {}
 	for _, name in Seeds.Order do
 		local info = Seeds.ByName[name]
-		table.insert(list, { name = name .. " seeds", price = coins(info.cost), color = info.color, shape = "packet", id = name })
+		table.insert(list, { name = name .. " seeds", price = coins(info.cost), color = info.color, shape = "packet", id = name, cost = info.cost })
 	end
 	return list
 end
@@ -252,7 +281,7 @@ end
 local function decorItems()
 	local list = {}
 	for _, item in Decor.List do
-		table.insert(list, { name = item.name, price = coins(item.cost), color = item.color, shape = "box", id = item.name })
+		table.insert(list, { name = item.name, price = coins(item.cost), color = item.color, shape = "box", id = item.name, cost = item.cost })
 	end
 	return list
 end
@@ -260,19 +289,9 @@ end
 local function snackItems()
 	local list = {}
 	for _, snack in Snacks.List do
-		table.insert(list, { name = snack.icon .. " " .. snack.name, price = coins(snack.cost), color = snack.color, shape = "ball", id = snack.name })
+		table.insert(list, { name = snack.icon .. " " .. snack.name, price = coins(snack.cost), color = snack.color, shape = "ball", id = snack.name, cost = snack.cost })
 	end
 	return list
-end
-
-local function someoneAt(position)
-	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position - position).Magnitude <= 13 then
-			return true
-		end
-	end
-	return false
 end
 
 -- Building -------------------------------------------------------------------
@@ -342,15 +361,24 @@ function Mall.build()
 	window(Vector3.new(19, top, -4), defenseItems(), nil, "🛡️ Garden Defense", "defense")
 	window(Mall.FoodCart + Vector3.new(-7.5, -0.2, 0), snackItems(), nil, "🍦 Chef Crumb's Snacks", "snacks")
 
-	-- One item at a time: every few seconds each window moves to its next.
+	-- Every 15 minutes each case moves to its next item and everyone's deal
+	-- count starts again. The "new in N min" line is refreshed twice a minute.
+	changeAt = os.time() + DEAL_SECONDS
+	for _, display in displays do
+		pcall(show, display)
+	end
 	task.spawn(function()
 		while true do
-			task.wait(3.5)
+			task.wait(30)
+			local change = os.time() >= changeAt
+			if change then
+				changeAt = os.time() + DEAL_SECONDS
+			end
 			for _, display in displays do
-				if display.at and someoneAt(display.at) then
-					continue -- hold the item while a player is at the case
+				if change then
+					display.index = display.index % #display.items + 1
+					display.used = {}
 				end
-				display.index = display.index % #display.items + 1
 				local ok, err = pcall(show, display)
 				if not ok then
 					warn("[Mall] display failed:", err)
@@ -358,6 +386,12 @@ function Mall.build()
 			end
 		end
 	end)
+end
+
+function Mall.removePlayer(player)
+	for _, display in displays do
+		display.used[player] = nil
+	end
 end
 
 return Mall

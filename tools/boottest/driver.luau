@@ -127,6 +127,26 @@ do -- mall windows: buy what each one shows, for every item in its rotation
 		end
 	end
 	os = realOs
+	-- deals: 3 seed buys at a case with 1000 Coins; the first two get the discount
+	local Data = require(servicesFolder.DataService)
+	local Seeds = require(sharedFolder.Seeds)
+	local data = Data.get(p1)
+	local cost = Seeds.get("Carrot") and Seeds.get("Carrot").cost or 0
+	local used = 0
+	local deal = { off = 3, used = function() used += 1 return 2 - used end }
+	data.coins = 1000
+	local os2 = os
+	os = setmetatable({ clock = function() return os2.clock() + 900 end }, { __index = os2 })
+	realOnBuy(p1, "seeds", { id = "Carrot", name = "Carrot seeds", cost = cost }, deal)
+	os = setmetatable({ clock = function() return os2.clock() + 910 end }, { __index = os2 })
+	local afterDeal = data.coins
+	realOnBuy(p1, "seeds", { id = "Carrot", name = "Carrot seeds", cost = cost }, nil)
+	os = setmetatable({ clock = function() return os2.clock() + 920 end }, { __index = os2 })
+	data.coins = 0
+	realOnBuy(p1, "seeds", { id = "Carrot", name = "Carrot seeds", cost = cost }, deal)
+	os = os2
+	print("deal: carrot cost", cost, "paid with deal", 1000 - afterDeal, "paid without", afterDeal - 0 > 0 and "ok" or "?", "broke player coins", data.coins, "deals used", used, "(want cost-3, coins 0, used 1)")
+	data.coins = 500
 	print("window prompts", n, "(want 9)")
 end
 do -- weapon hotbar

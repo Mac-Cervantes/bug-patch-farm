@@ -499,14 +499,42 @@ end
 -- Walking up to a mall window and tapping Buy buys the item on show, with
 -- the same checks as the vendor. Eggs open their own screen (odds are shown
 -- there); Robux items use Roblox's own purchase prompt.
-Mall.onBuy = function(player, shop, entry)
-	if tooFast(player, "MallWindow") or not DataService.get(player) or typeof(entry) ~= "table" then
+Mall.onBuy = function(player, shop, entry, deal)
+	local data = DataService.get(player)
+	if tooFast(player, "MallWindow") or not data or typeof(entry) ~= "table" then
 		return
 	end
 	local red, green = Color3.fromRGB(255, 120, 120), Color3.fromRGB(150, 255, 170)
+	-- A deal takes Coins off the price: they are lent before the shop's own
+	-- checks run and taken back if nothing was bought.
+	local function withDeal(buy)
+		local off = deal and deal.off or 0
+		local before = data.coins
+		data.coins += off
+		buy()
+		if data.coins >= before + off then
+			data.coins -= off -- nothing was bought
+			onChanged(player)
+			return false
+		end
+		if deal then
+			local left = deal.used()
+			notify(player, left > 0 and ("Deal! You saved %d Coins. %d more at this price."):format(off, left) or ("Deal! You saved %d Coins. Now it is back to the normal price."):format(off), green)
+		end
+		onChanged(player)
+		return true
+	end
 	if shop == "seeds" then
-		local ok, message = ShopService.buy(player, entry.id)
-		notify(player, ok and ("+1 %s"):format(entry.name) or message, ok and green or red)
+		local message
+		local ok = withDeal(function()
+			local _
+			_, message = ShopService.buy(player, entry.id)
+		end)
+		if not ok then
+			notify(player, message or "Could not buy that.", red)
+		elseif not deal then
+			notify(player, ("+1 %s"):format(entry.name), green)
+		end
 	elseif shop == "pets" then
 		OpenEgg:FireClient(player, entry.id)
 	elseif shop == "boutique" then
@@ -521,9 +549,13 @@ Mall.onBuy = function(player, shop, entry)
 			MarketplaceService:PromptProductPurchase(player, product.id)
 		end
 	elseif shop == "decor" then
-		DecorService.buy(player, entry.id, "buy")
+		withDeal(function()
+			DecorService.buy(player, entry.id, "buy")
+		end)
 	elseif shop == "snacks" then
-		SnackService.buy(player, entry.id)
+		withDeal(function()
+			SnackService.buy(player, entry.id)
+		end)
 	elseif shop == "defense" then
 		OpenDefense:FireClient(player)
 	elseif shop == "gym" then
@@ -678,6 +710,7 @@ Players.PlayerRemoving:Connect(function(player)
 	FireworksService.removePlayer(player)
 	ThanksService.removePlayer(player)
 	RatingService.removePlayer(player)
+	Mall.removePlayer(player)
 	EmoteService.removePlayer(player)
 	SnackService.removePlayer(player)
 	BlasterService.removePlayer(player)
