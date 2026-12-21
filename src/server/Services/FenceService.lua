@@ -160,7 +160,7 @@ function FenceService.addPlayer(player)
 	bar.Name = "FenceHealth"
 	bar.Size = UDim2.fromScale(12, 2.4)
 	bar.StudsOffset = Vector3.new(0, 5, 0)
-	bar.MaxDistance = 140
+	bar.MaxDistance = 30
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 0.5)
 	label.BackgroundTransparency = 1

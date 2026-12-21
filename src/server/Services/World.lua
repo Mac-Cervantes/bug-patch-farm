@@ -24,7 +24,7 @@ local function label(parent, text, color, height, width, tall, range)
 	gui.Size = UDim2.fromScale(width or 12, tall or 3)
 	gui.StudsOffset = Vector3.new(0, height or 6, 0)
 	gui.AlwaysOnTop = false
-	gui.MaxDistance = range or 150
+	gui.MaxDistance = range or 40
 	-- Stop growing when the camera gets close, so a sign never fills the screen.
 	gui.DistanceLowerLimit = 18
 	local t = Instance.new("TextLabel")
@@ -422,7 +422,7 @@ local function foodCart(position)
 	for i, color in { Color3.fromRGB(255, 210, 225), Color3.fromRGB(255, 235, 70), Color3.fromRGB(230, 50, 40), Color3.fromRGB(255, 130, 200) } do
 		part({ Name = "Snack", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.9, 0.9), Position = position + Vector3.new(-3.6 + i * 1.6, 4.25, 2.4), Color = color, CanCollide = false }).Parent = model
 	end
-	label(counter, "🍦 SNACKS", Color3.fromRGB(255, 235, 170), 12.5, 9, 2, 90)
+	label(counter, "🍦 SNACKS", Color3.fromRGB(255, 235, 170), 12.5, 9, 2, 30)
 
 	humanoidVendor(model, position + Vector3.new(1.2, 0, -0.8), white, white, "Chef Crumb", function(rig)
 		local head = rig:FindFirstChild("Head")

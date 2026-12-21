@@ -91,7 +91,7 @@ local function spawnPickup()
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(7, 1.4)
 	gui.StudsOffset = Vector3.new(0, 2.2, 0)
-	gui.MaxDistance = 45
+	gui.MaxDistance = 25
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -135,7 +135,7 @@ local function spawnTreasure()
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(5, 2)
 	gui.StudsOffset = Vector3.new(0, 4, 0)
-	gui.MaxDistance = 70
+	gui.MaxDistance = 30
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -222,7 +222,7 @@ local function buildWolf(level)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(6, 1.3)
 	gui.StudsOffset = Vector3.new(0, 3 * scale, 0)
-	gui.MaxDistance = 80
+	gui.MaxDistance = 35
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -321,7 +321,7 @@ local function meter(player, run, root)
 		gui.Name = "WildsMeter"
 		gui.Size = UDim2.fromScale(9, 1.5)
 		gui.StudsOffset = Vector3.new(0, 4.6, 0)
-		gui.MaxDistance = 120
+		gui.MaxDistance = 40
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1

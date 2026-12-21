@@ -45,7 +45,7 @@ local function buildPlot(index, center, folder)
 		Material = Enum.Material.Grass,
 	})
 	base.Parent = model
-	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 9, 20, 3, 55)
+	local sign = World.label(base, "Empty plot", Color3.new(1, 1, 1), 9, 20, 3, 40)
 	sign.Name = "OwnerSign"
 
 	local plot = { model = model, owner = nil, tiles = {}, sign = sign }
@@ -118,7 +118,7 @@ local function updateVisual(entry, tileData, now)
 			ball.Parent = plant
 			plant.WorldPivot = CFrame.new(0, 0, 0)
 		end
-		local gui = World.label(plant.Root, "", Color3.new(1, 1, 1), 3, 5, 1, 40)
+		local gui = World.label(plant.Root, "", Color3.new(1, 1, 1), 3, 5, 1, 20)
 		gui.Name = "Timer"
 		plant.Parent = entry.part
 		plant:PivotTo(CFrame.new(entry.part.Position + Vector3.new(0, entry.part.Size.Y / 2, 0)))
@@ -961,7 +961,7 @@ function PlotService.start(deps, plotsFolder)
 	pedestal.Parent = workspace
 	local gem = World.part({ Name = "Gem", Size = Vector3.new(2.6, 2.6, 2.6), CFrame = CFrame.new(0, 5.4, -6) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon, CanCollide = false })
 	gem.Parent = pedestal
-	World.label(gem, "PRESTIGE", Color3.fromRGB(255, 215, 0), 3, 10, 2.2, 90)
+	World.label(gem, "PRESTIGE", Color3.fromRGB(255, 215, 0), 3, 10, 2.2, 30)
 	local prestigePrompt = Instance.new("ProximityPrompt")
 	prestigePrompt.ActionText = "Prestige"
 	prestigePrompt.ObjectText = "Start over, earn more"

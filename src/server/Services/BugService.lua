@@ -664,7 +664,7 @@ local function buildRobot(origin, accent, scale)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(13, 3)
 	gui.StudsOffset = Vector3.new(0, 4.5 * scale, 0)
-	gui.MaxDistance = 110
+	gui.MaxDistance = 30
 	gui.DistanceLowerLimit = 20
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)

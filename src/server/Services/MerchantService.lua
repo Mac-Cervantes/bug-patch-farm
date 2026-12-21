@@ -81,7 +81,7 @@ local function visit()
 	local sign = Instance.new("BillboardGui")
 	sign.Size = UDim2.fromScale(14, 3.2)
 	sign.StudsOffset = Vector3.new(0, 3.4, 0)
-	sign.MaxDistance = 120
+	sign.MaxDistance = 40
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
 	text.BackgroundTransparency = 1
