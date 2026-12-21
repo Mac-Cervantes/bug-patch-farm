@@ -88,6 +88,12 @@ do -- weapon hotbar
 		table.insert(out, Blaster.view(p1).weapon .. (p1.Character:FindFirstChild("WaterBlaster") and "+held" or ""))
 	end
 	Blaster.select(p1, "snow") Blaster.throwForFun(p1)
+	local p2 = makePlayer(202, "Friend")
+	local realOs2 = os
+	os = setmetatable({ clock = function() return realOs2.clock() + 5 end }, { __index = realOs2 })
+	Blaster.throwForFun(p1, 202)
+	os = realOs2
+	table.remove(PLAYERLIST) p2.Parent = nil
 	print("weapons:", table.concat(out, " "), "(want none snow+held snow+held water+held water+held)")
 end
 if FUZZ then

@@ -238,12 +238,12 @@ UpgradeBlaster.OnServerEvent:Connect(function(player, which)
 		BlasterService.upgrade(player)
 	end
 end)
-SelectWeapon.OnServerEvent:Connect(function(player, which)
+SelectWeapon.OnServerEvent:Connect(function(player, which, targetId)
 	if tooFast(player, "SelectWeapon") or typeof(which) ~= "string" then
 		return
 	end
 	if which == "throw" then
-		BlasterService.throwForFun(player)
+		BlasterService.throwForFun(player, targetId)
 	else
 		BlasterService.select(player, which)
 	end

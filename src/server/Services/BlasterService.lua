@@ -214,6 +214,26 @@ local function snowball(from, to)
 	Debris:AddItem(ball, flight + 0.8)
 end
 
+-- The throw: the right arm winds up over the shoulder and swings forward.
+-- Done by turning the shoulder joint, so it needs no animation asset.
+local restPose = setmetatable({}, { __mode = "k" }) -- [Motor6D] = its normal C0
+local function throwArm(character)
+	local arm = character:FindFirstChild("RightUpperArm")
+	local shoulder = arm and arm:FindFirstChild("RightShoulder")
+	if not shoulder then
+		local torso = character:FindFirstChild("Torso") -- older blocky avatars
+		shoulder = torso and torso:FindFirstChild("Right Shoulder")
+		if not shoulder then
+			return
+		end
+	end
+	local rest = restPose[shoulder] or shoulder.C0
+	restPose[shoulder] = rest
+	local turn = arm and CFrame.Angles(math.rad(170), 0, 0) or CFrame.Angles(0, 0, math.rad(170))
+	shoulder.C0 = rest * turn -- wound up
+	TweenService:Create(shoulder, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { C0 = rest }):Play()
+end
+
 local lastBurst = {} -- [Player] = os.clock() of the last confetti shot
 local lastThrow = {} -- [Player] = os.clock() of the last snowball
 
@@ -255,6 +275,7 @@ local function fire(player)
 		end
 		if hit then
 			lastThrow[player] = os.clock()
+			throwArm(character)
 			snowball(root.Position + Vector3.new(0, 2, 0), hit)
 		end
 		return
@@ -348,7 +369,7 @@ end
 
 -- For fun: with snowballs out and nothing to fight, a tap throws one
 -- straight ahead. It is only a picture: it never hurts, pushes or slows anyone.
-function BlasterService.throwForFun(player)
+function BlasterService.throwForFun(player, targetId)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root or putAway(player) or not usingSnow(player) then
@@ -359,7 +380,16 @@ function BlasterService.throwForFun(player)
 	end
 	lastThrow[player] = os.clock()
 	local from = root.Position + Vector3.new(0, 2, 0)
-	snowball(from, from + root.CFrame.LookVector * 45 + Vector3.new(0, -3, 0))
+	local to = from + root.CFrame.LookVector * 45 + Vector3.new(0, -3, 0)
+	-- Aimed at another player (the crosshair locked onto them): it lands on
+	-- them with a puff of snow and does nothing else.
+	local target = typeof(targetId) == "number" and Players:GetPlayerByUserId(targetId) or nil
+	local targetRoot = target and target ~= player and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+	if targetRoot and (targetRoot.Position - root.Position).Magnitude <= Bugs.Snowball.range + 8 then
+		to = targetRoot.Position + Vector3.new(0, 1, 0)
+	end
+	throwArm(character)
+	snowball(from, to)
 end
 
 function BlasterService.removePlayer(player)

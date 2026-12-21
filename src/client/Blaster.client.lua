@@ -58,6 +58,10 @@ end
 
 local buttons = {}
 local showBar
+local lockedPlayer -- another player in the snowball crosshair, if any
+local function throwSnowball()
+	SelectWeapon:FireServer("throw", lockedPlayer and lockedPlayer.UserId or nil)
+end
 for order, slot in SLOTS do
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.fromOffset(58, 58)
@@ -78,7 +82,7 @@ for order, slot in SLOTS do
 	b.Activated:Connect(function()
 		if weapon == slot.id then
 			if slot.id == "snow" then
-				SelectWeapon:FireServer("throw") -- a snowball just for fun
+				throwSnowball() -- at the player in the crosshair, or straight ahead
 			end
 			return
 		end
@@ -143,6 +147,48 @@ local pulse = Instance.new("UIScale")
 pulse.Parent = ring
 TweenService:Create(pulse, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.2 }):Play()
 
+-- Tapping the crosshair throws a snowball at the player it is on.
+local tap = Instance.new("TextButton")
+tap.Size = UDim2.fromScale(1, 1)
+tap.BackgroundTransparency = 1
+tap.Text = ""
+tap.Parent = cross
+tap.Activated:Connect(function()
+	if weapon == "snow" and lockedPlayer then
+		throwSnowball()
+	end
+end)
+
+local RED, ICE = Color3.fromRGB(255, 40, 40), Color3.fromRGB(120, 220, 255)
+local function tint(color)
+	ringStroke.Color = color
+	for _, child in cross:GetChildren() do
+		if child:IsA("Frame") and child ~= ring then
+			child.BackgroundColor3 = color
+		end
+	end
+end
+
+-- With snowballs out and no attackers about: the nearest other player.
+local function nearestPlayer()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil, nil
+	end
+	local best, bestPart, bestDistance = nil, nil, range
+	for _, other in Players:GetPlayers() do
+		local part = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if part then
+			local d = (part.Position - root.Position).Magnitude
+			if d <= bestDistance then
+				best, bestPart, bestDistance = other, part, d
+			end
+		end
+	end
+	return best, bestPart
+end
+
 local function nearest()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -169,6 +215,11 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	elapsed = 0
 	local target = if weapon == "none" then nil else nearest()
+	lockedPlayer = nil
+	if not target and weapon == "snow" then
+		lockedPlayer, target = nearestPlayer()
+	end
+	tint(lockedPlayer and ICE or RED) -- red on attackers, icy blue on players
 	if cross.Adornee ~= target then
 		cross.Adornee = target
 	end
