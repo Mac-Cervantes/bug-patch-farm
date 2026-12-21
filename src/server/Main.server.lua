@@ -548,7 +548,7 @@ Mall.onBuy = function(player, shop, entry, deal)
 		elseif entry.pack and StoreService.view(player).owned[entry.id] then
 			notify(player, "You already own this pack.", green)
 		else
-			MarketplaceService:PromptProductPurchase(player, product.id)
+			Products.prompt(MarketplaceService, player, product)
 		end
 	elseif shop == "decor" then
 		withDeal(function()

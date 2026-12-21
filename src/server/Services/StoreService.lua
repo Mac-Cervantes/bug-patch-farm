@@ -321,7 +321,55 @@ function StoreService.view(player)
 	}
 end
 
+-- Game passes (see Products.PassKeys). Gives a pass's contents once per
+-- save: the pack's own "owned" flag stops it being handed out twice.
+local function passOwnedFlag(data, key)
+	if key == "StarterPack" then
+		return data.starterBought == true
+	elseif key == "DefenderPack" then
+		return data.defenderBought == true
+	end
+	return data.packsOwned ~= nil and data.packsOwned[key] == true
+end
+
+local function grantPass(player, key)
+	local data = DataService.get(player)
+	local product = Products[key]
+	if not data or not product or not grants[product] or passOwnedFlag(data, key) then
+		return
+	end
+	local ok, err = pcall(grants[product], player, data)
+	if not ok then
+		warn("[StoreService] pass grant failed:", key, err)
+		return
+	end
+	if not passOwnedFlag(data, key) then
+		return -- the grant did not finish; try again next time they join
+	end
+	onChanged(player)
+	task.spawn(DataService.save, player)
+end
+
+local function checkPasses(player)
+	task.wait(3) -- let the garden and pets finish setting up first
+	if not player.Parent then
+		return
+	end
+	for _, key in Products.PassKeys do
+		local product = Products[key]
+		if product and product.pass and product.pass ~= 0 then
+			local ok, owns = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, product.pass)
+			end)
+			if ok and owns and player.Parent then
+				grantPass(player, key)
+			end
+		end
+	end
+end
+
 function StoreService.addPlayer(player)
+	task.spawn(checkPasses, player)
 	task.spawn(function()
 		local ok, info = pcall(function()
 			return PolicyService:GetPolicyInfoForPlayerAsync(player)
@@ -351,6 +399,17 @@ function StoreService.start(deps, petService, bugService, starterOfferRemote, pl
 	PlotService = plotService
 	offerRemote = starterOfferRemote
 	MarketplaceService.ProcessReceipt = processReceipt
+	-- Bought a pass inside the game: hand it over right away.
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
+		if not bought then
+			return
+		end
+		for _, key in Products.PassKeys do
+			if Products[key].pass == passId then
+				grantPass(player, key)
+			end
+		end
+	end)
 end
 
 return StoreService

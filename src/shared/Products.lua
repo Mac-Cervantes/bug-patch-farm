@@ -6,18 +6,18 @@
 
 local Products = {
 	MeteorShower = { id = 3748675433, price = 49, name = "Meteor Shower" },
-	StarterPack = { id = 3748675491, price = 99, name = "Starter Pack" },
-	DefenderPack = { id = 3748690836, price = 199, name = "Defender Pack" },
+	StarterPack = { id = 3748675491, price = 99, name = "Starter Pack", pass = 2132333881 },
+	DefenderPack = { id = 3748690836, price = 199, name = "Defender Pack", pass = 2128667800 },
 	CandySkin = { id = 3748959257, price = 149, name = "Candy Garden" },
 	LavaSkin = { id = 3748959263, price = 149, name = "Lava Garden" },
 	SpaceSkin = { id = 3748959276, price = 149, name = "Space Garden" },
 	SweetheartSkin = { id = 3748966933, price = 149, name = "Sweetheart Garden" }, -- Valentine's event only
 	PastelSkin = { id = 3748966942, price = 149, name = "Pastel Garden" }, -- Egg Hunt event only
 	HauntedSkin = { id = 3748966949, price = 149, name = "Haunted Garden" }, -- Halloween event only
-	RoyalPupPack = { id = 3748959284, price = 149, name = "Royal Pup Pack" },
-	PartyBunnyPack = { id = 3748959294, price = 99, name = "Party Bunny Pack" },
+	RoyalPupPack = { id = 3748959284, price = 149, name = "Royal Pup Pack", pass = 2129433568 },
+	PartyBunnyPack = { id = 3748959294, price = 99, name = "Party Bunny Pack", pass = 2128787969 },
 	WinterPass = { id = 3748961569, price = 299, name = "Winter Pass Premium" }, -- December season pass, premium track
-	SillyMeteors = { id = 3748966417, price = 99, name = "Silly Meteor Pack" }, -- looks only
+	SillyMeteors = { id = 3748966417, price = 99, name = "Silly Meteor Pack", pass = 2129999931 }, -- looks only
 	ConfettiBlaster = { id = 3748969089, price = 79, name = "Confetti Blaster" }, -- also sold for Coins (Bugs.Confetti.cost)
 	ServerParty = { id = 3748973926, price = 99, name = "Server Party", seconds = 15 * 60 }, -- 2x Coins for everyone on the server
 	SeasonPass = { id = 3748973940, price = 299, name = "Season Pass Premium" }, -- every month except December (Winter Pass)
@@ -36,6 +36,23 @@ local Products = {
 	LuckBoost = { id = 3748675527, price = 49, name = "2x Luck", boost = "luck", seconds = 30 * 60, text = "Mutation chances are doubled for 30 minutes." },
 	InstantGrow = { id = 3748675538, price = 19, name = "Instant Grow", text = "Every plant in your garden finishes growing right now." },
 }
+
+-- Game passes: the one-time packs above with a `pass` id are also Roblox
+-- game passes, so they show in the Store row on the game's page (made
+-- 2026-12-21 on experience 2098400974). A pass is bought once and kept
+-- forever. The game sells these packs through the pass, never through the
+-- Developer Product, so nobody can pay twice; StoreService hands out the
+-- contents when it sees the pass (on joining, or right after buying).
+Products.PassKeys = { "StarterPack", "DefenderPack", "RoyalPupPack", "PartyBunnyPack", "SillyMeteors" }
+
+-- Opens the right Roblox purchase window for a product.
+function Products.prompt(marketplace, player, product)
+	if product.pass and product.pass ~= 0 then
+		marketplace:PromptGamePassPurchase(player, product.pass)
+	else
+		marketplace:PromptProductPurchase(player, product.id)
+	end
+end
 
 -- Coin bundles: a fixed, stated amount of Coins, added right away.
 Products.Coins = {

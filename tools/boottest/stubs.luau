@@ -225,7 +225,7 @@ local ps = service("PhysicsService") ps.RegisterCollisionGroup = function() end 
 local dss = service("DataStoreService")
 dss.GetDataStore = function() return { GetAsync = function() return nil end, SetAsync = function() end, UpdateAsync = function() end } end
 dss.GetOrderedDataStore = dss.GetDataStore
-local mps = service("MarketplaceService") mps.PromptProductPurchase = function() end mps.UserOwnsGamePassAsync = function() return false end
+local mps = service("MarketplaceService") mps.PromptProductPurchase = function() end mps.UserOwnsGamePassAsync = function() return false end mps.PromptGamePassPurchase = function() end mps.PromptGamePassPurchaseFinished = signal()
 local pol = service("PolicyService") pol.GetPolicyInfoForPlayerAsync = function() return { ArePaidRandomItemsRestricted = false } end
 local ads = service("AdService")
 local soc = service("SocialService")

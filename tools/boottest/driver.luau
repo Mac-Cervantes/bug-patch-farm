@@ -240,6 +240,19 @@ do -- wilds quests: sights, trophies, ship parts, lost item, hermit, alpha
 	print("quests after talking again: ufo fixed", data.ufoFixed, "antennae", data.wear and data.wear["Alien Antennae"], "hermit", data.hermit and data.hermit.day ~= nil)
 	os = realOs
 end
+do -- game passes: buying one hands the pack over once
+	local Data = require(servicesFolder.DataService)
+	local Products = require(game:GetService("ReplicatedStorage").Shared.Products)
+	local data = Data.get(p1)
+	local before = data.coins
+	local fired = 0
+	for _, key in Products.PassKeys do
+		for _, h in game:GetService("MarketplaceService").PromptGamePassPurchaseFinished.handlers do
+			h(p1, Products[key].pass, true) h(p1, Products[key].pass, true) fired += 1
+		end
+	end
+	print("passes: fired", fired, "(want 5) | starter", data.starterBought, "defender", data.defenderBought, "packs", data.packsOwned and data.packsOwned.RoyalPupPack, data.packsOwned and data.packsOwned.PartyBunnyPack, data.packsOwned and data.packsOwned.SillyMeteors, "| coins gained", data.coins - before, "(want 5000, not 10000)")
+end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)
 	local out = {}

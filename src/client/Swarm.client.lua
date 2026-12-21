@@ -250,7 +250,7 @@ for i, line in pack.lines do
 end
 button({ Size = UDim2.new(1, -32, 0, 56), Position = UDim2.new(0, 16, 1, -124), BackgroundColor3 = Color3.fromRGB(80, 180, 80), Text = ("Get it for %d Robux"):format(Products.StarterPack.price), ZIndex = 6, Parent = offer }, function()
 	offer.Visible = false
-	MarketplaceService:PromptProductPurchase(player, Products.StarterPack.id)
+	Products.prompt(MarketplaceService, player, Products.StarterPack)
 end)
 button({ Size = UDim2.new(1, -32, 0, 44), Position = UDim2.new(0, 16, 1, -58), BackgroundColor3 = Color3.fromRGB(90, 90, 90), Text = "No thanks", ZIndex = 6, Parent = offer }, function()
 	offer.Visible = false
@@ -717,7 +717,7 @@ for _, pack in Products.Packs do
 		local buy = button({ Size = UDim2.fromOffset(124, 50), Position = UDim2.new(1, -134, 0.5, -25), BackgroundColor3 = Color3.fromRGB(80, 190, 80), Text = ("%d Robux"):format(product.price), ZIndex = 6, Parent = row }, function()
 			local owned = pack.once and state and state.store and state.store.owned and state.store.owned[pack.key]
 			if not owned then
-				MarketplaceService:PromptProductPurchase(player, product.id)
+				Products.prompt(MarketplaceService, player, product)
 			end
 		end)
 		packRows[pack.key] = { button = buy, pack = pack, product = product }
