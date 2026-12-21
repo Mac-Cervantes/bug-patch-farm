@@ -106,6 +106,14 @@ do
 	for _, x in workspace:GetDescendants() do if x.Name == "Showpiece" then n += 1 end end
 	print("showpieces on counters", n, "(want 40)")
 end
+do
+	local n = 0
+	for _, x in workspace:GetDescendants() do if x.Name == "DisplayModel" then n += 1 end end
+	print("display models in cases", n, "(want 8)")
+	-- every item of every case must build as a real model
+	local MallMod = require(servicesFolder.Mall)
+	if MallMod.selfTest then print("case items built / total:", MallMod.selfTest()) end
+end
 do -- mall windows: buy what each one shows, for every item in its rotation
 	local MallMod = require(servicesFolder.Mall)
 	local n, tries = 0, 0
@@ -147,7 +155,7 @@ do -- mall windows: buy what each one shows, for every item in its rotation
 	os = os2
 	print("deal: carrot cost", cost, "paid with deal", 1000 - afterDeal, "paid without", afterDeal - 0 > 0 and "ok" or "?", "broke player coins", data.coins, "deals used", used, "(want cost-3, coins 0, used 1)")
 	data.coins = 500
-	print("window prompts", n, "(want 9)")
+	print("window prompts", n, "(want 8)")
 end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)

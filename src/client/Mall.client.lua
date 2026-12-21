@@ -5,9 +5,12 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local items = {}
+local models = {} -- [Model] = where it stands
 local function add(item)
 	if item:IsA("BasePart") then
 		items[item] = item.Position
+	elseif item:IsA("Model") then
+		models[item] = item:GetPivot().Position
 	end
 end
 for _, item in CollectionService:GetTagged("WindowSpin") do
@@ -16,6 +19,7 @@ end
 CollectionService:GetInstanceAddedSignal("WindowSpin"):Connect(add)
 CollectionService:GetInstanceRemovedSignal("WindowSpin"):Connect(function(item)
 	items[item] = nil
+	models[item] = nil
 end)
 
 local angle = 0
@@ -24,6 +28,9 @@ RunService.RenderStepped:Connect(function(dt)
 	local bob = math.sin(angle * 2) * 0.15
 	for item, home in items do
 		item.CFrame = CFrame.new(home + Vector3.new(0, bob, 0)) * CFrame.Angles(0, angle, 0)
+	end
+	for model, home in models do
+		model:PivotTo(CFrame.new(home) * CFrame.Angles(0, angle, 0))
 	end
 end)
 

@@ -91,6 +91,14 @@ local function buildGnome(model, info, copies, foot, facing)
 	return root, root.CFrame
 end
 
+-- A gnome standing at the origin, for the mall's window cases.
+function GnomeService.buildModel(info)
+	local model = Instance.new("Model")
+	model.Name = info.name
+	buildGnome(model, info, 1, Vector3.zero, Vector3.new(0, 0, -1))
+	return model
+end
+
 -- Rebuilds the player's gnome row, outside the right side of their garden.
 function GnomeService.refresh(player)
 	local plot = PlotService.getPlot(player)

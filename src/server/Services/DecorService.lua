@@ -213,6 +213,18 @@ local function lawnPart(model, size, cf, color, material)
 end
 
 -- Rebuilds the player's backyard and everything standing in it.
+-- A copy of a piece standing at the origin, for the mall's window cases:
+-- built by the same code as the one in a backyard, so they look identical.
+function DecorService.buildModel(name)
+	if not BUILD[name] then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = name
+	BUILD[name](builder(model, CFrame.new()))
+	return model
+end
+
 function DecorService.refresh(player)
 	if yards[player] then
 		yards[player]:Destroy()
