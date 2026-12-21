@@ -568,10 +568,22 @@ end)
 do
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = gui
+	local topItems = {}
+	for _, item in { topBar, weekendBanner, toastHolder, levelPill } do
+		topItems[item] = item.Position
+	end
 	local function fit()
 		local camera = workspace.CurrentCamera
 		if camera then
 			uiScale.Scale = math.clamp(camera.ViewportSize.Y / 760, 0.45, 1)
+		end
+		-- The coin pill, level, raid timer and toasts sit at the very top of
+		-- the screen, in the empty middle of Roblox's own top bar, instead of
+		-- below it.
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		local lift = math.max(0, (inset.Y - 6) / uiScale.Scale)
+		for item, base in topItems do
+			item.Position = UDim2.new(base.X.Scale, base.X.Offset, 0, base.Y.Offset - lift)
 		end
 	end
 	fit()
