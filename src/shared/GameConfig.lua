@@ -39,6 +39,7 @@ local GameConfig = {
 		Outer = 196, -- the hills start just beyond this
 		Pond = Vector3.new(150, 0, 95), -- seeds never land in the pond (see Scenery.lua)
 		Seeds = 18, -- glowing seeds lying around at any time
+		SeedDeep = 26, -- studs past the edge where the deep woods (most seeds, all the better ones) begin
 		-- Buried treasure: X marks to dig up. Treasure is carried like seeds.
 		Treasures = 4, -- X marks on the map at any time
 		TreasureRespawn = 45, -- seconds until a dug-up X is replaced

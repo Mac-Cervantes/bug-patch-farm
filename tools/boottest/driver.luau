@@ -157,6 +157,33 @@ do -- mall windows: buy what each one shows, for every item in its rotation
 	data.coins = 500
 	print("window prompts", n, "(want 8)")
 end
+do -- wilds trip: walk deep into the woods with a pet and let wolves come
+	local Pet = require(servicesFolder.PetService)
+	pcall(Pet.grantPet, p1, "Puppy")
+	p1.Character.HumanoidRootPart.CFrame = CFrame.new(165, 3, 0)
+	local realOs = os
+	local shift = 0
+	os = setmetatable({ clock = function() return realOs.clock() + shift end, time = function(t) if t then return realOs.time(t) end return realOs.time() + math.floor(shift) end }, { __index = realOs })
+	local wolves, bars = 0, 0
+	for step = 1, 160 do
+		shift += 0.5
+		for _, h in HEARTBEAT.handlers do h(0.5) end
+		local w = WAITERS WAITERS = {}
+		for _, item in w do if item.t <= 2 then RESUME(item.co) else table.insert(WAITERS, item) end end
+		local q = QUEUE QUEUE = {}
+		for _, item in q do if item.delay <= 2 then item.fn(table.unpack(item.args)) else table.insert(QUEUE, item) end end
+		local n = 0
+		for _, x in workspace:GetDescendants() do if x.Name == "Wolf" then n += 1 if x:FindFirstChild("Howl") then bars += 1 end end end
+		wolves = math.max(wolves, n)
+	end
+	os = realOs
+	local seeds, deep = 0, 0
+	for _, x in workspace:GetDescendants() do if x.Name == "WildSeed" then seeds += 1 local pos = x.Position local r = math.sqrt(pos.X * pos.X + pos.Z * pos.Z) DIST = (DIST or "") .. math.floor(r) .. " " if r >= 156 then deep += 1 end end end
+	local trees = 0
+	for _, x in workspace:GetDescendants() do if x.Name == "Trunk" then trees += 1 end end
+	print("seed distances", DIST) print("wilds trip: most wolves at once", wolves, "| seeds", seeds, "deep ones", deep, "| trees", trees)
+	p1.Character.HumanoidRootPart.CFrame = CFrame.new(0, 3, 40)
+end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)
 	local out = {}

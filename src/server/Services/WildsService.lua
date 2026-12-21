@@ -34,10 +34,12 @@ local function clock(seconds)
 end
 
 -- Seeds ----------------------------------------------------------------------
-local function seedFor(distance)
-	-- 0 at the inner edge of the Wilds, 1 at the far edge.
-	local depth = math.clamp((distance - W.Inner) / (W.Outer - W.Inner), 0, 1)
-	local roll = rng:NextNumber()
+local function seedFor(distance, edge)
+	-- 0 where the deep woods begin, 1 at the far edge. Near the gardens it
+	-- is Common seeds only; the better ones are the furthest in.
+	local deepStart = W.Inner + W.SeedDeep
+	local depth = math.clamp((distance - deepStart) / (W.Outer - deepStart), 0, 1)
+	local roll = edge and 1 or rng:NextNumber()
 	local rarity = "Common"
 	if roll < 0.004 * depth then
 		rarity = "Legendary"
@@ -59,15 +61,18 @@ end
 
 local function spawnPickup()
 	local position
+	local edge = false
 	for _ = 1, 20 do
 		local angle = rng:NextNumber() * math.pi * 2
-		local distance = rng:NextNumber(W.Inner + 6, W.Outer - 4)
+		-- Most seeds lie deep in the woods; one in five is near the edge.
+		edge = rng:NextNumber() < 0.2
+		local distance = edge and rng:NextNumber(W.Inner + 8, W.Inner + W.SeedDeep) or rng:NextNumber(W.Inner + W.SeedDeep, W.Outer - 4)
 		position = Vector3.new(math.cos(angle) * distance, 2, math.sin(angle) * distance)
 		if (position - Vector3.new(W.Pond.X, 2, W.Pond.Z)).Magnitude > 26 then -- keep out of the pond
 			break
 		end
 	end
-	local seedName = seedFor(flatDistance(position))
+	local seedName = seedFor(flatDistance(position), edge)
 	local info = Seeds.ByName[seedName]
 	local color = Seeds.RarityColors[info.rarity] or Color3.new(1, 1, 1)
 	local part = Instance.new("Part")
@@ -231,9 +236,40 @@ local function buildWolf(level)
 	label.TextColor3 = Color3.fromRGB(255, 90, 70)
 	label.TextStrokeTransparency = 0
 	label.Text = ("Wolf  Lv %d"):format(level)
+	label.Size = UDim2.fromScale(1, 0.55)
 	label.Parent = gui
+	-- Health bar under the name.
+	local back = Instance.new("Frame")
+	back.Name = "Health"
+	back.Size = UDim2.fromScale(0.8, 0.3)
+	back.Position = UDim2.fromScale(0.1, 0.62)
+	back.BackgroundColor3 = Color3.fromRGB(40, 10, 10)
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(240, 50, 50)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	gui.Size = UDim2.fromScale(6, 2.2)
 	gui.Parent = root
-	return root, 2.15 * scale -- root, height of its centre above the ground
+	-- Sounds come from the wolf itself, so they get louder as it gets closer.
+	local function sound(name, id, volume)
+		local s = Instance.new("Sound")
+		s.Name = name
+		s.SoundId = "rbxassetid://" .. id
+		s.Volume = volume
+		s.RollOffMinDistance = 12
+		s.RollOffMaxDistance = 110
+		s.Parent = root
+		return s
+	end
+	-- Pro Sound Effects library on Roblox (creator 7462895450), looked up by name:
+	sound("Howl", 9120790529, 1.2) -- Wolf Howl Two Versions 1
+	sound("Growl", 9120788137, 0.9) -- Wolf Growl 3
+	sound("Snarl", 9120790555, 1) -- Wolf Snarl 1
+	return root, 2.15 * scale, fill -- root, height of its centre above the ground, health bar
 end
 
 local function zap(from, to, color)
@@ -479,13 +515,14 @@ local function tick(dt)
 		-- A new wolf every so often, as tough as the danger level.
 		if run.time >= run.nextWolf and #run.wolves < W.MaxWolves then
 			run.nextWolf = run.time + W.WolfEvery
-			local ok, part, height = pcall(buildWolf, danger)
+			local ok, part, height, fill = pcall(buildWolf, danger)
 			if ok then
 				local angle = rng:NextNumber() * math.pi * 2
 				local start = root.Position + Vector3.new(math.cos(angle) * 45, 0, math.sin(angle) * 45)
 				part.Parent = folder
 				part.CFrame = CFrame.new(start.X, height, start.Z)
-				table.insert(run.wolves, { part = part, height = height, hp = W.WolfHp * danger, level = danger, biteAt = 0 })
+				table.insert(run.wolves, { part = part, height = height, hp = W.WolfHp * danger, maxHp = W.WolfHp * danger, fill = fill, level = danger, biteAt = 0, stride = rng:NextNumber() * 6, growlAt = os.clock() + 3 })
+				part.Howl:Play() -- a howl as it starts hunting
 				run.hunted = true
 			end
 		end
@@ -497,11 +534,25 @@ local function tick(dt)
 			local goal = Vector3.new(root.Position.X, wolf.height, root.Position.Z)
 			local offset = goal - position
 			local speed = math.min(W.WolfSpeed + wolf.level * W.WolfSpeedPerLevel, W.WolfSpeedMax)
-			if offset.Magnitude > 3.5 then
-				local nextPosition = position + offset.Unit * math.min(offset.Magnitude, speed * dt)
-				wolf.part.CFrame = CFrame.lookAt(nextPosition, goal)
+			-- Only the flat distance counts: the wolf's body bounds up and down.
+			local flat = Vector3.new(offset.X, 0, offset.Z)
+			if os.clock() >= wolf.growlAt and flat.Magnitude < 30 then
+				wolf.growlAt = os.clock() + 4 + rng:NextNumber() * 3
+				wolf.part.Growl:Play()
+			end
+			if flat.Magnitude > 3.5 then
+				-- A bounding run: paws push off the ground, the body rocks
+				-- nose-up on the way up and nose-down on the way down.
+				wolf.stride += dt * (6 + speed * 0.35)
+				local hop = math.abs(math.sin(wolf.stride))
+				local ground = Vector3.new(position.X, 0, position.Z) + flat.Unit * math.min(flat.Magnitude, speed * dt)
+				local body = Vector3.new(ground.X, wolf.height + hop * 0.9, ground.Z)
+				wolf.part.CFrame = CFrame.lookAt(body, Vector3.new(goal.X, body.Y, goal.Z)) * CFrame.Angles(math.cos(wolf.stride) * math.sin(wolf.stride) * 0.5, 0, 0)
 			elseif os.clock() >= wolf.biteAt then
 				wolf.biteAt = os.clock() + 1
+				wolf.part.Snarl:Play()
+				-- Feet back on the ground, lunging at the player.
+				wolf.part.CFrame = CFrame.lookAt(Vector3.new(position.X, wolf.height, position.Z), goal)
 				local bite = W.WolfBite + wolf.level * W.WolfBitePerLevel
 				if humanoid.Health - bite > 1 then
 					humanoid:TakeDamage(bite)
@@ -548,6 +599,9 @@ local function fightTick()
 			if target then
 				zap(fighter.part.Position, target.part.Position, Color3.new(1, 1, 1))
 				target.hp -= fighter.damage * 0.5
+				if target.fill then
+					target.fill.Size = UDim2.fromScale(math.clamp(target.hp / target.maxHp, 0, 1), 1)
+				end
 				if target.hp <= 0 then
 					table.remove(run.wolves, table.find(run.wolves, target))
 					target.part:Destroy()

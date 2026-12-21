@@ -523,14 +523,15 @@ function Scenery.build(isWinter: boolean)
 		end
 
 		local function tryTree(x, z)
-			if math.abs(x) > 197 or math.abs(z) > 197 or x * x + z * z < 152 * 152 then
+			-- The woods start just behind the gardens and are thick all the way out.
+			if math.abs(x) > 197 or math.abs(z) > 197 or x * x + z * z < 127 * 127 then
 				return false
 			end
-			if nearPond(x, z, 12) or plotDistance(x, z) < 64 then
+			if nearPond(x, z, 12) or plotDistance(x, z) < 38 then
 				return false
 			end
 			for _, s in treeSpots do
-				if (s.X - x) ^ 2 + (s.Z - z) ^ 2 < 11 * 11 then
+				if (s.X - x) ^ 2 + (s.Z - z) ^ 2 < 9 * 9 then
 					return false
 				end
 			end
@@ -551,9 +552,15 @@ function Scenery.build(isWinter: boolean)
 			local r = range(143, 170)
 			tryTree(math.cos(a) * r, math.sin(a) * r)
 		end
+		-- A second ring right behind the gardens, so the woods surround them.
+		for i = 1, 46 do
+			local a = (i / 46) * math.pi * 2 + range(-0.05, 0.05)
+			local r = range(128, 144)
+			tryTree(math.cos(a) * r, math.sin(a) * r)
+		end
 		local extra, tries = 0, 0
-		local wanted = isWinter and 22 or 28
-		while extra < wanted and tries < 600 do
+		local wanted = isWinter and 60 or 64
+		while extra < wanted and tries < 1500 do
 			tries += 1
 			if tryTree(range(-197, 197), range(-197, 197)) then
 				extra += 1
