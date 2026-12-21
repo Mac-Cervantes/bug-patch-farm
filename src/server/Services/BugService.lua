@@ -322,7 +322,7 @@ local function spawnBug(player, wave, kind)
 	face.Parent = part
 
 	local click = Instance.new("ClickDetector")
-	click.MaxActivationDistance = 48
+	click.MaxActivationDistance = Bugs.TapRange
 	click.Parent = part
 	CollectionService:AddTag(part, "Attacker") -- the blaster crosshair locks onto these
 	part.Parent = folder
@@ -441,7 +441,7 @@ local function startWeekendWave(player, scale, mega, theme)
 	end
 	wave.mult = mega and Bugs.MegaShellMultiplier or 1
 	local title = wave.theme.title
-	notify(player, ((mega and "MEGA " or "") .. "%s! %s are attacking your garden! Tap them and let your pets fight!"):format(title, wave.theme.name), Color3.fromRGB(255, 90, 90), true)
+	notify(player, ((mega and "MEGA " or "") .. "%s! %s are attacking your garden! Get close, tap them and your pets fight!"):format(title, wave.theme.name), Color3.fromRGB(255, 90, 90), true)
 	if guardian.untilTime > os.time() then
 		notify(player, "The Guardian Robot is defending your garden!", Color3.fromRGB(90, 220, 255))
 	elseif personal.owner ~= player then
@@ -1079,7 +1079,7 @@ local function fightTick(now)
 			end
 			local from = fighter.from or fighter.part.Position
 			local target = nearest(wave, from, fighter.hitsFlying)
-			if not target then
+			if not target or (target.part.Position - from).Magnitude > Bugs.PetRange then
 				continue
 			end
 			local power = fighter.power and Powers.ByName[fighter.power]

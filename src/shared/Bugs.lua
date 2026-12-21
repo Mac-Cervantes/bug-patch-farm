@@ -112,7 +112,7 @@ Bugs.BossFirstDelay = 5 * 60 -- after the server starts, on a boss day
 Bugs.BossEvery = 30 * 60 -- seconds between bosses on a boss day
 Bugs.BossSeconds = 180 -- the boss leaves after this long
 Bugs.BossSize = 16 -- studs
-Bugs.BossRange = 70 -- stand this close for your pets to fight it
+Bugs.BossRange = 36 -- stand this close for your pets to fight it
 Bugs.BossMinHp = 400
 Bugs.BossHpPerPlayer = 300
 Bugs.BossTapDamage = 3
@@ -154,6 +154,9 @@ Bugs.EatSeconds = 5
 Bugs.ClickDamage = 2
 
 -- Teamwork
+-- Mac, 2026-12-21: players and pets must get close to attackers to hit them.
+Bugs.PetRange = 22 -- studs from a pet to the attacker it can hit
+Bugs.TapRange = 24 -- studs from a player to an attacker they can tap
 Bugs.HelpRange = 60 -- studs from a garden's center for your pets to fight there
 Bugs.HelpReward = 100 -- Coins for each garden you helped defend
 

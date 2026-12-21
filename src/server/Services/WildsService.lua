@@ -665,7 +665,7 @@ local function fightTick()
 			continue
 		end
 		for _, fighter in PetService.getFighters(player) do
-			local target, best = nil, 45
+			local target, best = nil, 22 -- same as Bugs.PetRange: wolves must be close for pets to hit
 			for _, wolf in run.wolves do
 				local d = (wolf.part.Position - fighter.part.Position).Magnitude
 				if d < best then
