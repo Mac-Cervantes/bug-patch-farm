@@ -26,3 +26,29 @@ RunService.RenderStepped:Connect(function(dt)
 		item.CFrame = CFrame.new(home + Vector3.new(0, bob, 0)) * CFrame.Angles(0, angle, 0)
 	end
 end)
+
+-- The countdown on every case: when the next item goes on display.
+local timers = {}
+for _, label in CollectionService:GetTagged("DealTimer") do
+	timers[label] = true
+end
+CollectionService:GetInstanceAddedSignal("DealTimer"):Connect(function(label)
+	timers[label] = true
+end)
+CollectionService:GetInstanceRemovedSignal("DealTimer"):Connect(function(label)
+	timers[label] = nil
+end)
+task.spawn(function()
+	while true do
+		local changeAt = workspace:GetAttribute("DealChangeAt")
+		local text = "Next item soon"
+		if typeof(changeAt) == "number" then
+			local left = math.max(0, math.floor(changeAt - workspace:GetServerTimeNow()))
+			text = ("Next item in %d:%02d"):format(left // 60, left % 60)
+		end
+		for label in timers do
+			label.Text = text
+		end
+		task.wait(1)
+	end
+end)

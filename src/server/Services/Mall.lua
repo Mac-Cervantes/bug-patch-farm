@@ -93,9 +93,7 @@ local function show(display)
 	end
 	display.name.Text = entry.name
 	local deal = dealPrice(entry)
-	local minutes = math.max(1, math.ceil((changeAt - os.time()) / 60))
 	display.price.Text = deal and ("DEAL %s  <s>%d</s>"):format(coins(deal), entry.cost) or entry.price
-	display.header.Text = ("%s • new in %d min"):format(display.title, minutes)
 	if display.prompt then
 		display.prompt.ActionText = entry.action or "Buy"
 		display.prompt.ObjectText = deal and ("%s  %s (first %d)"):format(entry.name, coins(deal), DEAL_LIMIT) or ("%s  %s"):format(entry.name, entry.price)
@@ -143,8 +141,13 @@ local function window(position, items, columnTo, header, shop, action)
 		return t
 	end
 	-- Top line: which shop this window belongs to. Then the item and its price.
-	local display = { item = item, mesh = mesh, header = line(0, 0.26, rgb(170, 225, 255)), title = header or "", name = line(0.26, 0.42, Color3.new(1, 1, 1)), price = line(0.68, 0.32, GOLD), items = items, index = (#displays * 3) % #items + 1, used = {} }
+	local display = { item = item, mesh = mesh, header = line(0, 0.22, rgb(170, 225, 255)), title = header or "", name = line(0.22, 0.36, Color3.new(1, 1, 1)), price = line(0.58, 0.26, GOLD), items = items, index = (#displays * 3) % #items + 1, used = {} }
 	display.price.RichText = true
+	display.header.Text = display.title
+	-- "Next item in 12:30": counted down on each player's device (Mall.client.lua).
+	local timer = line(0.84, 0.16, rgb(235, 235, 235))
+	timer.Text = "Next item soon"
+	CollectionService:AddTag(timer, "DealTimer")
 	gui.Parent = glass
 	-- Walk up and buy what the case is showing.
 	if shop then
@@ -364,6 +367,7 @@ function Mall.build()
 	-- Every 15 minutes each case moves to its next item and everyone's deal
 	-- count starts again. The "new in N min" line is refreshed twice a minute.
 	changeAt = os.time() + DEAL_SECONDS
+	workspace:SetAttribute("DealChangeAt", workspace:GetServerTimeNow() + DEAL_SECONDS)
 	for _, display in displays do
 		pcall(show, display)
 	end
@@ -373,6 +377,7 @@ function Mall.build()
 			local change = os.time() >= changeAt
 			if change then
 				changeAt = os.time() + DEAL_SECONDS
+				workspace:SetAttribute("DealChangeAt", workspace:GetServerTimeNow() + DEAL_SECONDS)
 			end
 			for _, display in displays do
 				if change then

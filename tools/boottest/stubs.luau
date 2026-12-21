@@ -108,6 +108,7 @@ function methods:GetAttributeChangedSignal() return signal() end
 function methods:PivotTo(c) assert(getmetatable(c) == C, "PivotTo needs a CFrame") end
 function methods:GetPivot() return cf() end
 function methods:ScaleTo() end
+function methods:GetServerTimeNow() return os.time() end
 function methods:GetMass() return 1 end
 function methods:SetNetworkOwner() end
 function methods:Emit() end
