@@ -45,8 +45,8 @@ local GameConfig = {
 		TreasureRespawn = 45, -- seconds until a dug-up X is replaced
 		DigSeconds = 4, -- how long to stay on the X
 		DigRange = 5,
-		TreasureCoins = 250, -- times the danger level, times 1 to 2
-		TreasureSeeds = { { "Rare", 60 }, { "Epic", 30 }, { "Legendary", 9 }, { "Mythic", 1 } },
+		TreasureCoins = 60, -- times the danger level, times 1 to 2 (was 250: money was too easy)
+		TreasureSeeds = { { "Uncommon", 60 }, { "Rare", 32 }, { "Epic", 7.5 }, { "Legendary", 0.5 } }, -- was 9% Legendary and 1% Mythic, worth about 18,000 Coins a dig
 		SeedRespawn = 12, -- seconds until a picked-up seed is replaced
 		LevelEvery = 20, -- seconds out there per danger level
 		FirstWolf = 25, -- seconds before the first pack: time to grab a few seeds near the edge
@@ -75,7 +75,7 @@ local GameConfig = {
 		XpPerLevel = 30,
 		Xp = { plant = 1, harvest = 3, sell = 0.5, hatch = 15, capsule = 10, bugs = 2, mutation = 6, rare = 6 },
 		SellXpMax = 60, -- most XP one trip to the Market can give
-		CoinsPerLevel = 100, -- times the new level
+		CoinsPerLevel = 40, -- times the new level
 		EggEvery = 5, -- a free egg every this many levels
 		Eggs = { "Garden Egg", "Garden Egg", "Farm Egg", "Farm Egg", "Forest Egg", "Forest Egg", "Jungle Egg" },
 	},

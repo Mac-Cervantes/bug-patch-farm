@@ -41,13 +41,14 @@ local function seedFor(distance, edge)
 	local depth = math.clamp((distance - deepStart) / (W.Outer - deepStart), 0, 1)
 	local roll = edge and 1 or rng:NextNumber()
 	local rarity = "Common"
-	if roll < 0.004 * depth then
+	-- Free seeds are mostly cheap ones: a rare find should feel rare.
+	if roll < 0.001 * depth then
 		rarity = "Legendary"
-	elseif roll < 0.05 * depth then
+	elseif roll < 0.015 * depth then
 		rarity = "Epic"
-	elseif roll < 0.1 + 0.3 * depth then
+	elseif roll < 0.03 + 0.09 * depth then
 		rarity = "Rare"
-	elseif roll < 0.5 + 0.3 * depth then
+	elseif roll < 0.3 + 0.3 * depth then
 		rarity = "Uncommon"
 	end
 	local options = {}

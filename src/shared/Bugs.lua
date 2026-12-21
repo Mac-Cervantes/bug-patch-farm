@@ -155,7 +155,7 @@ Bugs.ClickDamage = 2
 
 -- Teamwork
 Bugs.HelpRange = 60 -- studs from a garden's center for your pets to fight there
-Bugs.HelpReward = 250 -- Coins for each garden you helped defend
+Bugs.HelpReward = 100 -- Coins for each garden you helped defend
 
 -- First-time invasion (the opening). These bugs never eat anything.
 Bugs.TutorialDelay = 8 -- seconds after joining

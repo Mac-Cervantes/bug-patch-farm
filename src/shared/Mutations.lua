@@ -23,7 +23,7 @@ Mutations.List = {
 	{ name = "Frozen", chance = 0.004, multiplier = 10, color = Color3.fromRGB(150, 220, 255) },
 	{ name = "Rainbow", chance = 0.001, multiplier = 50, color = Color3.fromRGB(255, 100, 255) },
 	-- Night-only: the crop glows a soft moon blue.
-	{ name = "Moonlit", chance = 0.08, multiplier = 8, color = Color3.fromRGB(150, 180, 255), nightOnly = true },
+	{ name = "Moonlit", chance = 0.05, multiplier = 4, color = Color3.fromRGB(150, 180, 255), nightOnly = true },
 	-- A house-sized crop. Everyone on the server hears about it.
 	{ name = "Giant", chance = 0.003, multiplier = 100, color = Color3.fromRGB(255, 150, 60) },
 } :: { MutationInfo }

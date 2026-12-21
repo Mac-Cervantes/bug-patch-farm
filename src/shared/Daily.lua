@@ -24,14 +24,14 @@ Daily.LoginRewards = {
 -- Quest templates. kind is what the game reports; amounts scale with the
 -- player's progress tier (0 to 3).
 Daily.QuestTemplates = {
-	{ kind = "plant", text = "Plant %d seeds", amounts = { 10, 20, 40, 60 }, reward = { 300, 1500, 6000, 20000 } },
-	{ kind = "harvest", text = "Harvest %d crops", amounts = { 10, 20, 40, 60 }, reward = { 400, 2000, 8000, 25000 } },
-	{ kind = "sell", text = "Earn %d Coins at the Market", amounts = { 500, 5000, 50000, 300000 }, reward = { 300, 2500, 15000, 60000 } },
-	{ kind = "mutation", text = "Harvest %d mutated crops", amounts = { 2, 4, 6, 10 }, reward = { 500, 3000, 12000, 40000 } },
-	{ kind = "hatch", text = "Hatch %d eggs", one = "Hatch an egg", amounts = { 1, 2, 4, 6 }, reward = { 500, 3000, 12000, 40000 } },
-	{ kind = "capsule", text = "Open %d Power Capsules", one = "Open a Power Capsule", amounts = { 1, 1, 2, 3 }, reward = { 1000, 4000, 15000, 50000 } },
-	{ kind = "bugs", text = "Squash %d bugs", amounts = { 10, 20, 30, 40 }, reward = { 500, 3000, 12000, 40000 } },
-	{ kind = "rare", text = "Harvest %d Rare-or-better crops", one = "Harvest a Rare-or-better crop", amounts = { 1, 3, 6, 10 }, reward = { 800, 4000, 15000, 50000 } },
+	{ kind = "plant", text = "Plant %d seeds", amounts = { 10, 20, 40, 60 }, reward = { 150, 750, 3000, 10000 } },
+	{ kind = "harvest", text = "Harvest %d crops", amounts = { 10, 20, 40, 60 }, reward = { 200, 1000, 4000, 12500 } },
+	{ kind = "sell", text = "Earn %d Coins at the Market", amounts = { 500, 5000, 50000, 300000 }, reward = { 150, 1250, 7500, 30000 } },
+	{ kind = "mutation", text = "Harvest %d mutated crops", amounts = { 2, 4, 6, 10 }, reward = { 250, 1500, 6000, 20000 } },
+	{ kind = "hatch", text = "Hatch %d eggs", one = "Hatch an egg", amounts = { 1, 2, 4, 6 }, reward = { 250, 1500, 6000, 20000 } },
+	{ kind = "capsule", text = "Open %d Power Capsules", one = "Open a Power Capsule", amounts = { 1, 1, 2, 3 }, reward = { 500, 2000, 7500, 25000 } },
+	{ kind = "bugs", text = "Squash %d bugs", amounts = { 10, 20, 30, 40 }, reward = { 250, 1500, 6000, 20000 } },
+	{ kind = "rare", text = "Harvest %d Rare-or-better crops", one = "Harvest a Rare-or-better crop", amounts = { 1, 3, 6, 10 }, reward = { 400, 2000, 7500, 25000 } },
 }
 Daily.QuestsPerDay = 3
 Daily.AllQuestsBonus = { label = "Free Power Capsule", capsule = "Power Capsule" }
