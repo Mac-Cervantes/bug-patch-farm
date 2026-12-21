@@ -241,6 +241,55 @@ function BossService.meteor(player)
 	return true
 end
 
+-- Kings and queens wear a big gold crown on the highest part of the model.
+local function crownBoss(root)
+	local top, topY = root, root.Position.Y + root.Size.Y / 2
+	for _, child in root:GetChildren() do
+		if child:IsA("BasePart") and child.Position.Y + child.Size.Y / 2 > topY then
+			top, topY = child, child.Position.Y + child.Size.Y / 2
+		end
+	end
+	local width = math.clamp(math.min(top.Size.X, top.Size.Z) * 0.8, 2, 9)
+	local centre = Vector3.new(top.Position.X, topY, top.Position.Z)
+	local gold = Color3.fromRGB(255, 205, 40)
+	local function add(size, position, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = "BossCrownPiece"
+		p.Size = size
+		p.Color = color
+		p.Material = material
+		if shape then
+			p.Shape = shape
+		end
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.Position = position
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0, weld.Part1 = root, p
+		weld.Parent = p
+		p.Parent = root
+		return p
+	end
+	local band = width * 0.28
+	add(Vector3.new(width, band, width), centre + Vector3.new(0, band / 2, 0), gold, Enum.Material.Metal)
+	-- Points around the rim, each tipped with a jewel.
+	local jewels = { Color3.fromRGB(255, 50, 70), Color3.fromRGB(70, 150, 255), Color3.fromRGB(80, 230, 120) }
+	local n = 0
+	for _, x in { -1, 0, 1 } do
+		for _, z in { -1, 0, 1 } do
+			if x ~= 0 or z ~= 0 then
+				n += 1
+				local spot = centre + Vector3.new(x * width * 0.4, band, z * width * 0.4)
+				local tall = width * ((x == 0 or z == 0) and 0.45 or 0.3)
+				add(Vector3.new(width * 0.18, tall, width * 0.18), spot + Vector3.new(0, tall / 2, 0), gold, Enum.Material.Metal)
+				add(Vector3.new(width * 0.2, width * 0.2, width * 0.2), spot + Vector3.new(0, tall + width * 0.06, 0), jewels[n % 3 + 1], Enum.Material.Neon, Enum.PartType.Ball)
+			end
+		end
+	end
+end
+
 local function spawnBoss(theme)
 	local info = bossInfo(theme)
 	local look = theme.looks.Beetle
@@ -266,6 +315,9 @@ local function spawnBoss(theme)
 		end
 	end
 	local height = -low + (theme.name == "UFOs" and 6 or 0.2)
+	if info.crown then
+		pcall(crownBoss, root)
+	end
 
 	-- Health: about a minute of everyone's pets firing, so it suits any server.
 	local players = Players:GetPlayers()

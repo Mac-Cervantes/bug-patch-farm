@@ -99,8 +99,8 @@ Bugs.PersonalDamage = 8
 -- Boss fights. One boss per attack theme. `pet` is the mini version of the
 -- boss, a pet you can only get by helping beat that boss (see Pets.lua).
 Bugs.Bosses = {
-	Bugs = { name = "Bug Queen", pet = "Baby Queen Bug" },
-	Zombies = { name = "Zombie King", pet = "Mini Zombie King" },
+	Bugs = { name = "Bug Queen", pet = "Baby Queen Bug", crown = true },
+	Zombies = { name = "Zombie King", pet = "Mini Zombie King", crown = true },
 	Sharks = { name = "Mega Shark", pet = "Shark Pup" },
 	Lions = { name = "Thunder Mane", pet = "Thunder Cub" },
 	UFOs = { name = "UFO Mothership", pet = "Tiny UFO" },
