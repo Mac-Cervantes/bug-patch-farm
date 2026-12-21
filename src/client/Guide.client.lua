@@ -82,6 +82,7 @@ if player.Character then
 	task.spawn(attachToCharacter, player.Character)
 end
 
+local bossFight = false
 Remotes.StateChanged.OnClientEvent:Connect(function(state)
 	local guide = state.guide
 	local newTarget = guide and guide.target or nil
@@ -92,6 +93,7 @@ Remotes.StateChanged.OnClientEvent:Connect(function(state)
 	target = newTarget
 	experienced = guide ~= nil and guide.experienced == true
 	always = guide ~= nil and guide.always == true
+	bossFight = state.boss ~= nil and state.boss.active == true
 end)
 
 local t = 0
@@ -106,7 +108,8 @@ RunService.RenderStepped:Connect(function(dt)
 		helping = true
 	end
 	-- New players always get help. Experienced ones only after standing still.
-	local visible = always or helping or not experienced
+	-- No farming hints while a boss is out: that is the thing to do.
+	local visible = (always or helping or not experienced) and not bossFight
 	if player:GetAttribute("GuideVisible") ~= visible then
 		player:SetAttribute("GuideVisible", visible)
 	end

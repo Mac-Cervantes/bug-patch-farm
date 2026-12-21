@@ -80,6 +80,27 @@ do -- the rating popup: blocked in the first 5 minutes and during a swarm, then 
 	os = realOs
 	print("rating popups: early", early, "during swarm", during, "common hatch", common, "epic hatch", first, "same day again", again, "(want 0 0 0 1 0)")
 end
+do -- boss fight: jump ahead in time so the boss arrives, then let it stomp
+	local Boss = require(servicesFolder.BossService)
+	local realOs = os
+	local shift = 0
+	os = setmetatable({ clock = function() return realOs.clock() + shift end, time = function(t) if t then return realOs.time(t) end return realOs.time() + shift end }, { __index = realOs })
+	local seen = false
+	p1.Character.HumanoidRootPart.CFrame = CFrame.new(10, 3, 62) -- beside the boss at the plaza front
+	for step = 1, 40 do
+		shift += (seen and 6 or 30)
+		local w = WAITERS WAITERS = {}
+		for _, item in w do RESUME(item.co) end
+		local q = QUEUE QUEUE = {}
+		for _, item in q do item.fn(table.unpack(item.args)) end
+		for _, h in HEARTBEAT.handlers do h(0.6) end
+		local q2 = QUEUE QUEUE = {}
+		for _, item in q2 do item.fn(table.unpack(item.args)) end
+		seen = seen or Boss.view().active
+	end
+	os = realOs
+	print("boss day", Boss.view().day, "boss appeared", seen, "stomp damage dealt", DAMAGED)
+end
 do -- weapon hotbar
 	local Blaster = require(servicesFolder.BlasterService)
 	local out = {}

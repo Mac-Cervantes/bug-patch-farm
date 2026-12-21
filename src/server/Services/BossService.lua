@@ -360,7 +360,43 @@ local function spawnBoss(theme)
 	syncAll()
 end
 
--- A harmless shockwave ring, just for show.
+-- The boss's stomp. A red circle on the ground warns where it will land;
+-- a second later the shockwave hurts every player standing in it. Jump as it
+-- lands and it misses you. Nothing is lost: a knocked-out player just
+-- respawns at their garden.
+local STOMP_RADIUS = 26
+local STOMP_DAMAGE = 20
+local function warnStomp(position)
+	local disc = Instance.new("Part")
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanQuery = false
+	disc.Material = Enum.Material.Neon
+	disc.Color = Color3.fromRGB(255, 40, 40)
+	disc.Transparency = 0.75
+	disc.Size = Vector3.new(0.2, STOMP_RADIUS * 2, STOMP_RADIUS * 2)
+	disc.CFrame = CFrame.new(position.X, 0.3, position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	disc.Parent = folder
+	TweenService:Create(disc, TweenInfo.new(1), { Transparency = 0.35 }):Play()
+	Debris:AddItem(disc, 1)
+end
+
+local function stompHurt(position)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if root and humanoid and humanoid.Health > 0 then
+			local flat = Vector3.new(root.Position.X - position.X, 0, root.Position.Z - position.Z)
+			local jumping = humanoid.FloorMaterial == Enum.Material.Air
+			if flat.Magnitude <= STOMP_RADIUS and not jumping then
+				humanoid:TakeDamage(STOMP_DAMAGE)
+			end
+		end
+	end
+end
+
 local function stomp(position)
 	local ring = Instance.new("Part")
 	ring.Shape = Enum.PartType.Cylinder
@@ -411,7 +447,13 @@ local function fightTick()
 	end
 	if boss == fight and os.clock() >= fight.stompAt then
 		fight.stompAt = os.clock() + 5
-		stomp(target)
+		warnStomp(target)
+		task.delay(1, function()
+			if boss == fight then
+				stomp(target)
+				stompHurt(target)
+			end
+		end)
 	end
 end
 

@@ -118,7 +118,7 @@ function methods:FireAllClients() end
 function methods:Kick(msg) error("player was kicked: " .. tostring(msg)) end
 function methods:IsFriendsWith() return false end
 function methods:LoadCharacter() end
-function methods:TakeDamage() end
+function methods:TakeDamage(n) assert(type(n) == 'number') DAMAGED = (DAMAGED or 0) + n end
 function methods:MoveTo() end
 function methods:ApplyDescription() end
 function methods:GetAppliedDescription() return Instance.new("HumanoidDescription") end
@@ -130,7 +130,7 @@ function methods:GetExtentsSize() return v3(4, 4, 4) end
 function methods:ClearAllChildren() self._children = {} end
 local SIGNALS = { Triggered = true, Touched = true, OnServerEvent = true, MouseClick = true, Completed = true, CharacterAdded = true, CharacterAppearanceLoaded = true, CharacterRemoving = true, DescendantAdded = true, ChildAdded = true, Died = true, Changed = true, Activated = true, HealthChanged = true, AncestryChanged = true, Seated = true, PromptShown = true, Ended = true, Destroying = true }
 local NILS = { Parent = true, PrimaryPart = true, Character = true, Team = true, Adornee = true, Part0 = true, Part1 = true, Attachment0 = true, Attachment1 = true, OnServerInvoke = true, SeatPart = true, Occupant = true, Value = true, Image = true, Text = true }
-local DEFAULTS = { Transparency = 0, Health = 100, MaxHealth = 100, WalkSpeed = 16, JumpPower = 50, JumpHeight = 7.2, Massless = false, Anchored = false, CanCollide = true, Enabled = true, Visible = true, Brightness = 1, Range = 8, Volume = 0.5, Reflectance = 0, Rate = 10 }
+local DEFAULTS = { FloorMaterial = { _t = 'EnumItem', Name = 'Grass' }, Transparency = 0, Health = 100, MaxHealth = 100, WalkSpeed = 16, JumpPower = 50, JumpHeight = 7.2, Massless = false, Anchored = false, CanCollide = true, Enabled = true, Visible = true, Brightness = 1, Range = 8, Volume = 0.5, Reflectance = 0, Rate = 10 }
 I.__index = function(t, k)
 	if DEADLINE and os.clock() > DEADLINE then print('STUCKIDX', k, debug.traceback()) DEADLINE = os.clock() + 5 end
 	if methods[k] then return methods[k] end

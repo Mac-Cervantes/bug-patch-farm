@@ -101,6 +101,8 @@ function Powers.describe(name: string): string
 	return p and p.effect or ""
 end
 
+Powers.HelperDamage = 1 -- damage per second from a pet that is not a guard pet
+
 -- Adds up equipped pets and their Powers.
 -- equipped: list of { name, shiny, power }
 function Powers.totalBoosts(equipped: { any })
@@ -126,10 +128,13 @@ function Powers.totalBoosts(equipped: { any })
 				addLuck(power.luck, 1)
 			end
 			guard += petGuard
-			if petGuard > 0 then
+			-- Every pet fights. Guard pets hit hard; the others help a little,
+			-- so no pet just stands and watches.
+			local damage = math.max(petGuard, Powers.HelperDamage * scale)
+			if damage > 0 then
 				table.insert(fighters, {
 					pet = pet.name,
-					damage = petGuard,
+					damage = damage,
 					hitsFlying = info.flying or (power and power.hitsFlying) or false,
 					power = power and power.name or nil,
 				})

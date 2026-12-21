@@ -222,6 +222,8 @@ RunService.Heartbeat:Connect(function(dt)
 	tint(lockedPlayer and ICE or RED) -- red on attackers, icy blue on players
 	if cross.Adornee ~= target then
 		cross.Adornee = target
+		-- On the boss it sits higher, clear of the boss's HIT! button.
+		cross.StudsOffsetWorldSpace = (target and target.Name == "Boss") and Vector3.new(0, 7, 0) or Vector3.zero
 	end
 	cross.Enabled = target ~= nil
 end)
