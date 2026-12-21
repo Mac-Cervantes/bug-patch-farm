@@ -214,7 +214,7 @@ local bagLabel = text({ Size = UDim2.new(0, 88, 1, -8), Position = UDim2.new(1, 
 
 local homeButton = make("TextButton", {
 	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 1 of 6 (see Menus.client.lua)
-	Position = UDim2.new(0, 10, 0.5, -284),
+	Position = UDim2.new(0, 10, 0.5, -320),
 	BackgroundColor3 = Color3.fromRGB(80, 175, 80),
 	Font = Enum.Font.FredokaOne,
 	Text = "🏡 Garden",

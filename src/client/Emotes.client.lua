@@ -23,7 +23,7 @@ end
 
 local toggle = Instance.new("TextButton")
 toggle.Size = UDim2.fromOffset(140, 42) -- left menu column, slot 7
-toggle.Position = UDim2.new(0, 10, 0.5, 4)
+toggle.Position = UDim2.new(0, 10, 0.5, -32)
 toggle.BackgroundColor3 = Color3.fromRGB(235, 90, 160)
 toggle.Font = Enum.Font.FredokaOne
 toggle.TextScaled = true

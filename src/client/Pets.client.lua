@@ -192,7 +192,7 @@ local gui = make("ScreenGui", { Name = "PetsHud", ResetOnSpawn = false })
 local petsWindow
 button({
 	Size = UDim2.fromOffset(140, 42), -- left menu column, slot 2
-	Position = UDim2.new(0, 10, 0.5, -236),
+	Position = UDim2.new(0, 10, 0.5, -272),
 	BackgroundColor3 = Color3.fromRGB(175, 95, 225),
 	Text = "🐾 Pets",
 	Parent = gui,
