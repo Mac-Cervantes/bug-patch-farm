@@ -41,7 +41,7 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 - **The opening:** a new player starts right beside their soil with only the essentials on screen. The first Carrot is ready in 5 seconds and always comes out Shocked, then the bugs invade (or after 30 seconds if nothing is planted). They get one free Meteor Shower to wipe the bugs out, and the menus appear once it is over. Opening bugs never eat anything, and if the player does nothing they leave after 75 seconds.
 - **Weekend waves:** every 30 minutes on Saturday and Sunday (UTC), Aphids, Beetles, Locusts and flying Hornets attack every online player's plot. Tap bugs to swat them; equipped Guard pets and combat Powers (lasers, freeze, fire, chain lightning) fight automatically. Kills pay Bug Shells.
 - **Teamwork:** anyone can swat bugs in any garden. Stand in a friend's garden and your pets fight there too. Helpers earn the same Bug Shells per kill plus 250 Coins per garden defended, and the owner loses nothing.
-- **Fair-play limits:** a wave eats at most 3 plants per plot and never Legendary or Mythic plants.
+- **Fair-play limits:** a swarm eats at most half of a garden's plants (or 3, if that is more) and never Legendary or Mythic plants. Swarm bugs bite players, but being knocked out costs nothing: you respawn at your garden. Swarms get tougher with the garden owner's level, and the opening attack is unaffected.
 - **Meteor Shower:** clears a whole wave. Sold for Robux, with an optional rewarded ad button when Roblox has an ad available.
 - **Starter Pack:** offered once after the first sale; fixed contents, no random rolls.
 - A goal hint above the hotbar always tells players what to do next, and the HUD scales down on phones.

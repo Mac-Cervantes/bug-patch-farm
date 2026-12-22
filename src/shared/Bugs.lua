@@ -4,10 +4,11 @@
 local Bugs = {}
 
 Bugs.Types = {
-	Aphid = { hp = 1, speed = 9, size = 1.6, color = Color3.fromRGB(140, 220, 80), shells = 1 },
-	Beetle = { hp = 3, speed = 6, size = 2.6, color = Color3.fromRGB(60, 40, 30), shells = 3 },
-	Locust = { hp = 2, speed = 13, size = 2.0, color = Color3.fromRGB(200, 170, 60), shells = 4 },
-	Hornet = { hp = 4, speed = 8, size = 2.0, color = Color3.fromRGB(255, 200, 0), shells = 6, flying = true },
+	-- bite: damage per second to a player it can reach. hunter: goes for players, not plants.
+	Aphid = { hp = 1, speed = 9, size = 1.6, color = Color3.fromRGB(140, 220, 80), shells = 1, bite = 2 },
+	Beetle = { hp = 3, speed = 6, size = 2.6, color = Color3.fromRGB(60, 40, 30), shells = 3, bite = 5 },
+	Locust = { hp = 2, speed = 13, size = 2.0, color = Color3.fromRGB(200, 170, 60), shells = 4, bite = 3 },
+	Hornet = { hp = 4, speed = 8, size = 2.0, color = Color3.fromRGB(255, 200, 0), shells = 6, flying = true, bite = 4, hunter = true },
 }
 
 -- Attack themes. Every attack picks one. Each theme dresses up the same four
@@ -145,18 +146,29 @@ Bugs.JarChance = 0.04
 -- Weekend waves
 Bugs.WaveEvery = 10 * 60 -- seconds between full swarms on Swarm Weekends
 Bugs.RaidEvery = 20 * 60 -- seconds between small raids on weekdays
-Bugs.RaidScale = 0.5 -- a weekday raid has half the bugs of a weekend swarm
+Bugs.RaidScale = 0.75 -- a weekday raid has about three quarters of the bugs of a weekend swarm
 Bugs.MinWaveGap = 3 * 60 -- with many players, waves never come faster than this
 Bugs.MegaEvery = 4 -- every 4th attack is a MEGA SWARM on every garden at once
 Bugs.MegaShellMultiplier = 2 -- Bug Shells are doubled during a MEGA SWARM
 Bugs.PerfectBonus = 10 -- extra Bug Shells when no plant gets eaten
 Bugs.FirstWaveDelay = 3 * 60 -- after the server starts
 Bugs.WaveLength = 180 -- bugs leave after this long
-Bugs.WaveHpScale = 4 -- weekend bugs are tougher than tutorial bugs
+-- Mac, 2026-12-22: swarms were no threat. None of this touches the opening attack.
+Bugs.WaveHpScale = 6 -- swarm bugs are tougher than tutorial bugs
+Bugs.HpPerLevel = 0.1 -- and tougher still for each level the garden's owner has gained...
+Bugs.HpLevelCap = 50 -- ...up to this level
+Bugs.WaveSpeedScale = 1.2 -- swarm bugs move faster (the fastest stays just under a player's 16)
+Bugs.BiteRange = 6 -- studs, measured along the ground
+Bugs.BiteMax = 12 -- most damage per second one player can take, however many bugs are on them
+Bugs.BiteStart = 0.5 -- bites do half damage in a Level 1 player's garden...
+Bugs.BitePerLevel = 0.05 -- ...and reach full strength at Level 11
+Bugs.BiteGrace = 8 -- seconds of safety after a respawn
+Bugs.HuntRange = 45 -- bugs chase players this close to the middle of the garden
 Bugs.Wave = { Aphid = 10, Beetle = 4, Locust = 3, Hornet = 2 }
-Bugs.MaxEatenPerWave = 3 -- plants a plot can lose per wave
+Bugs.MinEatLimit = 3 -- a wave can always eat up to this many plants...
+Bugs.EatShare = 0.5 -- ...or this share of what was planted when it began, if that is more
 Bugs.SafeRarities = { Legendary = true, Mythic = true } -- never eaten
-Bugs.EatSeconds = 5
+Bugs.EatSeconds = 3.5
 Bugs.ClickDamage = 2
 
 -- Teamwork

@@ -3,8 +3,10 @@
 --
 -- Fair-play rules enforced here:
 --   * Opening-invasion bugs never eat anything. A new player cannot lose.
---   * Weekend bugs eat at most Bugs.MaxEatenPerWave plants per plot and never
---     touch Legendary or Mythic plants.
+--   * A swarm eats at most half of a garden's plants (or 3, if that is more)
+--     and never touches Legendary or Mythic plants.
+--   * Swarm bugs bite players, but a knocked-out player loses nothing: they
+--     respawn at their garden with a few seconds of safety.
 --   * Bugs only attack plots whose owner is online.
 
 local CollectionService = game:GetService("CollectionService")
@@ -67,10 +69,42 @@ local function randomPointOnPlot(player)
 	return base.Position + Vector3.new((rng:NextNumber() - 0.5) * base.Size.X * 0.8, 1.5, (rng:NextNumber() - 0.5) * base.Size.Z * 0.8)
 end
 
+-- The living player closest to `position` who is in or near this garden.
+-- Players out foraging in the Wilds are left to the wolves.
+local function findPrey(owner, position)
+	local center = plotCenter(owner)
+	local best, bestDistance = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if center and root and humanoid and humanoid.Health > 0 then
+			local spot = Vector3.new(root.Position.X, 0, root.Position.Z)
+			local home = (spot - Vector3.new(center.X, 0, center.Z)).Magnitude
+			local distance = (spot - Vector3.new(position.X, 0, position.Z)).Magnitude
+			if home <= Bugs.HuntRange and spot.Magnitude < GameConfig.Wilds.Inner and distance < bestDistance then
+				best, bestDistance = root, distance
+			end
+		end
+	end
+	return best
+end
+
+-- Bugs go for the plants. Hunters, and everyone once there is nothing left
+-- they may eat, go for the players instead.
 local function pickTarget(player, wave, bug)
 	bug.targetTile = nil
 	bug.eating = 0
-	if not wave.tutorial and wave.eaten < Bugs.MaxEatenPerWave then
+	bug.hunting = false
+	if not wave.tutorial and bug.info.hunter then
+		local prey = findPrey(player, bug.part.Position)
+		if prey then
+			bug.hunting = true
+			bug.target = prey.Position
+			return
+		end
+	end
+	if not wave.tutorial and wave.eaten < wave.eatLimit then
 		local options = {}
 		for _, tile in PlotService.plantedTiles(player) do
 			if not Bugs.SafeRarities[tile.rarity] then
@@ -81,6 +115,14 @@ local function pickTarget(player, wave, bug)
 			local tile = options[rng:NextInteger(1, #options)]
 			bug.targetTile = tile.index
 			bug.target = tile.position + Vector3.new(0, 1.5, 0)
+			return
+		end
+	end
+	if not wave.tutorial then
+		local prey = findPrey(player, bug.part.Position)
+		if prey then
+			bug.hunting = true
+			bug.target = prey.Position
 			return
 		end
 	end
@@ -354,7 +396,8 @@ local function spawnBug(player, wave, kind)
 		part = part,
 		material = part.Material,
 		info = info,
-		hp = info.hp * (wave.tutorial and 1 or Bugs.WaveHpScale),
+		hp = info.hp * (wave.tutorial and 1 or Bugs.WaveHpScale * wave.tough),
+		speed = info.speed * (wave.tutorial and 1 or Bugs.WaveSpeedScale),
 		height = height,
 		slowUntil = 0,
 		slowFactor = 1,
@@ -377,7 +420,7 @@ local function startWave(player, tutorial, theme)
 	if waves[player] or not PlotService.getPlot(player) then
 		return nil
 	end
-	local wave = { theme = theme or Bugs.Themes[1], bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {} }
+	local wave = { theme = theme or Bugs.Themes[1], bugs = {}, tutorial = tutorial, eaten = 0, shells = 0, paused = false, startedAt = os.clock(), spawning = false, helpers = {}, tough = 1, bite = 1, eatLimit = 0 }
 	wave.ring = makeRing(player)
 	PlotService.setAttacked(player, true)
 	waves[player] = wave
@@ -446,6 +489,11 @@ local function startWeekendWave(player, scale, mega, theme)
 	if not wave then
 		return
 	end
+	-- Swarms grow with the owner's level, so better pets and blasters are
+	-- needed but a new player's first raids stay beatable.
+	wave.tough = 1 + Bugs.HpPerLevel * (math.min(data.level or 1, Bugs.HpLevelCap) - 1)
+	wave.bite = math.min(1, Bugs.BiteStart + Bugs.BitePerLevel * ((data.level or 1) - 1))
+	wave.eatLimit = math.max(Bugs.MinEatLimit, math.floor(#PlotService.plantedTiles(player) * Bugs.EatShare))
 	for kind, count in Bugs.Wave do
 		for _ = 1, math.ceil(count * (scale or 1)) do
 			spawnBug(player, wave, kind)
@@ -1172,7 +1220,50 @@ local function fightTick(now)
 			local target = nearest(wave, shooter.from, true)
 			if target then
 				zap(shooter.from, target.part.Position, shooter.color)
-				damage(player, wave, target, shooter.damage * FIGHT_TICK, player)
+				damage(player, wave, target, shooter.damage * wave.tough * FIGHT_TICK, player) -- robots keep up with tougher swarms
+			end
+		end
+	end
+end
+
+-- Once a second: bugs bite the players they have reached. Several bugs hurt
+-- more, up to Bugs.BiteMax, so being swarmed means run or get knocked out.
+local safeUntil = setmetatable({}, { __mode = "k" }) -- [character] = os.clock() when bites start to count
+local function biteTick(now)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not humanoid or humanoid.Health <= 0 or Vector3.new(root.Position.X, 0, root.Position.Z).Magnitude >= GameConfig.Wilds.Inner then
+			continue
+		end
+		if not safeUntil[character] then
+			safeUntil[character] = now + Bugs.BiteGrace -- a fresh character
+		end
+		if now < safeUntil[character] then
+			continue
+		end
+		local hurt, limit, biters = 0, 0, nil
+		for _, wave in waves do
+			if wave.tutorial or wave.paused then
+				continue
+			end
+			for _, bug in wave.bugs do
+				local position = bug.part.Position
+				local flat = Vector3.new(position.X - root.Position.X, 0, position.Z - root.Position.Z)
+				if flat.Magnitude <= Bugs.BiteRange and now >= bug.frozenUntil then
+					hurt += bug.info.bite * wave.bite
+					limit = math.max(limit, Bugs.BiteMax * wave.bite)
+					biters = wave
+				end
+			end
+		end
+		if biters then
+			humanoid:TakeDamage(math.min(hurt, limit))
+			biters.warned = biters.warned or {}
+			if not biters.warned[player] then
+				biters.warned[player] = true
+				notify(player, ("The %s are biting you! Keep moving!"):format(biters.theme.name), Color3.fromRGB(255, 110, 90), true)
 			end
 		end
 	end
@@ -1190,9 +1281,18 @@ local function moveBugs(dt, now)
 			end
 			bug.part.Material = bug.material
 			local position = bug.part.Position
-			-- Ground attackers have to chew through the garden fence first.
+			if bug.hunting then
+				local prey = findPrey(player, position)
+				if prey then
+					bug.target = prey.Position
+				else
+					pickTarget(player, wave, bug)
+				end
+			end
+			-- Ground attackers have to chew through the garden fence first. Once
+			-- one is in, it can chase a player back out.
 			local fence = BugService.fence
-			if fence and not wave.tutorial and not bug.info.flying and fence.blocks(player, position) then
+			if fence and not wave.tutorial and not bug.info.flying and not bug.inside and fence.blocks(player, position) then
 				local bite = fence.chew(player, dt)
 				if bite > 0 then
 					bug.zapped = (bug.zapped or 0) + bite -- the Laser Fence bites back (applied in fightTick)
@@ -1201,18 +1301,25 @@ local function moveBugs(dt, now)
 			end
 			local goal = Vector3.new(bug.target.X, bug.height, bug.target.Z)
 			local offset = goal - position
-			local speed = bug.info.speed * (now < bug.slowUntil and bug.slowFactor or 1)
-			if offset.Magnitude > 1.5 then
+			local speed = bug.speed * (now < bug.slowUntil and bug.slowFactor or 1)
+			if offset.Magnitude > (bug.hunting and 3 or 1.5) then
 				-- Move by CFrame (not Position) so welded fins, ears and domes come along.
 				bug.part.CFrame = bug.part.CFrame.Rotation + (position + offset.Unit * math.min(offset.Magnitude, speed * dt))
+				if not bug.inside and not bug.info.flying then
+					local base = PlotService.getPlot(player).model.Base
+					local away = bug.part.Position - base.Position
+					bug.inside = math.abs(away.X) < base.Size.X / 2 and math.abs(away.Z) < base.Size.Z / 2
+				end
+			elseif bug.hunting then
+				continue -- close enough: biteTick does the rest
 			elseif bug.targetTile then
 				bug.eating += dt
 				if bug.eating >= Bugs.EatSeconds then
-					if wave.eaten < Bugs.MaxEatenPerWave then
+					if wave.eaten < wave.eatLimit then
 						local seed = PlotService.eatTile(player, bug.targetTile)
 						if seed then
 							wave.eaten += 1
-							notify(player, ("A %s ate your %s! (%d of %d max this wave)"):format(wave.theme.one, seed, wave.eaten, Bugs.MaxEatenPerWave), Color3.fromRGB(255, 120, 120))
+							notify(player, ("A %s ate your %s! (%d of %d max this wave)"):format(wave.theme.one, seed, wave.eaten, wave.eatLimit), Color3.fromRGB(255, 120, 120))
 						end
 					end
 					pickTarget(player, wave, bug)
@@ -1237,7 +1344,7 @@ function BugService.start(deps, plotService, petService)
 	folder.Name = "Bugs"
 	folder.Parent = workspace
 
-	local sinceFight = 0
+	local sinceFight, sinceBite = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		moveBugs(dt, now)
@@ -1245,6 +1352,11 @@ function BugService.start(deps, plotService, petService)
 		if sinceFight >= FIGHT_TICK then
 			sinceFight = 0
 			fightTick(now)
+		end
+		sinceBite += dt
+		if sinceBite >= 1 then
+			sinceBite = 0
+			biteTick(now)
 		end
 	end)
 
