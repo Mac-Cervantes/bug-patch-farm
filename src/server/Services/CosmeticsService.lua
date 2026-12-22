@@ -171,7 +171,7 @@ local CAPE_ROWS = {
 	{ angle = 22, wide = 0.64, wave = 0.04 },
 	{ angle = 52, wide = 0.78, wave = 0.055 },
 	{ angle = 82, wide = 0.88, wave = 0.07 },
-	{ y = -1.35, z = 1.45, wide = 1.15, wave = 0.12 },
+	{ y = -0.35, z = 1.24, wide = 0.98, wave = 0.09 },
 }
 local CAPE_LIGHT = Color3.fromRGB(240, 55, 45)
 local CAPE_DARK = Color3.fromRGB(170, 20, 28)
