@@ -202,21 +202,55 @@ builders["Pumpkin"] = function(m, color)
 	ball(m, 0.4, Vector3.new(2.7, 0.25, 0.3), LEAF_LIGHT, GRASS)
 end
 
+-- An egg-shaped piece: a block wearing a sphere mesh, so it can be longer
+-- one way than the others (a Ball part is always perfectly round).
+local function oval(model, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	local p = block(model, size, cf, color, material)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
 builders["Watermelon"] = function(m, color)
-	-- Oval melon lying on its side: a cylinder capped with two balls.
-	local centre = CFrame.new(0, 1.25, 0.3)
-	local lengthwise = centre * CFrame.Angles(0, 0, HALF_PI)
-	cyl(m, 2.4, 2, lengthwise, color)
-	ball(m, 2.4, (centre * CFrame.new(-1, 0, 0)).Position, color)
-	ball(m, 2.4, (centre * CFrame.new(1, 0, 0)).Position, color)
-	-- Dark stripes.
-	local stripe = darker(color, 0.5)
-	for _, x in { -0.75, -0.25, 0.25, 0.75 } do
-		cyl(m, 2.47, 0.2, centre * CFrame.new(x, 0, 0) * CFrame.Angles(0, 0, HALF_PI), stripe)
+	-- A fat oval melon lying on its side, light green with dark stripes
+	-- running from end to end, and a cut slice showing the red inside.
+	local centre = CFrame.new(-0.2, 1.4, 0.2)
+	local rind = lighter(color, 0.25)
+	local stripe = darker(color, 0.45)
+	oval(m, Vector3.new(4.3, 2.8, 2.8), centre, rind)
+	-- Each stripe is a thin oval slice through the melon's long middle, a
+	-- hair bigger than the melon, so only its edge shows: one band down each side.
+	for i = 0, 5 do
+		oval(m, Vector3.new(4.36, 2.86, 0.42), centre * CFrame.Angles(i * math.pi / 6, 0, 0), stripe)
+	end
+	ball(m, 0.3, (centre * CFrame.new(-2.12, 0, 0)).Position, STEM, GRASS) -- where the stalk joins
+	-- The slice, leaning in front: red flesh, white line, green rind, black seeds.
+	local slice = CFrame.new(1.9, 0, 2.1) * CFrame.Angles(0, math.rad(-25), 0)
+	local red = Color3.fromRGB(235, 55, 70)
+	local flesh = Instance.new("WedgePart")
+	flesh.Size = Vector3.new(0.45, 1.5, 1.1)
+	flesh.Color = red
+	flesh.Material = SMOOTH
+	flesh.Anchored = true
+	flesh.CanCollide = false
+	flesh.CanQuery = false
+	flesh.CanTouch = false
+	flesh.CastShadow = false
+	-- A wedge is tallest on its +Z side: two of them, tall sides together, make the point.
+	flesh.CFrame = slice * CFrame.new(0, 1.05, -0.55)
+	flesh.Parent = m
+	local other = flesh:Clone()
+	other.CFrame = slice * CFrame.new(0, 1.05, 0.55) * CFrame.Angles(0, math.pi, 0)
+	other.Parent = m
+	block(m, Vector3.new(0.47, 0.12, 2.2), slice * CFrame.new(0, 0.24, 0), Color3.fromRGB(245, 245, 225))
+	block(m, Vector3.new(0.5, 0.18, 2.3), slice * CFrame.new(0, 0.09, 0), stripe)
+	for _, seed in { Vector3.new(0, 0.6, -0.45), Vector3.new(0, 0.6, 0.45), Vector3.new(0, 0.95, 0), Vector3.new(0, 0.55, 0) } do
+		block(m, Vector3.new(0.5, 0.16, 0.1), slice * CFrame.new(seed) * CFrame.Angles(0.5, 0, 0), Color3.fromRGB(25, 20, 20))
 	end
 	-- Vine behind it with a stalk to the melon and three leaves.
 	cyl(m, 0.25, 4.4, CFrame.new(0, 0.15, -1.6) * CFrame.Angles(0, 0, HALF_PI), STEM, GRASS)
-	cyl(m, 0.22, 0.9, CFrame.new(-2.1, 0.75, -1.1) * CFrame.Angles(-0.9, 0, 0), STEM, GRASS)
+	cyl(m, 0.22, 1.5, CFrame.new(-2.3, 0.85, -0.8) * CFrame.Angles(-0.9, 0, 0), STEM, GRASS)
 	cyl(m, 1.3, 0.15, CFrame.new(-1.3, 0.5, -2.0) * CFrame.Angles(0.3, 0, 0), LEAF, LEAFY)
 	cyl(m, 1.4, 0.15, CFrame.new(0.3, 0.55, -2.1) * CFrame.Angles(0.35, 0, 0.1), LEAF_DARK, LEAFY)
 	cyl(m, 1.2, 0.15, CFrame.new(1.8, 0.5, -2.0) * CFrame.Angles(0.3, 0, -0.1), LEAF, LEAFY)
