@@ -463,7 +463,7 @@ local function talkToHermit(player)
 	state.total += 1
 	data.coins += W.HermitCoins
 	notify(player, ("Hermit: \"Well I'll be! Thank you kindly.\"  +%d Coins"):format(W.HermitCoins), rgb(120, 255, 140), true)
-	if state.total % W.HermitGnomeEvery == 0 then
+	if Gnomes.Enabled and state.total % W.HermitGnomeEvery == 0 then -- gnomes are switched off for now
 		GnomeService.give(player, Gnomes.roll(rng), "The Hermit carved you a gnome!")
 	end
 	onChanged(player)
