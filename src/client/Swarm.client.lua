@@ -470,28 +470,32 @@ local function renderBlaster()
 	end
 end
 
--- Garden gnomes: bought with Coins, or dropped by attackers.
+-- Garden gnomes: bought with Coins, or dropped by attackers. The row is only
+-- built while gnomes are switched on (Gnomes.Enabled).
 local Gnomes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gnomes"))
-shopHeader("GARDEN GNOMES")
-local gnomeRow = shopRow(64, Color3.fromRGB(110, 50, 50), Color3.fromRGB(255, 130, 110))
-local gnomeTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🧙 Gnome Crate", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
-text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "One gnome. Gnomes fight attackers in your garden.", TextColor3 = Color3.fromRGB(255, 220, 210), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
-local gnomeButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "💰 5,000", ZIndex = 6, Parent = gnomeRow }, function()
-	Remotes:WaitForChild("BuyGnome"):FireServer()
-end)
-local function renderGnomes()
-	local g = state and state.gnomes
-	if not g then
-		return
-	end
-	local have = 0
-	for _, info in Gnomes.List do
-		if (g.owned[info.name] or 0) > 0 then
-			have += 1
+local renderGnomes = function() end
+if Gnomes.Enabled then
+	shopHeader("GARDEN GNOMES")
+	local gnomeRow = shopRow(64, Color3.fromRGB(110, 50, 50), Color3.fromRGB(255, 130, 110))
+	local gnomeTitle = text({ Size = UDim2.new(1, -150, 0, 26), Position = UDim2.fromOffset(10, 4), Text = "🧙 Gnome Crate", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
+	text({ Size = UDim2.new(1, -150, 0, 22), Position = UDim2.fromOffset(10, 34), Text = "One gnome. Gnomes fight attackers in your garden.", TextColor3 = Color3.fromRGB(255, 220, 210), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6, Parent = gnomeRow })
+	local gnomeButton = button({ Size = UDim2.fromOffset(124, 48), Position = UDim2.new(1, -134, 0.5, -24), BackgroundColor3 = Color3.fromRGB(245, 180, 30), Text = "💰 5,000", ZIndex = 6, Parent = gnomeRow }, function()
+		Remotes:WaitForChild("BuyGnome"):FireServer()
+	end)
+	function renderGnomes()
+		local g = state and state.gnomes
+		if not g then
+			return
 		end
+		local have = 0
+		for _, info in Gnomes.List do
+			if (g.owned[info.name] or 0) > 0 then
+				have += 1
+			end
+		end
+		gnomeTitle.Text = ("🧙 Gnome Crate  (%d of %d found)"):format(have, #Gnomes.List)
+		gnomeButton.BackgroundColor3 = (state.coins or 0) >= Gnomes.CrateCost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 	end
-	gnomeTitle.Text = ("🧙 Gnome Crate  (%d of %d found)"):format(have, #Gnomes.List)
-	gnomeButton.BackgroundColor3 = (state.coins or 0) >= Gnomes.CrateCost and Color3.fromRGB(245, 180, 30) or Color3.fromRGB(90, 90, 90)
 end
 
 -- Fence and robot, also at Agent Thorn's.
@@ -535,7 +539,7 @@ shopList = mainShopList
 shopHeader("DEFENSE")
 do
 	local row = shopRow(44, Color3.fromRGB(35, 45, 70), Color3.fromRGB(235, 195, 70))
-	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "★ Blasters, gnomes, fences, robots: see Agent Thorn upstairs in the mall", TextColor3 = Color3.fromRGB(240, 225, 170), ZIndex = 6, Parent = row })
+	text({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), Text = "★ Blasters, fences, robots: see Agent Thorn upstairs in the mall", TextColor3 = Color3.fromRGB(240, 225, 170), ZIndex = 6, Parent = row })
 end
 
 -- Designer Dash's store (Garden Decor): furniture for behind your garden.
@@ -915,8 +919,13 @@ local function render()
 		return
 	end
 	local swarm = state.swarm
-	bugLabel.Visible = swarm.active
-	bugLabel.Text = ("%s in your garden: %d"):format(swarm.label or "Bugs", swarm.bugs)
+	bugLabel.Visible = swarm.active and swarm.bugs > 0
+	if swarm.tutorial then
+		-- More bugs keep coming in the opening attack, so "left" would be wrong.
+		bugLabel.Text = ("%d bug%s in your garden"):format(swarm.bugs, swarm.bugs == 1 and "" or "s")
+	else
+		bugLabel.Text = swarm.bugs == 1 and "1 enemy left" or ("%d enemies left"):format(swarm.bugs)
+	end
 
 	local canBuy = Products.MeteorShower.id ~= 0
 	meteorButton.Visible = swarm.meteors > 0 or (swarm.active and canBuy)

@@ -107,7 +107,7 @@ function GnomeService.refresh(player)
 		rows[player].model:Destroy()
 		rows[player] = nil
 	end
-	if not plot or not data then
+	if not Gnomes.Enabled or not plot or not data then
 		return
 	end
 	ensure(data)
@@ -135,7 +135,7 @@ end
 
 function GnomeService.give(player, info, how)
 	local data = DataService.get(player)
-	if not data then
+	if not Gnomes.Enabled or not data then
 		return
 	end
 	ensure(data)
@@ -152,7 +152,7 @@ end
 
 -- An attacker was defeated: a small chance it leaves a gnome behind.
 function GnomeService.onDefeat(player)
-	if rng:NextNumber() < Gnomes.DropChance then
+	if Gnomes.Enabled and rng:NextNumber() < Gnomes.DropChance then
 		GnomeService.give(player, Gnomes.roll(rng), "An attacker dropped a gnome!")
 	end
 end
@@ -160,7 +160,7 @@ end
 -- Gnome Crate: one gnome for Coins.
 function GnomeService.buyCrate(player)
 	local data = DataService.get(player)
-	if not data then
+	if not Gnomes.Enabled or not data then
 		return
 	end
 	if data.coins < Gnomes.CrateCost then

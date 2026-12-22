@@ -168,7 +168,7 @@ end
 do
 	local n = 0
 	for _, x in workspace:GetDescendants() do if x.Name == "Showpiece" then n += 1 end end
-	print("showpieces on counters", n, "(want 40)")
+	print("showpieces on counters", n, "(want 42)")
 end
 do
 	local n = 0

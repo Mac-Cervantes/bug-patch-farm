@@ -243,7 +243,7 @@ local function boutiqueDisplay(model, position)
 	end
 end
 
--- Garden Decor: a mini bench, a lamp and a garden gnome.
+-- Garden Decor: a mini bench, a lamp and a potted flower.
 local function decorDisplay(model, position)
 	local top = position + Vector3.new(0, 3.9, 2)
 	local wood = Color3.fromRGB(150, 100, 55)
@@ -257,14 +257,15 @@ local function decorDisplay(model, position)
 	showpiece(model, Vector3.new(0.8, 0.2, 0.8), lamp + Vector3.new(0, 0.1, 0), Color3.fromRGB(50, 50, 55))
 	showpiece(model, Vector3.new(0.2, 2, 0.2), lamp + Vector3.new(0, 1.1, 0), Color3.fromRGB(50, 50, 55))
 	showpiece(model, Vector3.new(0.6, 0.6, 0.6), lamp + Vector3.new(0, 2.3, 0), Color3.fromRGB(255, 225, 150), Enum.Material.Glass, Enum.PartType.Ball)
-	local gnome = top + Vector3.new(0.3, 0, 0)
-	showpiece(model, Vector3.new(0.9, 0.9, 0.7), gnome + Vector3.new(0, 0.45, 0), Color3.fromRGB(60, 120, 220))
-	showpiece(model, Vector3.new(0.7, 0.7, 0.7), gnome + Vector3.new(0, 1.2, 0), Color3.fromRGB(245, 205, 170), nil, Enum.PartType.Ball)
-	showpiece(model, Vector3.new(0.6, 0.5, 0.3), gnome + Vector3.new(0, 0.95, 0.3), Color3.fromRGB(250, 250, 250))
-	for i = 0, 2 do
-		local w = 0.75 - i * 0.22
-		showpiece(model, Vector3.new(w, 0.35, w), gnome + Vector3.new(0, 1.65 + i * 0.35, 0), Color3.fromRGB(225, 50, 50))
+	-- A flower in a clay pot.
+	local pot = top + Vector3.new(0.3, 0, 0)
+	showpiece(model, Vector3.new(0.9, 0.8, 0.9), pot + Vector3.new(0, 0.4, 0), Color3.fromRGB(190, 100, 65))
+	showpiece(model, Vector3.new(1.1, 0.25, 1.1), pot + Vector3.new(0, 0.9, 0), Color3.fromRGB(205, 115, 75))
+	showpiece(model, Vector3.new(0.18, 1, 0.18), pot + Vector3.new(0, 1.5, 0), Color3.fromRGB(70, 150, 70))
+	for _, offset in { Vector3.new(0.35, 0, 0), Vector3.new(-0.35, 0, 0), Vector3.new(0, 0.35, 0), Vector3.new(0, -0.35, 0) } do
+		showpiece(model, Vector3.new(0.5, 0.5, 0.5), pot + Vector3.new(0, 2.2, 0) + offset, Color3.fromRGB(255, 120, 170), nil, Enum.PartType.Ball)
 	end
+	showpiece(model, Vector3.new(0.45, 0.45, 0.45), pot + Vector3.new(0, 2.2, 0.15), Color3.fromRGB(255, 215, 80), nil, Enum.PartType.Ball)
 end
 
 -- Rancher Roy: stands in the open on the plaza behind a hay-bale counter and
@@ -579,7 +580,7 @@ function World.build()
 	pcall(decorDisplay, decorStore, Mall.Decor)
 
 	-- Upstairs in the mall, the Department of Garden Defense: blasters,
-	-- fences, gnomes and robots.
+	-- fences and robots.
 	local defensePrompt = defenseStore(Mall.Defense)
 	-- The food court: Chef Crumb's snack cart on the plaza.
 	local foodPrompt = foodCart(Mall.FoodCart)

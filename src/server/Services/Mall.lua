@@ -494,7 +494,7 @@ local function defenseItems()
 			table.insert(list, { name = fence.name .. " Fence", price = coins(fence.cost), color = fence.color, material = fence.material, shape = "box", action = "Open", kind = "fence" })
 		end
 	end
-	for _, gnome in Gnomes.List do
+	for _, gnome in Gnomes.Enabled and Gnomes.List or {} do
 		table.insert(list, { name = gnome.name, price = "in Gnome Crates", color = gnome.hat, shape = "egg", action = "Open", kind = "gnome", gnome = gnome })
 	end
 	return list

@@ -5,6 +5,10 @@
 
 local Gnomes = {}
 
+-- Mac took gnomes out of the game on 2026-12-22. While this is false nobody
+-- sees, buys or finds one; gnomes players already own stay in their save.
+Gnomes.Enabled = false
+
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
