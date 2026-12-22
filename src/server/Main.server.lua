@@ -360,7 +360,9 @@ local winterOn = require(Services.WinterService).start() -- December only
 -- Trees, fences, paths, lamps, hills and lighting. Never let scenery stop the game from starting.
 task.spawn(function()
 	local ok, err = pcall(function()
-		require(Services.Scenery).build(winterOn == true)
+		local Scenery = require(Services.Scenery)
+		Scenery.build(winterOn == true)
+		WildsService.keepClearOf(Scenery.solids)
 	end)
 	if not ok then
 		warn("[Scenery] failed:", err)

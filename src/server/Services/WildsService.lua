@@ -80,7 +80,24 @@ local function hook(name, ...)
 	end
 end
 
-local function crowded(position)
+-- Tree trunks, bushes and rocks, handed over by Scenery once they stand:
+-- { x, z, r }. Nothing may spawn inside one.
+local solids = {}
+
+local function insideSolid(position, room)
+	for _, s in solids do
+		if (s.x - position.X) ^ 2 + (s.z - position.Z) ^ 2 < (s.r + room) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- room: studs the thing being placed needs around its middle.
+local function crowded(position, room)
+	if insideSolid(position, room or 1.5) then
+		return true
+	end
 	for _, site in W.Sites do
 		if (Vector3.new(site.X, 0, site.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude < 24 then
 			return true
@@ -104,14 +121,15 @@ local function crowded(position)
 	return false
 end
 
--- A clear spot in the woods between two distances from the middle.
-function WildsService.freeSpot(minR, maxR, y)
+-- A clear spot in the woods between two distances from the middle, with
+-- `room` studs free of trees and rocks around it.
+function WildsService.freeSpot(minR, maxR, y, room)
 	local position
-	for _ = 1, 40 do
+	for _ = 1, room and 400 or 40 do -- a big clearing takes more looking
 		local angle = rng:NextNumber() * math.pi * 2
 		local distance = rng:NextNumber(minR, maxR)
 		position = Vector3.new(math.cos(angle) * distance, y or 1.2, math.sin(angle) * distance)
-		if (position - Vector3.new(W.Pond.X, position.Y, W.Pond.Z)).Magnitude > 26 and not crowded(position) then
+		if (position - Vector3.new(W.Pond.X, position.Y, W.Pond.Z)).Magnitude > 26 and not crowded(position, room) then
 			break
 		end
 	end
@@ -202,7 +220,7 @@ local function spawnTreasure()
 		local angle = rng:NextNumber() * math.pi * 2
 		local distance = rng:NextNumber(W.Inner + 14, W.Outer - 4) -- a little deeper in than the first seeds
 		position = Vector3.new(math.cos(angle) * distance, 0.25, math.sin(angle) * distance)
-		if (position - Vector3.new(W.Pond.X, 0.25, W.Pond.Z)).Magnitude > 26 and not crowded(position) then
+		if (position - Vector3.new(W.Pond.X, 0.25, W.Pond.Z)).Magnitude > 26 and not crowded(position, 3.5) then
 			break
 		end
 	end
@@ -780,6 +798,22 @@ end
 
 function WildsService.removePlayer(player)
 	endRun(player)
+end
+
+-- The trees and rocks are built after the first seeds are out: keep clear of
+-- them from now on, and move anything that ended up inside one.
+function WildsService.keepClearOf(list)
+	solids = list
+	for _, group in { { list = pickups, spawn = spawnPickup, room = 1.5 }, { list = treasures, spawn = spawnTreasure, room = 3.5 } } do
+		for i = #group.list, 1, -1 do
+			local entry = group.list[i]
+			if insideSolid(entry.position, group.room) then
+				table.remove(group.list, i)
+				entry.part:Destroy()
+				group.spawn()
+			end
+		end
+	end
 end
 
 function WildsService.start(deps, petService)

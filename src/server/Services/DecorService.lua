@@ -78,6 +78,8 @@ end
 local WOOD = rgb(150, 100, 55)
 local STONE = rgb(200, 200, 208)
 
+-- Every piece must fit inside one backyard spot (Decor.Yard.Cell, 6.5 studs),
+-- or it pokes into the piece beside it.
 local BUILD = {}
 
 BUILD["Pink Flamingo"] = function(add)
@@ -118,7 +120,7 @@ end
 
 BUILD["Lamp Post"] = function(add)
 	add("Cyl", Vector3.new(8, 0.4, 0.4), CFrame.new(0, 4, 0) * UP, rgb(40, 40, 45), Enum.Material.Metal, true)
-	add("Cyl", Vector3.new(0.5, 1.4, 1.4), CFrame.new(0, 0.25, 0) * UP, rgb(40, 40, 45), Enum.Material.Metal)
+	add("Cyl", Vector3.new(0.5, 1.4, 1.4), CFrame.new(0, 0.45, 0) * UP, rgb(40, 40, 45), Enum.Material.Metal) -- top stands proud of the lawn
 	local bulb = add("Ball", Vector3.new(1.5, 1.5, 1.5), Vector3.new(0, 8.5, 0), rgb(255, 235, 160), Enum.Material.Neon)
 	local light = Instance.new("PointLight")
 	light.Color = rgb(255, 230, 160)
@@ -146,14 +148,15 @@ BUILD["Picnic Table"] = function(add)
 end
 
 BUILD["String Lights"] = function(add)
-	-- Two poles with a line of coloured bulbs between them.
+	-- Two poles with a line of coloured bulbs between them. Sets placed side
+	-- by side join up into one long string.
 	local colors = { rgb(255, 60, 60), rgb(255, 210, 60), rgb(80, 220, 110), rgb(80, 160, 255), rgb(230, 110, 255) }
-	for _, x in { -9, 9 } do
+	for _, x in { -3.05, 3.05 } do
 		add("Cyl", Vector3.new(7, 0.3, 0.3), CFrame.new(x, 3.5, 0) * UP, rgb(90, 60, 35), Enum.Material.Wood, true)
 	end
-	add("Block", Vector3.new(18, 0.08, 0.08), Vector3.new(0, 6.6, 0), rgb(30, 30, 30))
-	for i = 1, 8 do
-		local bulb = add("Ball", Vector3.new(0.6, 0.6, 0.6), Vector3.new(-9 + i * 2, 6.3, 0), colors[i % #colors + 1], Enum.Material.Neon)
+	add("Block", Vector3.new(6.1, 0.08, 0.08), Vector3.new(0, 6.6, 0), rgb(30, 30, 30))
+	for i = 1, 5 do
+		local bulb = add("Ball", Vector3.new(0.6, 0.6, 0.6), Vector3.new((i - 3) * 1.1, 6.3, 0), colors[i % #colors + 1], Enum.Material.Neon)
 		if i % 3 == 1 then
 			local light = Instance.new("PointLight")
 			light.Color = bulb.Color
@@ -164,10 +167,10 @@ BUILD["String Lights"] = function(add)
 end
 
 BUILD["Hammock"] = function(add)
-	for _, x in { -3.5, 3.5 } do
+	for _, x in { -3, 3 } do
 		add("Cyl", Vector3.new(4.5, 0.4, 0.4), CFrame.new(x, 2.25, 0) * UP, rgb(120, 80, 45), Enum.Material.Wood, true)
 	end
-	add("Seat", Vector3.new(6.4, 0.3, 2.4), Vector3.new(0, 2, 0), rgb(90, 190, 220), Enum.Material.Fabric)
+	add("Seat", Vector3.new(5.6, 0.3, 2.4), Vector3.new(0, 2, 0), rgb(90, 190, 220), Enum.Material.Fabric)
 	for _, x in { -2, 0, 2 } do
 		add("Block", Vector3.new(0.5, 0.05, 2.4), Vector3.new(x, 2.18, 0), rgb(250, 250, 250), Enum.Material.Fabric) -- stripes
 	end
@@ -185,10 +188,10 @@ BUILD["Statue"] = function(add)
 end
 
 BUILD["Fountain"] = function(add)
-	add("Cyl", Vector3.new(1.2, 8, 8), CFrame.new(0, 0.6, 0) * UP, STONE, Enum.Material.Marble, true)
-	add("Cyl", Vector3.new(0.3, 7, 7), CFrame.new(0, 1.15, 0) * UP, rgb(110, 190, 255), Enum.Material.Glass)
+	add("Cyl", Vector3.new(1.2, 6.3, 6.3), CFrame.new(0, 0.6, 0) * UP, STONE, Enum.Material.Marble, true)
+	add("Cyl", Vector3.new(0.3, 5.4, 5.4), CFrame.new(0, 1.15, 0) * UP, rgb(110, 190, 255), Enum.Material.Glass)
 	add("Cyl", Vector3.new(3.4, 1, 1), CFrame.new(0, 2.6, 0) * UP, STONE, Enum.Material.Marble, true)
-	add("Cyl", Vector3.new(0.5, 3.6, 3.6), CFrame.new(0, 4.4, 0) * UP, STONE, Enum.Material.Marble)
+	add("Cyl", Vector3.new(0.5, 3, 3), CFrame.new(0, 4.4, 0) * UP, STONE, Enum.Material.Marble)
 	local spout = add("Ball", Vector3.new(0.8, 0.8, 0.8), Vector3.new(0, 5, 0), rgb(110, 190, 255), Enum.Material.Neon)
 	local water = Instance.new("ParticleEmitter")
 	water.Color = ColorSequence.new(rgb(170, 220, 255))

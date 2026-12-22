@@ -188,7 +188,7 @@ local gui = make("ScreenGui", { Name = "SwarmHud", ResetOnSpawn = false })
 -- Swarm panel (right side) ---------------------------------------------------
 local panel = make("Frame", {
 	Size = UDim2.fromOffset(250, 190),
-	Position = UDim2.new(1, -260, 0.5, -95),
+	Position = UDim2.new(1, -364, 0.5, -95), -- left of the round weapon buttons (Blaster.client.lua), on every screen size
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, { make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom }) })

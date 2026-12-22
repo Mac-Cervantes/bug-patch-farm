@@ -173,7 +173,7 @@ function WinterService.start()
 	-- String lights along the front of the two stalls and between the pet vendors.
 	lightString(Vector3.new(-46.5, 9.6, 6), Vector3.new(-29.5, 9.6, 6), 12, 1)
 	lightString(Vector3.new(29.5, 9.6, 6), Vector3.new(46.5, 9.6, 6), 12, 3)
-	lightString(Vector3.new(-18, 11.6, -3), Vector3.new(-8, 11.6, -3), 8, 2) -- Rancher Roy's sign
+	lightString(Vector3.new(-18, 11.9, -2.4), Vector3.new(-8, 11.9, -2.4), 8, 2) -- along the front of Rancher Roy's sign
 	lightString(Vector3.new(4.5, 9.6, 6), Vector3.new(21.5, 9.6, 6), 12, 4) -- Boutique
 
 	-- Twinkle: the colours march along the strings.

@@ -33,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Seeds = require(ReplicatedStorage.Shared.Seeds)
 local Gnomes = require(ReplicatedStorage.Shared.Gnomes)
+local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local PetModels = require(ReplicatedStorage.Shared.PetModels)
 local TweenService = game:GetService("TweenService")
 
@@ -732,7 +733,8 @@ local function buildShelf(player)
 		return -- nothing to show until the first trophy
 	end
 	local base = plot.model.Base
-	local origin = base.Position + Vector3.new(-base.Size.X / 2 - 6, base.Size.Y / 2, 13.5)
+	local jars = #Bugs.Themes * 1.1 + 0.5 -- half the length of the Trophy Jars shelf (see JarService)
+	local origin = base.Position + Vector3.new(-base.Size.X / 2 - 6, base.Size.Y / 2, jars + 7.6)
 	local m = model("ExplorerShelf")
 	local top = P(m, "Block", Vector3.new(2, 0.25, 13.4), origin + Vector3.new(0, 2.2, 0), rgb(120, 85, 55), Enum.Material.Wood)
 	for _, z in { -6.3, 6.3 } do
@@ -820,7 +822,7 @@ local function buildCamp(key)
 		seat.CFrame = CFrame.lookAt(spot + Vector3.new(0, 0.7, 0), centre + Vector3.new(0, 0.7, 0))
 		seat.Parent = m
 	end
-	sign(heart, "🔥 Safe camp", rgb(255, 200, 120), 5, 40, 7)
+	sign(heart, "🔥 Safe camp", rgb(255, 200, 120), 9, 40, 7) -- high enough to clear the "Safe here" line over a player's head
 end
 
 local function buildLookout()
@@ -1071,7 +1073,7 @@ function WildsQuests.meteorLanded()
 		return
 	end
 	nextCraterAt = os.clock() + 600
-	local position = WildsService.freeSpot(W.Inner + W.SeedDeep, W.Outer - 8, 0)
+	local position = WildsService.freeSpot(W.Inner + W.SeedDeep, W.Outer - 8, 0, 10) -- the crater is 10 studs across from the middle
 	local centre = Vector3.new(position.X, 0, position.Z)
 	local m = model("MeteorCrater")
 	m.Parent = folder
@@ -1405,9 +1407,11 @@ function WildsQuests.start(deps, services)
 			warn("[WildsQuests] " .. name .. " failed to build:", err)
 		end
 	end
-	for kind = 1, #SHIP_PARTS do
-		spawnShipPart(kind)
-	end
+	task.delay(5, function() -- once the trees stand, so no part lands inside one
+		for kind = 1, #SHIP_PARTS do
+			spawnShipPart(kind)
+		end
+	end)
 	WildsService.hooks.tick = onTick
 	WildsService.hooks.home = onHome
 	WildsService.hooks.defeat = onDropped

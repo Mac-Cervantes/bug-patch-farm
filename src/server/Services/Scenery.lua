@@ -13,6 +13,7 @@ local Lighting = game:GetService("Lighting")
 local Scenery = {}
 
 local GameConfig = require(game:GetService("ReplicatedStorage").Shared.GameConfig)
+local Decor = require(game:GetService("ReplicatedStorage").Shared.Decor)
 
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder on its end
 
@@ -27,6 +28,11 @@ local FENCE_MARGIN = 1
 local GATE_HALF = 6 -- half width of the gap in the front (+Z) fence
 local POND = Vector3.new(GameConfig.Wilds.Pond.X, 0, GameConfig.Wilds.Pond.Z)
 local POND_RADIUS = 18
+-- Studs around each fixed place in the Wilds where no bush, rock or tree may
+-- stand (campfire and its log seats, cabin, den, and so on). A new place in
+-- GameConfig.Wilds.Sites gets SITE_CLEAR until it is listed here.
+local SITE_CLEAR = 17
+local SITE_CLEARS = { Den = 24, Garden = 21, Lookout = 24 }
 
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -40,6 +46,10 @@ local function plotCenters()
 	end
 	return list
 end
+
+-- Trunks, bushes and rocks of the current map: { x, z, r }. The Wilds use
+-- this so seeds and treasure never land inside one.
+Scenery.solids = {}
 
 function Scenery.build(isWinter: boolean)
 	local old = workspace:FindFirstChild("Scenery")
@@ -157,14 +167,65 @@ function Scenery.build(isWinter: boolean)
 		return false
 	end
 
+	-- The fenced backyard beside each garden (same sums as yardFrame in
+	-- DecorService). Kept clear even while nobody owns decor yet.
+	local backyards = {}
+	for _, c in plots do
+		local radial = c.Unit
+		local side = Vector3.new(-radial.Z, 0, radial.X)
+		local reach = math.abs(side.X) * PLOT_HALF_W + math.abs(side.Z) * PLOT_HALF_D
+		local deep = Decor.Yard.Rows * Decor.Yard.Cell
+		table.insert(backyards, {
+			middle = c + side * (reach + Decor.Yard.Gap + deep / 2),
+			side = side,
+			radial = radial,
+			halfDeep = deep / 2 + 1,
+			halfWide = Decor.Yard.Columns * Decor.Yard.Cell / 2 + 1,
+		})
+	end
+	local function inBackyard(x, z, pad)
+		for _, yard in backyards do
+			local away = Vector3.new(x, 0, z) - yard.middle
+			if math.abs(away:Dot(yard.side)) < yard.halfDeep + pad and math.abs(away:Dot(yard.radial)) < yard.halfWide + pad then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- True when something of radius r here would touch a place in the Wilds.
+	local function nearSite(x, z, r)
+		for key, site in GameConfig.Wilds.Sites do
+			if (site.X - x) ^ 2 + (site.Z - z) ^ 2 < ((SITE_CLEARS[key] or SITE_CLEAR) + r) ^ 2 then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- Everything solid placed so far, so the next thing never lands inside it.
+	local solids = {}
+	Scenery.solids = solids
+	local function claim(x, z, r)
+		table.insert(solids, { x = x, z = z, r = r })
+	end
+	local function touchesSolid(x, z, r)
+		for _, s in solids do
+			if (s.x - x) ^ 2 + (s.z - z) ^ 2 < (s.r + r) ^ 2 then
+				return true
+			end
+		end
+		return false
+	end
+
 	-- Spot for a small, low decoration inside the play area.
 	local function lowSpotFree(x, z)
-		return not inRect(x, z, PLAZA, 2.5) and not inPlotRect(x, z, 3) and not onPath(x, z, 1.5) and not nearPond(x, z, 4)
+		return not nearSite(x, z, 0) and not inBackyard(x, z, 1) and not touchesSolid(x, z, 0.8) and not inRect(x, z, PLAZA, 2.5) and not inPlotRect(x, z, 3) and not onPath(x, z, 1.5) and not nearPond(x, z, 4)
 	end
 
 	-- Spot for something tall enough to hide an attacker.
 	local function tallSpotFree(x, z)
-		return plotDistance(x, z) >= 62 and not inRect(x, z, PLAZA, 8) and not onPath(x, z, 3) and not nearPond(x, z, 5)
+		return plotDistance(x, z) >= 62 and not inBackyard(x, z, 4.5) and not inRect(x, z, PLAZA, 8) and not onPath(x, z, 3) and not nearPond(x, z, 5)
 	end
 
 	----------------------------------------------------------------------
@@ -311,7 +372,7 @@ function Scenery.build(isWinter: boolean)
 					z = range(z0, z1)
 					x = (rng:NextInteger(0, 1) == 0) and (x0 - 0.4) or (x1 + 0.4)
 				end
-				if not inRect(x, z, PLAZA, 0.5) and not inPlotRect(x, z, FENCE_MARGIN + 0.8) then
+				if not inRect(x, z, PLAZA, 0.5) and not inPlotRect(x, z, FENCE_MARGIN + 0.8) and not inBackyard(x, z, 1) then
 					part(paths, {
 						Name = "Pebble",
 						Size = Vector3.new(s, s * 0.6, s * range(0.8, 1.2)),
@@ -324,15 +385,21 @@ function Scenery.build(isWinter: boolean)
 			end
 		end
 
-		-- North plots (z = +PLOT_Z): their gates face away from the plaza, so a
-		-- trunk path runs between them and a cross path joins both gates.
+		-- North plots (z = +PLOT_Z): their gates face away from the plaza. A
+		-- street runs along the front of the plaza, and a lane leaves each end,
+		-- goes round the garden and turns in at its gate. (A backyard fills
+		-- the middle ground between these two gardens, so no path goes there.)
 		local northGateZ = PLOT_Z + PLOT_HALF_D + FENCE_MARGIN -- fence line
-		path(-4, 4, PLAZA.z1, northGateZ + 0.5)
-		path(-PLOT_X - GATE_HALF, PLOT_X + GATE_HALF, northGateZ + 0.5, northGateZ + 8.5)
+		local streetEnd = PLAZA.z1 + 7
+		path(-28.5, 78, PLAZA.z1, streetEnd)
+		path(-28.5, -23, streetEnd, northGateZ + 0.5)
+		path(-PLOT_X - GATE_HALF, -23, northGateZ + 0.5, northGateZ + 8.5)
+		path(72.5, 78, streetEnd, northGateZ + 0.5)
+		path(PLOT_X - GATE_HALF, 78, northGateZ + 0.5, northGateZ + 8.5)
 		-- East / west plots: short path along the front of each plot.
 		local sideZ = PLOT_HALF_D + FENCE_MARGIN + 0.5
-		path(PLAZA.x1, PLOT_RADIUS + GATE_HALF, sideZ, sideZ + 8)
-		path(-PLOT_RADIUS - GATE_HALF, PLAZA.x0, sideZ, sideZ + 8)
+		path(PLAZA.x1, PLOT_RADIUS + GATE_HALF, sideZ, sideZ + 7)
+		path(-PLOT_RADIUS - GATE_HALF, PLAZA.x0, sideZ, sideZ + 7)
 		-- South plots (z = -PLOT_Z): straight from the back of the plaza.
 		local southGateZ = -PLOT_Z + PLOT_HALF_D + FENCE_MARGIN
 		path(PLOT_X - 4, PLOT_X + 4, southGateZ + 0.5, PLAZA.z0)
@@ -527,13 +594,11 @@ function Scenery.build(isWinter: boolean)
 			if math.abs(x) > 197 or math.abs(z) > 197 or x * x + z * z < 127 * 127 then
 				return false
 			end
-			if nearPond(x, z, 12) or plotDistance(x, z) < 38 then
+			if nearPond(x, z, 12) or plotDistance(x, z) < 38 or inBackyard(x, z, isWinter and 6 or 3) or onPath(x, z, isWinter and 6 or 3) then -- pine branches hang low
 				return false
 			end
-			for _, site in GameConfig.Wilds.Sites do -- clearings for the cabin, den and crashed UFO
-				if (site.X - x) ^ 2 + (site.Z - z) ^ 2 < 17 * 17 then
-					return false
-				end
+			if nearSite(x, z, 0) then -- clearings for the campfires, cabin, den and crashed UFO
+				return false
 			end
 			for _, s in treeSpots do
 				if (s.X - x) ^ 2 + (s.Z - z) ^ 2 < 9 * 9 then
@@ -542,6 +607,7 @@ function Scenery.build(isWinter: boolean)
 			end
 			local at = Vector3.new(x, 0, z)
 			table.insert(treeSpots, at)
+			claim(x, z, 1.5)
 			if isWinter then
 				winterPine(at)
 			else
@@ -590,13 +656,15 @@ function Scenery.build(isWinter: boolean)
 		local snow = rgb(245, 248, 255)
 
 		-- Bushes sit in the outer band, well away from the plots.
+		local bushRadius = isWinter and 2.6 or 4.4 -- summer bushes have a second ball at the side
 		local placed, tries = 0, 0
 		while placed < 38 and tries < 800 do
 			tries += 1
 			local a, r = range(0, math.pi * 2), range(98, 176)
 			local x, z = math.cos(a) * r, math.sin(a) * r
-			if math.abs(x) < 176 and math.abs(z) < 176 and tallSpotFree(x, z) and not nearTree(x, z, 5) then
+			if math.abs(x) < 176 and math.abs(z) < 176 and tallSpotFree(x, z) and not nearTree(x, z, 5) and not nearSite(x, z, bushRadius) and not touchesSolid(x, z, bushRadius) then
 				placed += 1
+				claim(x, z, bushRadius)
 				local d = range(3.2, 5.2)
 				local green = isWinter and shade(rgb(52, 120, 76), 0.08) or shade(rgb(70, 160, 66), 0.1)
 				ball(plants, Vector3.new(x, d * 0.3, z), d, green, Enum.Material.Grass, { Name = "Bush" })
@@ -619,14 +687,17 @@ function Scenery.build(isWinter: boolean)
 			tries += 1
 			local a, r = range(0, math.pi * 2), range(100, 178)
 			local x, z = math.cos(a) * r, math.sin(a) * r
-			if math.abs(x) < 178 and math.abs(z) < 178 and tallSpotFree(x, z) and not nearTree(x, z, 4) then
+			if math.abs(x) < 178 and math.abs(z) < 178 and tallSpotFree(x, z) and not nearTree(x, z, 4) and not nearSite(x, z, 4) and not touchesSolid(x, z, 4) then
 				placed += 1
+				claim(x, z, 4)
 				local s = range(2.6, 5.5)
 				local h = s * range(0.5, 0.8)
+				local depth = s * range(0.75, 1.2)
+				local lying = CFrame.new(x, h * 0.3, z) * CFrame.Angles(range(-0.2, 0.2), range(0, math.pi), range(-0.2, 0.2))
 				part(plants, {
 					Name = "Rock",
-					Size = Vector3.new(s, h, s * range(0.75, 1.2)),
-					CFrame = CFrame.new(x, h * 0.3, z) * CFrame.Angles(range(-0.2, 0.2), range(0, math.pi), range(-0.2, 0.2)),
+					Size = Vector3.new(s, h, depth),
+					CFrame = lying,
 					Color = shade(isWinter and rgb(150, 156, 168) or rgb(130, 130, 126), 0.1),
 					Material = Enum.Material.Rock,
 					CanCollide = true,
@@ -634,8 +705,8 @@ function Scenery.build(isWinter: boolean)
 				if isWinter then
 					part(plants, {
 						Name = "RockSnow",
-						Size = Vector3.new(s * 0.8, 0.5, s * 0.75),
-						CFrame = CFrame.new(x, h * 0.8 + 0.1, z) * CFrame.Angles(0, range(0, math.pi), 0),
+						Size = Vector3.new(s * 0.85, 0.5, depth * 0.85),
+						CFrame = lying * CFrame.new(0, h / 2 + 0.1, 0), -- lies flat on the rock, turned and tilted with it
 						Color = snow,
 						Material = Enum.Material.Snow,
 						CastShadow = false,
@@ -756,6 +827,13 @@ function Scenery.build(isWinter: boolean)
 			return p
 		end
 		local function peak(x, z, width, height, rock)
+			-- Keep the foot of every peak outside the woods, or trees end up inside it.
+			local reach = width / 2 + 200
+			if math.abs(x) >= math.abs(z) then
+				x = math.sign(x) * math.max(math.abs(x), reach)
+			else
+				z = math.sign(z) * math.max(math.abs(z), reach)
+			end
 			local depth = width * range(0.8, 1)
 			egg("Mountain", Vector3.new(x, -4, z), width, height, depth, rock)
 			-- Snow cap: sits near the top and is a touch wider than the rock there.
