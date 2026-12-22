@@ -24,6 +24,31 @@ local followers = {} -- [Player] = { {part, offsetAngle} }
 local folder
 
 local BIG_RARITIES = { Legendary = true, Mythic = true }
+local RARITY_RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+
+-- Saves from when three pets could be out at once: the best one stays out and
+-- the rest wait in the Pets menu.
+local function putExtrasAway(data)
+	local out = {}
+	for _, pet in data.pets do
+		if pet.equipped then
+			table.insert(out, pet)
+		end
+	end
+	if #out <= Pets.BaseSlots then
+		return
+	end
+	local function rank(pet)
+		local info = Pets.ByName[pet.name]
+		return (info and RARITY_RANK[info.rarity] or 0) + (pet.shiny and 0.5 or 0)
+	end
+	table.sort(out, function(a, b)
+		return rank(a) > rank(b)
+	end)
+	for i = Pets.BaseSlots + 1, #out do
+		out[i].equipped = false
+	end
+end
 
 local function ensureData(data)
 	data.pets = data.pets or {} -- list of { id, name, shiny, equipped }
@@ -36,11 +61,12 @@ local function ensureData(data)
 			pet.ability = Abilities.roll(rng)
 		end
 	end
+	putExtrasAway(data)
 	return data
 end
 
 function PetService.slots(_player)
-	return Pets.BaseSlots -- +2 Pet Slots gamepass hooks in here later
+	return Pets.BaseSlots
 end
 
 function PetService.equipped(player)
@@ -464,11 +490,12 @@ function PetService.toggleEquip(player, petId)
 		if pet.id == petId then
 			if pet.equipped then
 				pet.equipped = false
-			elseif #PetService.equipped(player) < PetService.slots(player) then
-				pet.equipped = true
 			else
-				notify(player, ("You can equip %d pets. Unequip one first."):format(PetService.slots(player)))
-				return
+				-- Only one pet is out at a time, so this one swaps in.
+				for _, other in data.pets do
+					other.equipped = false
+				end
+				pet.equipped = true
 			end
 			buildFollowers(player)
 			onChanged(player)

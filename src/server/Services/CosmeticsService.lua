@@ -246,8 +246,12 @@ function CosmeticsService.dress(player, root)
 		bit(root, "Block", Vector3.new(r * 0.4, r * 0.9, r * 0.15), centre + Vector3.new(r * 0.45, -r * 1.3, -r * 0.8), Color3.fromRGB(255, 255, 255), Enum.Material.Fabric)
 	end
 	if on.Cape then
-		local back = root.Size.Z / 2
-		bit(root, "Block", Vector3.new(root.Size.X * 0.9, root.Size.Y * 0.9, 0.15), CFrame.new(0, -root.Size.Y * 0.05, back + 0.25) * CFrame.Angles(math.rad(-18), 0, 0), Color3.fromRGB(200, 30, 50), Enum.Material.Fabric)
+		-- Round cloth hugging the back: a ball a touch smaller than the body,
+		-- nudged up and back so only a smooth cap shows. The tail and wings
+		-- poke through. A much smaller nudge makes the edge look jagged.
+		local body = math.min(root.Size.X, root.Size.Y, root.Size.Z)
+		local lean = Vector3.new(0, 0.85, 0.53) * (body / 2)
+		bit(root, "Ball", Vector3.new(body, body, body) * 0.9, lean * 0.255, Color3.fromRGB(215, 30, 50))
 	end
 end
 

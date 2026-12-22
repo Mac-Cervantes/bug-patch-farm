@@ -32,7 +32,7 @@ export type EggInfo = {
 local Pets = {}
 
 Pets.ShinyChance = 1 / 50 -- Shiny pets have double power
-Pets.BaseSlots = 3
+Pets.BaseSlots = 1 -- one pet out at a time, for everyone
 Pets.MaxInventory = 100
 
 -- Strength per rarity, used to fill in each role's numbers.

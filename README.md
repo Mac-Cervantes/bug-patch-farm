@@ -18,6 +18,7 @@ Design doc: https://claude.ai/artifact/H6T2ur14D6doNZpkpEJ4Dt
 ## Pets and Powers
 
 - 46 pets across 8 eggs (Garden, Farm, Forest, Bug Hunter, Jungle, Arctic, Mythic, and the Swarm Weekend Queen's Egg)
+- One pet is out at a time; equipping another swaps it in.
 - Each pet has a role: Grow (faster plants), Luck (better mutations) or Guard (fights swarm bugs). Rarity sets its strength.
 - Any hatch has a 1 in 50 chance to be Shiny (double power)
 - 15 collectible Powers (Laser Eyes, Freeze Beam, Fire Breath, Lightning Zap, Black Hole...) from 3 Power Capsules
@@ -92,6 +93,6 @@ To rebalance the game, edit `Seeds.lua`, `Mutations.lua` and `GameConfig.lua`.
 ## Next milestones
 
 1. Bug Queen boss and the Bug Shell event shop
-2. Gamepasses (Fast Grow, Auto-Sell, pet slots) and a Robux egg with an odds screen and PolicyService checks, per Roblox's [paid random items policy](https://create.roblox.com/docs/production/monetization/paid-random-items)
+2. Gamepasses (Fast Grow, Auto-Sell) and a Robux egg with an odds screen and PolicyService checks, per Roblox's [paid random items policy](https://create.roblox.com/docs/production/monetization/paid-random-items)
 3. Land expansion, sprinklers, Collection book UI
 4. Real 3D models, sounds, icon and thumbnail

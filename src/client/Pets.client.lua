@@ -959,7 +959,7 @@ local function renderPets()
 			equippedCount += 1
 		end
 	end
-	petsSummary.Text = ("Equipped %d/%d  |  Pet Index %d/%d  |  Powers %d/%d\n+%d%% grow speed  |  Guard %d  |  %d Bug Shells"):format(
+	petsSummary.Text = ("Pet out %d/%d  |  Pet Index %d/%d  |  Powers %d/%d\n+%d%% grow speed  |  Guard %d  |  %d Bug Shells"):format(
 		equippedCount, view.slots, view.indexCount, view.indexTotal, view.powerIndexCount, view.powerIndexTotal,
 		math.floor(view.growSpeed * 100 + 0.5), view.guard, view.bugShells)
 

@@ -361,6 +361,28 @@ do -- weapon hotbar
 	table.remove(PLAYERLIST) p2.Parent = nil
 	print("weapons:", table.concat(out, " "), "(want none snow+held snow+held water+held water+held)")
 end
+do -- one pet out at a time: old saves keep only their best, equipping swaps
+	local PetService = require(servicesFolder.PetService)
+	local data = require(servicesFolder.DataService).get(p1)
+	local saved = data.pets
+	data.pets = {
+		{ id = "a", name = "Bee", equipped = true },
+		{ id = "b", name = "Tiger", equipped = true },
+		{ id = "c", name = "Bunny", equipped = true },
+	}
+	local function out()
+		local names = {}
+		for _, pet in PetService.equipped(p1) do table.insert(names, pet.name) end
+		return table.concat(names, "+")
+	end
+	local old = out()
+	PetService.toggleEquip(p1, "a") local swapped = out()
+	PetService.grantPet(p1, "Puppy") local granted = out()
+	PetService.toggleEquip(p1, "a") local none = out()
+	print("one pet: old save", old, "| swap", swapped, "| new pet", granted, "| put away", "[" .. none .. "]", "(want Tiger, Bee, Bee, [])")
+	data.pets = saved
+	PetService.refreshFollowers(p1)
+end
 if FUZZ then
 	local Decor, Snacks, Emotes = require(sharedFolder.Decor), require(sharedFolder.Snacks), require(sharedFolder.Emotes)
 	local firstKey = function(t) for k, v in t do if type(k) == "string" then return k end end end
