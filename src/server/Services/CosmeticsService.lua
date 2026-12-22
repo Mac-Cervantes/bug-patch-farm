@@ -158,6 +158,97 @@ end
 local UP = CFrame.Angles(0, 0, math.pi / 2) -- stands a cylinder upright
 local GOLD = Color3.fromRGB(255, 205, 50)
 
+-- A long cape: gathered at the neck, over the back, then hanging down behind
+-- and getting wider towards the hem. The cloth is a wavy surface made of thin
+-- triangles, which is what makes the folds. About 256 small parts, which is
+-- fine because each player has one pet out.
+local CAPE_WAVES = 4
+local CAPE_STRIPS = 16 -- across; four per wave keeps the folds round
+-- Each row of points: how far round the back (degrees), or where it hangs.
+-- wide = half width, wave = depth of the folds; all in body radiuses.
+local CAPE_ROWS = {
+	{ angle = -8, wide = 0.45, wave = 0.025 },
+	{ angle = 22, wide = 0.64, wave = 0.04 },
+	{ angle = 52, wide = 0.78, wave = 0.055 },
+	{ angle = 82, wide = 0.88, wave = 0.07 },
+	{ y = -1.35, z = 1.45, wide = 1.15, wave = 0.12 },
+}
+local CAPE_LIGHT = Color3.fromRGB(240, 55, 45)
+local CAPE_DARK = Color3.fromRGB(170, 20, 28)
+local CAPE_TAIL_REACH = 1.7 -- body radiuses; shorter tails are tucked under the cape
+
+-- One flat triangle of cloth, made of two wedges back to back.
+local function cloth(root, a, b, c, thick, color)
+	local ab, ac, bc = (b - a).Magnitude, (c - a).Magnitude, (c - b).Magnitude
+	if ab > ac and ab > bc then
+		a, c = c, a
+	elseif ac > ab and ac > bc then
+		a, b = b, a
+	end
+	-- b to c is now the longest side; the wedges meet under a.
+	local toB, toC = b - a, c - a
+	local back = (c - b).Unit
+	local right = toC:Cross(toB).Unit
+	local up = back:Cross(right).Unit
+	local height = math.abs(toB:Dot(up))
+	bit(root, "Wedge", Vector3.new(thick, height, math.abs(toB:Dot(back))), CFrame.fromMatrix((a + b) / 2, right, up, back), color).CastShadow = false
+	bit(root, "Wedge", Vector3.new(thick, height, math.abs(toC:Dot(back))), CFrame.fromMatrix((a + c) / 2, -right, up, -back), color).CastShadow = false
+end
+
+-- A stubby tail would poke halfway through the cloth, so it is hidden. A long
+-- one sticks out properly and stays.
+local function tuckTail(root, r)
+	local tail, reach = {}, 0
+	for _, p in root:GetChildren() do
+		if p:IsA("BasePart") and p.Name == "Bit" then
+			local at = (root.CFrame:Inverse() * p.CFrame).Position
+			if math.abs(at.X) < 0.4 * r and at.Z > 0.85 * r then
+				table.insert(tail, p)
+				reach = math.max(reach, at.Z + math.min(p.Size.X, p.Size.Y, p.Size.Z) / 2)
+			end
+		end
+	end
+	if reach < CAPE_TAIL_REACH * r then
+		for _, p in tail do
+			p.Transparency = 1
+		end
+	end
+end
+
+local function hangCape(root)
+	local r = math.min(root.Size.X, root.Size.Y, root.Size.Z) / 2
+	local function wave(u)
+		return math.cos(u * CAPE_WAVES * math.pi) -- u runs -1 to 1 across the cape
+	end
+	local function at(row, u)
+		local x = row.wide * u
+		local lift = row.wave * (1 + wave(u))
+		if row.angle then
+			local a = math.rad(row.angle)
+			local out = math.sqrt(1.1 ^ 2 - x * x) + lift
+			return Vector3.new(x, math.cos(a) * out, math.sin(a) * out) * r
+		end
+		return Vector3.new(x, row.y, row.z - 0.3 * u * u + lift) * r
+	end
+	for i = 1, #CAPE_ROWS - 1 do
+		local upper, lower = CAPE_ROWS[i], CAPE_ROWS[i + 1]
+		for s = 1, CAPE_STRIPS do
+			local u1, u2 = (s - 1) / CAPE_STRIPS * 2 - 1, s / CAPE_STRIPS * 2 - 1
+			local a, b, c, d = at(upper, u1), at(upper, u2), at(lower, u1), at(lower, u2)
+			local shade = CAPE_DARK:Lerp(CAPE_LIGHT, 0.5 + 0.5 * wave((u1 + u2) / 2))
+			cloth(root, a, b, c, 0.05 * r, shade)
+			cloth(root, b, c, d, 0.05 * r, shade)
+		end
+	end
+	-- The gathered collar.
+	local neck = { angle = CAPE_ROWS[1].angle, wide = CAPE_ROWS[1].wide, wave = 0.02 }
+	for s = 1, 4 do -- short pieces, so it bends round the neck
+		local from, to = at(neck, s / 2 - 1.5), at(neck, s / 2 - 1)
+		bit(root, "Cyl", Vector3.new((to - from).Magnitude + 0.04 * r, r * 0.12, r * 0.12), CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0), CAPE_DARK)
+	end
+	tuckTail(root, r)
+end
+
 -- Puts the player's switched-on outfit pieces on one pet. `root` faces -Z.
 function CosmeticsService.dress(player, root)
 	local data = DataService.get(player)
@@ -246,12 +337,7 @@ function CosmeticsService.dress(player, root)
 		bit(root, "Block", Vector3.new(r * 0.4, r * 0.9, r * 0.15), centre + Vector3.new(r * 0.45, -r * 1.3, -r * 0.8), Color3.fromRGB(255, 255, 255), Enum.Material.Fabric)
 	end
 	if on.Cape then
-		-- Round cloth hugging the back: a ball a touch smaller than the body,
-		-- nudged up and back so only a smooth cap shows. The tail and wings
-		-- poke through. A much smaller nudge makes the edge look jagged.
-		local body = math.min(root.Size.X, root.Size.Y, root.Size.Z)
-		local lean = Vector3.new(0, 0.85, 0.53) * (body / 2)
-		bit(root, "Ball", Vector3.new(body, body, body) * 0.9, lean * 0.255, Color3.fromRGB(215, 30, 50))
+		hangCape(root)
 	end
 end
 

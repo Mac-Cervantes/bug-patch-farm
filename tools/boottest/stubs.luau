@@ -5,7 +5,7 @@ V.__index = function(t, k)
 	if k == "Magnitude" then return math.sqrt(t.X * t.X + t.Y * t.Y + t.Z * t.Z)
 	elseif k == "Unit" then local m = math.sqrt(t.X * t.X + t.Y * t.Y + t.Z * t.Z) if m == 0 then return v3() end return v3(t.X / m, t.Y / m, t.Z / m)
 	elseif k == "Dot" then return function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
-	elseif k == "Cross" then return function(a, b) return v3() end
+	elseif k == "Cross" then return function(a, b) return v3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 	elseif k == "Lerp" then return function(a, b, s) return v3(a.X + (b.X - a.X) * s, a.Y + (b.Y - a.Y) * s, a.Z + (b.Z - a.Z) * s) end
 	elseif k == "FuzzyEq" then return function() return false end end
 	error("Vector3 has no member " .. tostring(k), 2)
@@ -42,6 +42,7 @@ CFrame = {
 	new = function(a, b, c) if a == nil then return cf() elseif type(a) == "number" then assert(type(b) == "number" and type(c) == "number", "CFrame.new numbers") return cf(v3(a, b, c)) end assert(getmetatable(a) == V, "CFrame.new needs a Vector3") return cf(a) end,
 	Angles = function(a, b, c) assert(type(a) == "number" and type(b) == "number" and type(c) == "number", "CFrame.Angles needs 3 numbers") return cf() end,
 	lookAt = function(a, b) assert(getmetatable(a) == V and getmetatable(b) == V, "CFrame.lookAt needs Vector3s") return cf(a) end,
+	fromMatrix = function(a, x, y, z) for _, v in { a, x, y, z } do assert(getmetatable(v) == V, "CFrame.fromMatrix needs Vector3s") end return cf(a) end,
 	identity = cf(),
 }
 CFrame.fromEulerAnglesYXZ = CFrame.Angles
