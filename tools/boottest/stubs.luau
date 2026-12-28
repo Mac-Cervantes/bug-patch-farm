@@ -226,6 +226,8 @@ local ps = service("PhysicsService") ps.RegisterCollisionGroup = function() end 
 local dss = service("DataStoreService")
 dss.GetDataStore = function() return { GetAsync = function() return nil end, SetAsync = function() end, UpdateAsync = function() end } end
 dss.GetOrderedDataStore = dss.GetDataStore
+FUNNEL = {}
+local analytics = service("AnalyticsService") analytics.LogOnboardingFunnelStepEvent = function(_, player, step, name) assert(type(step) == "number" and type(name) == "string") if player.Name == "Tester" then table.insert(FUNNEL, step .. " " .. name) end FUNNELALL = (FUNNELALL or "") .. player.Name .. ":" .. step .. " " end
 local mps = service("MarketplaceService") mps.PromptProductPurchase = function() end mps.UserOwnsGamePassAsync = function() return false end mps.PromptGamePassPurchase = function() end mps.PromptGamePassPurchaseFinished = signal()
 local pol = service("PolicyService") pol.GetPolicyInfoForPlayerAsync = function() return { ArePaidRandomItemsRestricted = false } end
 local ads = service("AdService")
