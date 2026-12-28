@@ -40,6 +40,7 @@ local Bugs = require(ReplicatedStorage.Shared.Bugs)
 local NightService = require(Services.NightService)
 local StoreService = require(Services.StoreService)
 local GuideService = require(Services.GuideService)
+local FunnelService = require(Services.FunnelService)
 
 -- Remotes ---------------------------------------------------------------
 local remotes = Instance.new("Folder")
@@ -356,6 +357,7 @@ ToggleWear.OnServerEvent:Connect(function(player, name)
 end)
 StoreService.start(deps, PetService, BugService, OfferStarter, PlotService)
 GuideService.start(deps, PlotService, BugService)
+FunnelService.start(deps, BugService, GameConfig)
 local winterOn = require(Services.WinterService).start() -- December only
 -- Trees, fences, paths, lamps, hills and lighting. Never let scenery stop the game from starting.
 task.spawn(function()
@@ -703,6 +705,7 @@ local function onPlayerAdded(player)
 
 	onChanged(player)
 	task.spawn(BugService.startTutorial, player)
+	FunnelService.addPlayer(player)
 	local warning = player:GetAttribute("DataWarning")
 	if warning then
 		notify(player, warning, Color3.fromRGB(255, 120, 120))

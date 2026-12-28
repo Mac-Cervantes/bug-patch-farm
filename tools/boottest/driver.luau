@@ -104,6 +104,23 @@ for i = 1, (BEATS or 40) do
 	end
 end
 print("fired", FIRED, "remotes", COUNT.RemoteEvent, "prompts", COUNT.ProximityPrompt)
+do -- the new-player funnel: steps arrive once each, in order
+	local Funnel = require(servicesFolder.FunnelService)
+	local data = require(servicesFolder.DataService).get(p1)
+	Funnel.check(p1)
+	local inOrder = true
+	for i, line in FUNNEL do if tonumber(line:match("^%d+")) ~= i then inOrder = false end end
+	local before = #FUNNEL
+	Funnel.check(p1)
+	print("funnel steps sent:", #FUNNEL, "in order", inOrder, "repeat sends", #FUNNEL - before, "saved step", data.funnel, "| last:", FUNNEL[#FUNNEL], "(want in order true, repeat 0) | all:", FUNNELALL)
+	local old = { tutorialDone = true, stats = { harvested = 5, earned = 0 }, tiles = {} }
+	local realGet = require(servicesFolder.DataService).get
+	require(servicesFolder.DataService).get = function() return old end
+	local n = #FUNNEL
+	Funnel.check(p1)
+	require(servicesFolder.DataService).get = realGet
+	print("funnel old player: sent", #FUNNEL - n, "saved step", old.funnel, "(want 0 and 99)")
+end
 do -- the rating popup: blocked in the first 5 minutes and during a swarm, then once a day
 	local Rating = require(servicesFolder.RatingService)
 	local Data = require(servicesFolder.DataService)
